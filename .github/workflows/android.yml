@@ -1,0 +1,80 @@
+name: Android playable
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Godot and matching Android templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=4.7.2-stable
+          base="https://github.com/godotengine/godot-builds/releases/download/$tag"
+          editor="Godot_v${tag}_linux.x86_64"
+          archive="Godot_v${tag}_export_templates.tpz"
+          curl -fsSL --retry 3 "$base/$editor.zip" -o "$RUNNER_TEMP/editor.zip"
+          curl -fsSL --retry 3 "$base/$archive" -o "$RUNNER_TEMP/templates.tpz"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/editor.zip" | sha256sum -c -
+          echo "f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  $RUNNER_TEMP/templates.tpz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin" "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          unzip -p "$RUNNER_TEMP/editor.zip" "$editor" > "$RUNNER_TEMP/bin/godot"
+          chmod +x "$RUNNER_TEMP/bin/godot"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          unzip -joq "$RUNNER_TEMP/templates.tpz" templates/android_debug.apk templates/android_release.apk -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+          rm "$RUNNER_TEMP/templates.tpz" "$RUNNER_TEMP/editor.zip"
+      - name: Import and test the playable
+        run: |
+          godot --headless --editor --import
+          godot --headless --script res://tests/street_loop.gd
+      - name: Export and verify debug APK
+        run: |
+          set -euo pipefail
+          sdkmanager "platform-tools" "build-tools;36.0.0" "platforms;android-36"
+          mkdir -p build "$HOME/.android"
+          store="$RUNNER_TEMP/miami-debug.keystore"
+          keytool -genkeypair -keystore "$store" -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 3650
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$store"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
+          godot --headless --export-debug Android build/Miami-Sweet.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose build/Miami-Sweet.apk
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Miami-Sweet-Android
+          path: build/Miami-Sweet.apk
+          if-no-files-found: error
+      - name: Play the first job on an Android emulator
+        run: |
+          set -euo pipefail
+          sdkmanager "emulator" "system-images;android-35;google_apis;x86_64"
+          echo no | avdmanager create avd -n miami_phone -k "system-images;android-35;google_apis;x86_64" --device "pixel_5"
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          emulator -avd miami_phone -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emu_pid=$!
+          trap 'kill "$emu_pid" 2>/dev/null || true' EXIT
+          timeout 300 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r" | grep -qx 1; do sleep 2; done'
+          adb shell input keyevent 82
+          adb shell wm size 390x780
+          adb shell wm density 160
+          adb install -r build/Miami-Sweet.apk
+          python3 tests/android_smoke.py
+      - name: Save phone screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Miami-Sweet-phone-screens
+          path: build/screens/*.png
+          if-no-files-found: ignore
