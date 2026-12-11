@@ -62,19 +62,38 @@ jobs:
       - name: Play the first job on an Android emulator
         run: |
           set -euo pipefail
-          sdkmanager "emulator" "system-images;android-35;google_apis;x86_64"
-          echo no | avdmanager create avd -n miami_phone -k "system-images;android-35;google_apis;x86_64" --device "pixel_5"
+          image="system-images;android-35;default;x86_64"
+          sdkmanager "emulator" "$image"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/miami-avds"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n miami_phone -k "$image" --device "pixel_5"
+          sed -i '/^disk.dataPartition.size=/d' "$ANDROID_AVD_HOME/miami_phone.avd/config.ini"
+          echo "disk.dataPartition.size=2G" >> "$ANDROID_AVD_HOME/miami_phone.avd/config.ini"
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
-          emulator -avd miami_phone -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          export ANDROID_SERIAL=emulator-5554
+          adb start-server
+          emulator -accel-check
+          emulator -avd miami_phone -port 5554 -no-window -no-snapshot -no-boot-anim -no-audio -gpu software -memory 2048 -cores 2 > "$RUNNER_TEMP/emulator.log" 2>&1 &
           emu_pid=$!
           trap 'kill "$emu_pid" 2>/dev/null || true' EXIT
-          timeout 300 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r" | grep -qx 1; do sleep 2; done'
+          deadline=$((SECONDS + 480))
+          until timeout 6 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -qx 1; do
+            if ! kill -0 "$emu_pid" 2>/dev/null || (( SECONDS >= deadline )); then
+              df -h "$RUNNER_TEMP"
+              tail -100 "$RUNNER_TEMP/emulator.log"
+              adb devices
+              exit 1
+            fi
+            sleep 2
+          done
           adb shell input keyevent 82
           adb shell wm size 390x780
           adb shell wm density 160
           adb install -r build/Miami-Sweet.apk
-          python3 tests/android_smoke.py
+          python3 -m venv "$RUNNER_TEMP/smoke-python"
+          "$RUNNER_TEMP/smoke-python/bin/pip" install --quiet Pillow
+          "$RUNNER_TEMP/smoke-python/bin/python" tests/android_smoke.py
       - name: Save phone screenshots
         if: always()
         uses: actions/upload-artifact@v4
