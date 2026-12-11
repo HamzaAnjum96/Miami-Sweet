@@ -7,3 +7,7 @@ script = ExtResource("1_gb0jh")
 id = "safe_house"
 title = "Safe House"
 capacity = 2
+inventory_rows = 2
+stack_bonus = {
+"baggie": 1
+}

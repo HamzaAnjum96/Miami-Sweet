@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PerkDef" format=3]
+
+[ext_resource type="Script" path="res://game/inventory/perk_def.gd" id="1_4cjh3"]
+
+[resource]
+script = ExtResource("1_4cjh3")
+id = "tight_packing"
+title = "Tight Packing"
+blurb = "Pack baggies flatter so more share a block."
+min_level = 3
+max_rank = 2
+stack_bonus = {
+"baggie": 1
+}

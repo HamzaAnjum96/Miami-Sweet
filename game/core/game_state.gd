@@ -18,10 +18,15 @@ var flags: Dictionary[String, bool] = {}
 ## Rival crew -> unix time until which their turf stays rattled.
 var pressure: Dictionary[String, int] = {}
 var street_slots := 1
+## Perk id -> rank learned.
+var perks: Dictionary[String, int] = {}
+var perk_points_spent := 0
 var next_uid := 1
 var receipt := ""
 ## Unix time of the action being processed. Set by JobRunner; not saved.
 var clock := 0
+## The block grid's rules (items, perks, den bonuses from data/). Not saved.
+var inventory: Inventory = Inventory.shared()
 
 
 func level() -> int:
@@ -34,6 +39,15 @@ func level() -> int:
 
 func count(item: String) -> int:
 	return stock.get(item, 0)
+
+
+## One perk point for every level after the first, minus what's spent.
+func perk_points() -> int:
+	return maxi(0, level() - 1 - perk_points_spent)
+
+
+func rank(perk_id: String) -> int:
+	return perks.get(perk_id, 0)
 
 
 func pay(bundle: Dictionary) -> void:
@@ -129,6 +143,7 @@ func to_dict() -> Dictionary:
 		"stock": stock.duplicate(), "assets": assets.duplicate(true),
 		"contracts": contracts.duplicate(true), "flags": flags.duplicate(),
 		"pressure": pressure.duplicate(), "street_slots": street_slots,
+		"perks": perks.duplicate(), "perk_points_spent": perk_points_spent,
 		"next_uid": next_uid, "receipt": receipt}
 
 
@@ -149,6 +164,11 @@ func restore(d: Dictionary) -> void:
 	pressure.clear()
 	for crew: String in d.pressure:
 		pressure[crew] = int(d.pressure[crew])
+	perks.clear()
+	var learned: Dictionary = d.get("perks", {})
+	for id: String in learned:
+		perks[id] = int(learned[id])
+	perk_points_spent = int(d.get("perk_points_spent", 0))
 	assets.assign(d.assets.duplicate(true))
 	contracts.assign(d.contracts.duplicate(true))
 

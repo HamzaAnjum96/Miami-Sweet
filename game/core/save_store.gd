@@ -107,6 +107,11 @@ static func _valid_v2(r: Dictionary) -> bool:
 			return false
 	if not r.get("receipt") is String or not r.get("assets") is Array or not r.get("contracts") is Array:
 		return false
+	if not r.get("perks", {}) is Dictionary or not _number(r.get("perk_points_spent", 0)):
+		return false
+	for rank: Variant in r.get("perks", {}).values():
+		if not _number(rank):
+			return false
 	for item: Variant in r.stock.values():
 		if not _number(item):
 			return false

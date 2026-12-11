@@ -91,7 +91,13 @@ func blocked_reason(state: GameState) -> String:
 		return "Finish the current purchase first"
 	if not vehicle.is_empty() and state.free_vehicle(vehicle).is_empty():
 		return "Your %s is out on a job" % vehicle
-	return Ledger.shortfall(state, cost(state))
+	var missing := Ledger.shortfall(state, cost(state))
+	if not missing.is_empty():
+		return missing
+	var short := state.inventory.shortage(state, cost(state), reward(state))
+	if short > 0:
+		return "No room · needs %d more block%s" % [short, "" if short == 1 else "s"]
+	return ""
 
 
 ## The deal on the card. It is frozen into the contract when the job starts,

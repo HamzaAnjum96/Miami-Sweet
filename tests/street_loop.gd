@@ -101,8 +101,21 @@ func _run() -> void:
 	ui.board.markers["palm_arcade"].pressed.emit()
 	await process_frame
 	check(ui.action_button != null and ui.action_button.text == "Start sale", "with stock, the arcade sale can start")
+	check(ui.nav_buttons["inventory"].text == "Inventory  1/25", "the tab shows blocks used")
 	ui.nav_buttons["inventory"].pressed.emit()
 	check(ui.inventory.visible and not ui.board.visible, "inventory from normal navigation")
+	check(ui.inventory_grid.cells.size() == 25 and ui.inventory_grid.cells[0].item == "baggie"
+		and ui.inventory_grid.cells[0].count == 3, "a 5 by 5 grid with the 3 baggies in one block")
+	check(ui.perk_buttons.is_empty(), "no perk points at level 1")
+	ui.state.rep = 30
+	ui._refresh()
+	check(ui.perk_buttons.has("deep_pockets") and ui.level_label.text.ends_with("1 perk point"),
+		"level 2 brings a perk point")
+	ui.perk_buttons["deep_pockets"].pressed.emit()
+	await process_frame
+	check(ui.state.inventory.capacity(ui.state) == 30 and ui.inventory_grid.cells.size() == 30
+		and ui.nav_buttons["inventory"].text == "Inventory  1/30", "Deep Pockets adds a row to the grid")
+	check(ui.perk_buttons.is_empty(), "the point is spent")
 	ui._show_credits()
 	check(ui.credits.visible, "licences screen can open")
 	ui.credits.hide()

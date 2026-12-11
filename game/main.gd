@@ -38,6 +38,9 @@ var level_label: Label
 var action_button: Button
 ## Contract uid -> its countdown label on the card.
 var clock_labels: Dictionary = {}
+## The block grid on the Inventory tab, and perk id -> its Learn button.
+var inventory_grid: InventoryGrid
+var perk_buttons: Dictionary = {}
 var nav_buttons: Dictionary = {}
 var credits: AcceptDialog
 var _last_second := -1
@@ -207,6 +210,9 @@ func _refresh() -> void:
 	wallet.text = "$%d" % state.cash
 	level_label.text = "Level %d  ·  %d/%d rep" % [lvl, state.rep, GameState.LEVELS[lvl]] \
 		if lvl < GameState.LEVELS.size() else "Level %d  ·  %d rep" % [lvl, state.rep]
+	if state.perk_points() > 0:
+		level_label.text += "  ·  %d perk point%s" % [state.perk_points(), "" if state.perk_points() == 1 else "s"]
+	nav_buttons["inventory"].text = "Inventory  %d/%d" % [state.inventory.used(state), state.inventory.capacity(state)]
 	var is_map := tab == "map"
 	board.visible = is_map
 	card.visible = is_map
@@ -349,6 +355,7 @@ func _start(id: String, revision: int) -> void:
 	if state.revision != revision:
 		return
 	var now := _now()
+	var level_before := state.level()
 	notice = ""
 	if runner.start(id, now).is_empty() and catalog[id].seconds == 0:
 		# Instant jobs, like the tutorial's, collect straight away.
@@ -361,40 +368,100 @@ func _start(id: String, revision: int) -> void:
 			var step := _tutorial_step()
 			selected = catalog[TUTORIAL[step]].place if step >= 0 else AFTER_TUTORIAL
 			board.focus(selected)
+	_note_level(level_before)
 	_refresh()
 
 
 func _collect(uid: String, revision: int) -> void:
 	if state.revision != revision:
 		return
+	var level_before := state.level()
 	if not runner.settle(uid, _now()).is_empty():
 		notice = "Collected  ·  " + state.receipt
+	_note_level(level_before)
+	_refresh()
+
+
+func _note_level(before: int) -> void:
+	if state.level() > before:
+		notice += "\nLevel %d! A perk point is waiting in Inventory." % state.level()
+
+
+func _learn(perk_id: String, revision: int) -> void:
+	if state.revision != revision:
+		return
+	runner.learn(perk_id)
 	_refresh()
 
 
 func _build_inventory(now: int) -> void:
 	StreetStyle.clear(inventory_content)
+	perk_buttons.clear()
+	var inv := state.inventory
 	inventory_content.add_child(StreetStyle.label("Inventory", 32, StreetStyle.PAPER, StreetStyle.DISPLAY))
-	for pack in [["bag", "Sugar baggies", "baggie"], ["brick", "Sugar bricks", "brick"]]:
-		var line := StreetStyle.row(14)
-		line.add_child(StreetStyle.icon(pack[0], 30, StreetStyle.MINT))
-		var name_label := StreetStyle.label(pack[1], 17)
-		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		line.add_child(name_label)
-		line.add_child(StreetStyle.label(str(state.count(pack[2])), 26, StreetStyle.GOLD, StreetStyle.DISPLAY))
-		inventory_content.add_child(_panel(line))
+	var summary := "%s  ·  %s\n%d of %d blocks used" % [Ledger.label("baggie", state.count("baggie")),
+		Ledger.label("brick", state.count("brick")), inv.used(state), inv.capacity(state)]
+	if inv.reserved(state) > 0:
+		summary += "  ·  %d held for jobs" % inv.reserved(state)
+	summary += "\n%s  ·  %s" % [_per_block("baggie"), _per_block("brick")]
+	var line := StreetStyle.label(summary, 14, StreetStyle.MUTED)
+	_wrap(line)
+	inventory_content.add_child(line)
+	inventory_grid = InventoryGrid.new()
+	inventory_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inventory_content.add_child(inventory_grid)
+	inventory_grid.show_cells(inv.layout(state))
+	var sources := inv.sources(state)
+	if sources.size() > 1:
+		var legend := StreetStyle.label("\n".join(sources), 12, StreetStyle.MUTED)
+		_wrap(legend)
+		inventory_content.add_child(legend)
+
+	var points := state.perk_points()
+	inventory_content.add_child(StreetStyle.label("PERKS  ·  %d point%s to spend" % [points, "" if points == 1 else "s"],
+		14, StreetStyle.CORAL, StreetStyle.DISPLAY))
+	var perks: Array = inv.perks.values()
+	perks.sort_custom(func(a: PerkDef, b: PerkDef) -> bool: return a.min_level < b.min_level)
+	for perk: PerkDef in perks:
+		var row := StreetStyle.row(12)
+		var text := StreetStyle.column(1)
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text.add_child(StreetStyle.label("%s  %d/%d" % [perk.title, state.rank(perk.id), perk.max_rank], 17))
+		var effect := StreetStyle.label(perk.effect() + "  ·  " + perk.blurb, 12, StreetStyle.MUTED)
+		_wrap(effect)
+		text.add_child(effect)
+		row.add_child(text)
+		var why := perk.blocked_reason(state)
+		if why.is_empty():
+			var learn := StreetStyle.button("Learn", StreetStyle.CORAL, StreetStyle.INK, 14)
+			learn.custom_minimum_size = Vector2(88, 44)
+			learn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			learn.pressed.connect(_learn.bind(perk.id, state.revision))
+			row.add_child(learn)
+			perk_buttons[perk.id] = learn
+		else:
+			var reason := StreetStyle.label(why, 12, StreetStyle.MINT if why == "Maxed" else StreetStyle.MUTED)
+			reason.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(reason)
+		inventory_content.add_child(_panel(row))
+
 	if not state.assets.is_empty():
 		inventory_content.add_child(StreetStyle.label("YOUR TOOLS", 14, StreetStyle.CORAL, StreetStyle.DISPLAY))
 		for asset in state.assets:
-			var line := StreetStyle.row(14)
+			var tool_row := StreetStyle.row(14)
 			var name_label := StreetStyle.label(str(asset.get("title", asset.def)), 17)
 			name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			line.add_child(name_label)
+			tool_row.add_child(name_label)
 			var what: String = ["%d den slot%s", "%d garage bay%s", "Vehicle"][int(asset.kind)]
 			if int(asset.kind) != AssetDef.Kind.VEHICLE:
 				what = what % [int(asset.capacity), "" if int(asset.capacity) == 1 else "s"]
-			line.add_child(StreetStyle.label(what, 14, StreetStyle.MUTED))
-			inventory_content.add_child(_panel(line))
+			var def: AssetDef = inv.assets.get(asset.def)
+			if def and not def.inventory_effect().is_empty():
+				what += "\n" + def.inventory_effect()
+			var detail := StreetStyle.label(what, 13, StreetStyle.MUTED)
+			detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			tool_row.add_child(detail)
+			inventory_content.add_child(_panel(tool_row))
 	if not state.contracts.is_empty():
 		inventory_content.add_child(StreetStyle.label("ON THE JOB", 14, StreetStyle.CORAL, StreetStyle.DISPLAY))
 		for deal in state.contracts:
@@ -411,6 +478,11 @@ func _build_inventory(now: int) -> void:
 	var licence := StreetStyle.button("Credits and licences", StreetStyle.SURFACE, StreetStyle.MUTED, 13)
 	licence.pressed.connect(_show_credits)
 	inventory_content.add_child(licence)
+
+
+## "3 baggies to a block".
+func _per_block(item: String) -> String:
+	return Ledger.label(item, state.inventory.stack_limit(state, item)) + " to a block"
 
 
 func _panel(content: Control) -> PanelContainer:

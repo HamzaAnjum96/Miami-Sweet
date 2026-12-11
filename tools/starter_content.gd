@@ -7,10 +7,12 @@ extends SceneTree
 const JOBS := "res://data/jobs"
 const GATES := "res://data/gates"
 const ASSETS := "res://data/assets"
+const ITEMS := "res://data/items"
+const PERKS := "res://data/perks"
 
 
 func _initialize() -> void:
-	for folder in [JOBS, GATES, ASSETS]:
+	for folder in [JOBS, GATES, ASSETS, ITEMS, PERKS]:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
 		for file in DirAccess.get_files_at(folder):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(folder.path_join(file)))
@@ -23,9 +25,19 @@ func _initialize() -> void:
 	has_garage.kind = AssetDef.Kind.GARAGE
 	_save(has_garage, GATES.path_join("has_garage.tres"))
 
-	var stash_flat := _asset("stash_flat", "Stash Flat", AssetDef.Kind.DEN, 1)
-	var safe_house := _asset("safe_house", "Safe House", AssetDef.Kind.DEN, 2)
-	var warehouse := _asset("warehouse", "Cargo Key Warehouse", AssetDef.Kind.DEN, 4)
+	# What you carry: a baggie shares a block with 2 more, a brick fills one.
+	_item("baggie", "Sugar baggie", "Sugar baggies", "bag", 3)
+	_item("brick", "Sugar brick", "Sugar bricks", "brick", 1)
+
+	# Perks: one point per level after the first.
+	_perk("deep_pockets", "Deep Pockets", "A jacket with room for more.", 2, 3, 1, 1, {})
+	_perk("tight_packing", "Tight Packing", "Pack baggies flatter so more share a block.", 3, 2, 1, 0, {"baggie": 1})
+	_perk("brick_strap", "Brick Strap", "Strap two bricks into the space of one.", 6, 1, 2, 0, {"brick": 1})
+
+	# Dens add stash space, and the better ones pack tighter.
+	var stash_flat := _asset("stash_flat", "Stash Flat", AssetDef.Kind.DEN, 1, "", 1, {})
+	var safe_house := _asset("safe_house", "Safe House", AssetDef.Kind.DEN, 2, "", 2, {"baggie": 1})
+	var warehouse := _asset("warehouse", "Cargo Key Warehouse", AssetDef.Kind.DEN, 4, "", 3, {"brick": 1})
 	var lockup := _asset("lockup", "Lock-up", AssetDef.Kind.GARAGE, 1)
 	var body_shop := _asset("body_shop", "Body Shop", AssetDef.Kind.GARAGE, 3)
 	var car := _asset("car", "Car", AssetDef.Kind.VEHICLE, 0, "car")
@@ -182,15 +194,42 @@ func _flag(flag: String, hint: String) -> FlagRequirement:
 	return gate
 
 
-func _asset(id: String, title: String, kind: AssetDef.Kind, capacity: int, vehicle_type := "") -> AssetDef:
+func _asset(id: String, title: String, kind: AssetDef.Kind, capacity: int, vehicle_type := "",
+		rows := 0, stacks := {}) -> AssetDef:
 	var a := AssetDef.new()
 	a.id = id
 	a.title = title
 	a.kind = kind
 	a.capacity = capacity
 	a.vehicle_type = vehicle_type
+	a.inventory_rows = rows
+	a.stack_bonus = stacks
 	_save(a, ASSETS.path_join(id + ".tres"))
 	return a
+
+
+func _item(id: String, title: String, plural: String, icon: String, stack: int) -> void:
+	var item := ItemDef.new()
+	item.id = id
+	item.title = title
+	item.plural = plural
+	item.icon = icon
+	item.stack = stack
+	_save(item, ITEMS.path_join(id + ".tres"))
+
+
+func _perk(id: String, title: String, blurb: String, level: int, ranks: int, cost: int, rows: int,
+		stacks: Dictionary) -> void:
+	var perk := PerkDef.new()
+	perk.id = id
+	perk.title = title
+	perk.blurb = blurb
+	perk.min_level = level
+	perk.max_rank = ranks
+	perk.cost = cost
+	perk.rows = rows
+	perk.stack_bonus = stacks
+	_save(perk, PERKS.path_join(id + ".tres"))
 
 
 func _save_job(job: Job) -> void:

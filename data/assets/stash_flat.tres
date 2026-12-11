@@ -6,3 +6,4 @@
 script = ExtResource("1_7ymqa")
 id = "stash_flat"
 title = "Stash Flat"
+inventory_rows = 1

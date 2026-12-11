@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PerkDef" format=3]
+
+[ext_resource type="Script" path="res://game/inventory/perk_def.gd" id="1_qsnhe"]
+
+[resource]
+script = ExtResource("1_qsnhe")
+id = "brick_strap"
+title = "Brick Strap"
+blurb = "Strap two bricks into the space of one."
+min_level = 6
+cost = 2
+stack_bonus = {
+"brick": 1
+}

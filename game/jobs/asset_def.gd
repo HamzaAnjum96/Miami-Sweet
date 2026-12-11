@@ -11,3 +11,17 @@ enum Kind { DEN, GARAGE, VEHICLE }
 @export var capacity := 1
 ## Vehicles only: the type jobs ask for ("car", "van").
 @export var vehicle_type := ""
+## Dens: extra rows of inventory blocks while you own it.
+@export var inventory_rows := 0
+## Dens: item id -> how many more share a block while you own it.
+@export var stack_bonus: Dictionary = {}
+
+
+## "+1 row of blocks, +1 baggie per block", or "".
+func inventory_effect() -> String:
+	var parts := PackedStringArray()
+	if inventory_rows > 0:
+		parts.append("+%d row%s of blocks" % [inventory_rows, "" if inventory_rows == 1 else "s"])
+	for item: String in stack_bonus:
+		parts.append("+%s per block" % Ledger.label(item, int(stack_bonus[item])))
+	return ", ".join(parts)

@@ -150,6 +150,49 @@ func _initialize() -> void:
 	check(not run3.settle(old.contracts[0].uid, 1016).is_empty(), "v1 pickup settles")
 	check(old.cash == 57 and old.count("baggie") == 2, "v1 player gets the quoted $12 and 2 baggies")
 
+	# Inventory: a 5 by 5 grid of blocks. 3 baggies share a block; a brick fills one.
+	var inv := Inventory.shared()
+	var bag := GameState.new()
+	check(inv.capacity(bag) == 25 and inv.stack_limit(bag, "baggie") == 3 and inv.stack_limit(bag, "brick") == 1,
+		"a 5 by 5 grid; 3 baggies or 1 brick to a block")
+	bag.stock = {"baggie": 4, "brick": 2}
+	check(inv.used(bag) == 4, "4 baggies take 2 blocks and 2 bricks take 2")
+	bag.stock = {"baggie": 72}
+	bag.cash = 500
+	for flag in ["done:tut_meet", "done:tut_pickup", "done:tut_sale"]:
+		bag.flags[flag] = true
+	var pier_job: Job = catalog["pier_pickup"]
+	check(pier_job.blocked_reason(bag) == "", "3 more baggies fit in the last block")
+	var run4 := JobRunner.new(bag, catalog, events, _store)
+	check(run4.start("pier_pickup", 9000) == "" and inv.used(bag) == 24 and inv.reserved(bag) == 1,
+		"starting a pickup reserves its block")
+	bag.street_slots = 2
+	check(pier_job.blocked_reason(bag) == "No room · needs 1 more block", "a full grid stops another pickup and says why")
+	check((catalog["arcade_sale"] as Job).blocked_reason(bag) == "", "selling still works when the grid is full")
+	run4.settle(bag.contracts[0].uid, 9020)
+	check(inv.used(bag) == 25 and bag.count("baggie") == 75, "the reserved block fills on collect")
+
+	# Perks: one point for every level after the first.
+	bag.rep = GameState.LEVELS[2]
+	check(bag.perk_points() == 2, "two perk points at level 3")
+	check(run4.learn("brick_strap") == "Reach level 6", "a perk waits for its level")
+	check(run4.learn("deep_pockets") == "" and inv.capacity(bag) == 30, "Deep Pockets adds a row of 5 blocks")
+	check(run4.learn("tight_packing") == "" and inv.stack_limit(bag, "baggie") == 4 and inv.used(bag) == 19,
+		"Tight Packing fits 4 baggies to a block")
+	check(run4.learn("deep_pockets") == "Needs 1 perk point", "points run out")
+
+	# Dens add rows; the Safe House also packs tighter.
+	bag.add_asset(load("res://data/assets/stash_flat.tres"), "stash_flat")
+	check(inv.capacity(bag) == 35, "the Stash Flat adds a row")
+	bag.add_asset(load("res://data/assets/safe_house.tres"), "safe_house")
+	check(inv.capacity(bag) == 45 and inv.stack_limit(bag, "baggie") == 5, "the Safe House adds 2 rows and fits 5 baggies to a block")
+	var cells := inv.layout(bag)
+	check(cells.size() == 45 and cells[0].item == "baggie" and cells[14].count == 5 and cells[25].get("extra", false),
+		"the grid lists every block and marks the extra rows")
+	var saved := GameState.from_dict(JSON.parse_string(JSON.stringify(bag.to_dict())))
+	check(saved.rank("deep_pockets") == 1 and saved.perk_points() == bag.perk_points() and inv.capacity(saved) == 45,
+		"perks survive a save")
+
 	print("%d checks, %d failed, %d saves" % [checks, failed, saves])
 	events.free()
 	quit(1 if failed else 0)

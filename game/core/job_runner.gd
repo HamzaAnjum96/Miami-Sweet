@@ -80,6 +80,24 @@ func settle(uid: String, now: int) -> Dictionary:
 	return outcome
 
 
+## Learns one rank of a perk. Returns "" or why not.
+func learn(perk_id: String) -> String:
+	var perk: PerkDef = state.inventory.perks.get(perk_id)
+	if perk == null:
+		return "Unknown perk"
+	var why := perk.blocked_reason(state)
+	if not why.is_empty():
+		return why
+	var before := state.to_dict()
+	state.perks[perk_id] = state.rank(perk_id) + 1
+	state.perk_points_spent += perk.cost
+	state.receipt = "Learned %s %d/%d" % [perk.title, state.rank(perk_id), perk.max_rank]
+	if not _commit(before):
+		return "Couldn't save. Nothing was spent."
+	events.perk_learned.emit(perk_id, state.rank(perk_id))
+	return ""
+
+
 func _commit(before: Dictionary) -> bool:
 	state.revision += 1
 	if store.call(state):

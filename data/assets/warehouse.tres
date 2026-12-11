@@ -7,3 +7,7 @@ script = ExtResource("1_hjue6")
 id = "warehouse"
 title = "Cargo Key Warehouse"
 capacity = 4
+inventory_rows = 3
+stack_bonus = {
+"brick": 1
+}
