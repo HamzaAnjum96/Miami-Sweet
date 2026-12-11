@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="AcquireJob" format=3]
+
+[ext_resource type="Resource" path="res://data/assets/lockup.tres" id="1_acr7r"]
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="2_osldh"]
+[ext_resource type="Script" path="res://game/jobs/acquire_job.gd" id="3_1bjm4"]
+
+[resource]
+script = ExtResource("3_1bjm4")
+asset = ExtResource("1_acr7r")
+price = 1500
+id = "buy_lockup"
+title = "Rent the Lock-up"
+place = "lockup"
+min_level = 5
+seconds = 90
+rep = 15
+slot = 2
+once = true

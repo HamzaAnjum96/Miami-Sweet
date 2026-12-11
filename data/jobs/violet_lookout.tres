@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="AttackJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="1_x43he"]
+[ext_resource type="Script" path="res://game/jobs/attack_job.gd" id="2_ooam0"]
+
+[resource]
+script = ExtResource("2_ooam0")
+target = "violet"
+base_odds = 0.65
+bust_fine = 25
+id = "violet_lookout"
+title = "Rattle the Violet lookout"
+place = "violet_yard"
+min_level = 3
+seconds = 60
+rep = 12

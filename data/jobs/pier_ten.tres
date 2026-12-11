@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PickupJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="1_w5il8"]
+[ext_resource type="Script" path="res://game/jobs/pickup_job.gd" id="2_0gw1c"]
+
+[resource]
+script = ExtResource("2_0gw1c")
+price = 90
+amount = 10
+id = "pier_ten"
+title = "Ten-pack"
+place = "tide_pier"
+min_level = 2
+seconds = 60
+rep = 8

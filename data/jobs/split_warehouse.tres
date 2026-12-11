@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ProcessJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="1_8c44f"]
+[ext_resource type="Script" path="res://game/jobs/process_job.gd" id="2_b8ydm"]
+
+[resource]
+script = ExtResource("2_b8ydm")
+id = "split_warehouse"
+title = "Split a brick"
+place = "warehouse"
+min_level = 10
+seconds = 240
+rep = 10
+slot = 1

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SaleJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="1_4fdq7"]
+[ext_resource type="Resource" path="res://data/gates/done_tut_sale.tres" id="2_flkdv"]
+[ext_resource type="Script" path="res://game/jobs/sale_job.gd" id="3_nj6x1"]
+
+[resource]
+script = ExtResource("3_nj6x1")
+turf = "violet"
+id = "arcade_sale"
+title = "Corner sale"
+place = "palm_arcade"
+rep = 3
+requirements = Array[ExtResource("1_4fdq7")]([ExtResource("2_flkdv")])

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="AcquireJob" format=3]
+
+[ext_resource type="Resource" path="res://data/assets/car.tres" id="1_l7xat"]
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="2_e2r4x"]
+[ext_resource type="Resource" path="res://data/gates/has_garage.tres" id="3_fmkem"]
+[ext_resource type="Script" path="res://game/jobs/acquire_job.gd" id="4_rcjfc"]
+
+[resource]
+script = ExtResource("4_rcjfc")
+asset = ExtResource("1_l7xat")
+price = 1200
+id = "buy_car"
+title = "Buy a car"
+place = "sunset_motors"
+min_level = 5
+seconds = 60
+rep = 15
+slot = 2
+requirements = Array[ExtResource("2_e2r4x")]([ExtResource("3_fmkem")])

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AssetDef" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/asset_def.gd" id="1_gb0jh"]
+
+[resource]
+script = ExtResource("1_gb0jh")
+id = "safe_house"
+title = "Safe House"
+capacity = 2
+inventory_rows = 2
+stack_bonus = {
+"baggie": 1
+}

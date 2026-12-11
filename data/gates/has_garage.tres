@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="OwnsRequirement" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/owns_requirement.gd" id="1_lfk8j"]
+
+[resource]
+script = ExtResource("1_lfk8j")

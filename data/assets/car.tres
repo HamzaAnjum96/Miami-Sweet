@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="AssetDef" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/asset_def.gd" id="1_qmoon"]
+
+[resource]
+script = ExtResource("1_qmoon")
+id = "car"
+title = "Car"
+kind = 2
+capacity = 0
+vehicle_type = "car"

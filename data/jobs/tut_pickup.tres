@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PickupJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="1_e3q1l"]
+[ext_resource type="Resource" path="res://data/gates/done_tut_meet.tres" id="2_8i0oh"]
+[ext_resource type="Script" path="res://game/jobs/pickup_job.gd" id="3_1jahe"]
+
+[resource]
+script = ExtResource("3_1jahe")
+price = 0
+amount = 1
+id = "tut_pickup"
+title = "Pick up the sugar"
+blurb = "One filled baggie is waiting under your name at the pier. Lio's covering it."
+place = "tide_pier"
+seconds = 0
+requirements = Array[ExtResource("1_e3q1l")]([ExtResource("2_8i0oh")])
+once = true
+verb = "Collect 1 baggie"

@@ -1,0 +1,128 @@
+class_name JobRunner
+extends RefCounted
+## The only code that changes GameState for jobs. Each call is one transaction:
+## check, apply, save, then announce. It is the same for every kind of job,
+## because the differences live in the Job subclasses.
+
+var state: GameState
+## Job id -> Job, loaded from data/jobs.
+var catalog: Dictionary
+var events: GameEvents
+## Persists the state and returns false if the write failed. The existing
+## two-slot, checksummed save from progress.gd plugs in here.
+var store: Callable
+var dice := RandomNumberGenerator.new()
+
+
+func _init(p_state: GameState, p_catalog: Dictionary, p_events: GameEvents, p_store: Callable) -> void:
+	state = p_state
+	catalog = p_catalog
+	events = p_events
+	store = p_store
+
+
+## Starts a job. Returns "" on success or the reason it can't start.
+func start(job_id: String, now: int) -> String:
+	var job: Job = catalog.get(job_id)
+	if job == null:
+		return "Unknown job"
+	state.clock = now
+	var locked := job.lock(state)
+	if not locked.is_empty():
+		return locked.reason
+	var why := job.blocked_reason(state)
+	if not why.is_empty():
+		return why
+	var before := state.to_dict()
+	var deal := job.quote(state)
+	deal["uid"] = state.take_uid()
+	deal["started"] = now
+	deal["due"] = now + int(deal.seconds)
+	deal["vehicle"] = state.free_vehicle(job.vehicle) if not job.vehicle.is_empty() else ""
+	deal["seed"] = dice.randi()
+	state.pay(deal.cost)
+	state.contracts.append(deal)
+	if not _commit(before):
+		return "Couldn't save. Nothing was spent."
+	_announce(before)
+	events.job_started.emit(deal)
+	return ""
+
+
+## Collects a finished job exactly once. Returns the outcome, or {} if not ready.
+func settle(uid: String, now: int) -> Dictionary:
+	var index := state.contracts.find_custom(func(c: Dictionary) -> bool: return c.uid == uid)
+	if index < 0:
+		return {}
+	var deal: Dictionary = state.contracts[index]
+	if now < int(deal.due):
+		return {}
+	var job: Job = catalog.get(deal.job)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(deal.seed)
+	# A job removed from the data since it started still pays what it promised.
+	var outcome := job.resolve(deal, rng) if job else {"result": "clean", "gain": deal.reward, "rep": int(deal.rep)}
+	state.clock = now
+	var before := state.to_dict()
+	state.contracts.remove_at(index)
+	state.receive(outcome.gain)
+	state.lose(outcome.get("loss", {}))
+	state.rep += int(outcome.rep)
+	if job:
+		if job.once:
+			state.flags["done:" + job.id] = true
+		job.after_settle(state, deal, outcome)
+	state.receipt = Ledger.receipt(job, outcome) if job else Ledger.describe(outcome.gain)
+	if not _commit(before):
+		return {}
+	_announce(before)
+	events.job_settled.emit(deal, outcome)
+	return outcome
+
+
+## Learns one rank of a perk. Returns "" or why not.
+func learn(perk_id: String) -> String:
+	var perk: PerkDef = state.inventory.perks.get(perk_id)
+	if perk == null:
+		return "Unknown perk"
+	var why := perk.blocked_reason(state)
+	if not why.is_empty():
+		return why
+	var before := state.to_dict()
+	state.perks[perk_id] = state.rank(perk_id) + 1
+	state.perk_points_spent += perk.cost
+	state.receipt = "Learned %s %d/%d" % [perk.title, state.rank(perk_id), perk.max_rank]
+	if not _commit(before):
+		return "Couldn't save. Nothing was spent."
+	events.perk_learned.emit(perk_id, state.rank(perk_id))
+	return ""
+
+
+func _commit(before: Dictionary) -> bool:
+	state.revision += 1
+	if store.call(state):
+		return true
+	state.restore(before)
+	return false
+
+
+## Tells listeners what changed so the motion layer can play it.
+func _announce(before: Dictionary) -> void:
+	if int(before.cash) != state.cash:
+		events.cash_changed.emit(int(before.cash), state.cash)
+	var items := {}
+	for item: String in before.stock:
+		items[item] = true
+	for item: String in state.stock:
+		items[item] = true
+	for item: String in items:
+		var was := int(before.stock.get(item, 0))
+		if was != state.count(item):
+			events.stock_changed.emit(item, was, state.count(item))
+	if state.assets.size() > before.assets.size():
+		for asset in state.assets.slice(before.assets.size()):
+			events.asset_added.emit(asset)
+	var old_level := GameState.new()
+	old_level.rep = int(before.rep)
+	if state.level() > old_level.level():
+		events.level_up.emit(state.level())

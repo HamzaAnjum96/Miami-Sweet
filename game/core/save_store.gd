@@ -1,0 +1,130 @@
+class_name SaveStore
+extends RefCounted
+## Two alternating, checksummed save slots, as in the first playable. Each
+## save writes the older slot, reads it back and only then counts as done, so
+## a damaged write falls back to the previous slot. Opens version 1 saves and
+## writes them back as version 2.
+
+var directory: String
+## The slot holding the newest good save, or -1.
+var slot := -1
+## True when save files exist but none can be read. Nothing is overwritten.
+var locked := false
+var error := ""
+
+
+func _init(where := "user://") -> void:
+	directory = where
+
+
+func load_state() -> GameState:
+	var best: Dictionary = {}
+	var found := false
+	for index in 2:
+		var path := _path(index)
+		if not FileAccess.file_exists(path):
+			continue
+		found = true
+		var record := _read(path)
+		if not record.is_empty() and int(record.revision) > int(best.get("revision", -1)):
+			best = record
+			slot = index
+	if found and best.is_empty():
+		locked = true
+		error = "Your save could not be opened. Your existing files have been preserved."
+	return GameState.new() if best.is_empty() else GameState.from_dict(best)
+
+
+## JobRunner's store: write, verify, then report success.
+func save(state: GameState) -> bool:
+	if locked:
+		return false
+	var target := 1 if slot == 0 else 0
+	var file := FileAccess.open(_path(target), FileAccess.WRITE)
+	if file == null:
+		error = "The game could not be saved. Free some space and try again."
+		return false
+	var payload := JSON.stringify(state.to_dict())
+	file.store_string(JSON.stringify({"payload": payload, "hash": payload.sha256_text()}))
+	file.flush()
+	file.close()
+	var checked := _read(_path(target))
+	if checked.is_empty() or int(checked.revision) != state.revision:
+		error = "The save was interrupted. Your last confirmed balance is safe."
+		return false
+	slot = target
+	error = ""
+	return true
+
+
+func _path(index: int) -> String:
+	return directory.path_join("street-%d.save" % index)
+
+
+func _read(path: String) -> Dictionary:
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary:
+		return {}
+	var envelope: Dictionary = json.data
+	if not envelope.get("payload") is String or str(envelope.payload).sha256_text() != envelope.get("hash"):
+		return {}
+	if json.parse(envelope.payload) != OK or not json.data is Dictionary:
+		return {}
+	var record: Dictionary = json.data
+	match int(record.get("version", 0)):
+		1:
+			return record if _valid_v1(record) else {}
+		GameState.VERSION:
+			return record if _valid_v2(record) else {}
+	return {}
+
+
+static func _number(value: Variant) -> bool:
+	return (value is int or value is float) and value >= 0
+
+
+static func _valid_v1(r: Dictionary) -> bool:
+	for key in ["revision", "tutorial", "cash", "baggies", "bricks", "jobs_done"]:
+		if not _number(r.get(key)):
+			return false
+	if not r.get("receipt") is String or not r.get("active") is Dictionary:
+		return false
+	var job: Dictionary = r.active
+	if job.is_empty():
+		return true
+	if not job.get("id") in ["meet", "pickup", "sale", "drop", "rival"]:
+		return false
+	return ["due", "seconds", "cash", "baggies", "bricks"].all(func(k: String) -> bool:
+		return job.get(k) is int or job.get(k) is float)
+
+
+static func _valid_v2(r: Dictionary) -> bool:
+	for key in ["revision", "cash", "rep", "street_slots", "next_uid"]:
+		if not _number(r.get(key)):
+			return false
+	for key in ["stock", "flags", "pressure"]:
+		if not r.get(key) is Dictionary:
+			return false
+	if not r.get("receipt") is String or not r.get("assets") is Array or not r.get("contracts") is Array:
+		return false
+	if not r.get("perks", {}) is Dictionary or not _number(r.get("perk_points_spent", 0)):
+		return false
+	for rank: Variant in r.get("perks", {}).values():
+		if not _number(rank):
+			return false
+	for item: Variant in r.stock.values():
+		if not _number(item):
+			return false
+	for asset: Variant in r.assets:
+		if not asset is Dictionary or not asset.get("uid") is String or not _number(asset.get("kind")) \
+				or not _number(asset.get("capacity")) or not asset.get("place") is String:
+			return false
+	for deal: Variant in r.contracts:
+		if not deal is Dictionary or not deal.get("uid") is String or not deal.get("job") is String \
+				or not deal.get("place") is String or not deal.get("reward") is Dictionary \
+				or not deal.get("cost") is Dictionary:
+			return false
+		for key in ["slot", "due", "seconds", "rep", "odds", "seed", "started"]:
+			if not _number(deal.get(key)):
+				return false
+	return true

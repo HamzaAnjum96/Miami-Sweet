@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AssetDef" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/asset_def.gd" id="1_hjue6"]
+
+[resource]
+script = ExtResource("1_hjue6")
+id = "warehouse"
+title = "Cargo Key Warehouse"
+capacity = 4
+inventory_rows = 3
+stack_bonus = {
+"brick": 1
+}

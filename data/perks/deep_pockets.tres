@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="PerkDef" format=3]
+
+[ext_resource type="Script" path="res://game/inventory/perk_def.gd" id="1_lpxhx"]
+
+[resource]
+script = ExtResource("1_lpxhx")
+id = "deep_pockets"
+title = "Deep Pockets"
+blurb = "A jacket with room for more."
+max_rank = 3
+rows = 1

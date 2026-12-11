@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="AcquireJob" format=3]
+
+[ext_resource type="Resource" path="res://data/assets/body_shop.tres" id="1_mnhyx"]
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="2_56ubb"]
+[ext_resource type="Script" path="res://game/jobs/acquire_job.gd" id="3_813o3"]
+
+[resource]
+script = ExtResource("3_813o3")
+asset = ExtResource("1_mnhyx")
+price = 7500
+id = "buy_body_shop"
+title = "Buy the Body Shop"
+place = "body_shop"
+min_level = 8
+seconds = 180
+rep = 15
+slot = 2
+once = true

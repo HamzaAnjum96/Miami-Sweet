@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ContactJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="1_8125l"]
+[ext_resource type="Script" path="res://game/jobs/contact_job.gd" id="2_3brp7"]
+
+[resource]
+script = ExtResource("2_3brp7")
+sets_flag = "met_lio"
+id = "tut_meet"
+title = "Meet Lio"
+blurb = "Lio has a buyer and one small job for you. Meet her at the Night Window."
+place = "night_window"
+seconds = 0
+once = true
+verb = "Meet Lio"
