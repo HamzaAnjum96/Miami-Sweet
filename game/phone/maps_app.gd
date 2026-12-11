@@ -30,6 +30,8 @@ var route_button: Button
 ## Contract uid -> its countdown label.
 var clock_labels: Dictionary = {}
 var _progress: Dictionary = {}
+## Folded down to its title and button, to give the map more room.
+var collapsed := false
 var _stage := Control.new()
 var _opened_once := false
 
@@ -62,8 +64,22 @@ func build() -> void:
 	sheet.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var column := StreetStyle.column(8)
 	sheet.add_child(StreetStyle.margin(column, 16, 8, 16, 12))
-	column.add_child(Painted.new(func(ci: Control) -> void:
-		ci.draw_rect(Rect2(ci.size.x * 0.5 - 18, 1, 36, 4), StreetStyle.LINE), Vector2(0, 6)))
+	var handle := Button.new()
+	handle.name = "SheetHandle"
+	handle.custom_minimum_size.y = 20
+	handle.focus_mode = Control.FOCUS_NONE
+	handle.accessibility_name = "Fold or unfold the job details"
+	for state_name in ["normal", "hover", "pressed"]:
+		handle.add_theme_stylebox_override(state_name, StyleBoxEmpty.new())
+	handle.pressed.connect(func() -> void: fold(not collapsed))
+	handle.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventScreenDrag and absf(event.relative.y) > 4.0:
+			fold(event.relative.y > 0.0))
+	column.add_child(handle)
+	var bar := Painted.new(func(ci: Control) -> void:
+		ci.draw_rect(Rect2(ci.size.x * 0.5 - 20, ci.size.y * 0.5 - 2.5, 40, 5), Color(StreetStyle.PAPER, 0.35)))
+	handle.add_child(bar)
+	bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	sheet_scroll = ScrollContainer.new()
 	sheet_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(sheet_scroll)
@@ -134,6 +150,7 @@ func select(id: String, job := "", instant := false) -> void:
 	selected = id
 	focus_job = job
 	notice = ""
+	collapsed = false
 	phone.buzz(8)
 	refresh(phone.now())
 	board.focus(id, instant)
@@ -179,8 +196,14 @@ func _show_pins(now: int) -> void:
 		progress[deal.place] = clampf(float(now - int(deal.started)) / maxf(1.0, float(deal.seconds)), 0.0, 1.0)
 	if not selected.is_empty():
 		related[board.city.place(selected).district] = true
+	var boosted := {}
+	var cal: EventCalendar = phone.calendar
+	if not cal.active(now).is_empty():
+		for job: Job in phone.catalog.values():
+			if not boosted.has(job.place) and job.lock(state).is_empty() and not cal.boost(job, state).is_empty():
+				boosted[job.place] = true
 	board.suggested = phone.next_step(now).place
-	board.show_state(states, progress, selected, state.level(), related)
+	board.show_state(states, progress, selected, state.level(), related, boosted)
 
 
 func _locate() -> void:
@@ -438,15 +461,29 @@ func _heading(kicker: String, heading: String, copy: String, width: float) -> vo
 	sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(copy, 14, StreetStyle.MUTED), width))
 
 
+## Folds the sheet down to its button, or opens it again.
+func fold(down: bool) -> void:
+	if down == collapsed:
+		return
+	collapsed = down
+	phone.buzz(6)
+	_fit_sheet()
+	if not selected.is_empty():
+		board.focus(selected)
+
+
 ## Keeps the sheet to the bottom part of the map, scrolling what doesn't fit
 ## while the action stays in reach, and tells the map how much it covers.
 func _fit_sheet() -> void:
 	if not is_instance_valid(sheet) or _stage.size.y <= 0.0:
 		return
 	var limit := _stage.size.y * SHEET_SHARE
-	var fixed := action_box.get_combined_minimum_size().y + 6.0 + 8.0 * 3.0 + 20.0
 	var wanted := sheet_content.get_combined_minimum_size().y
-	sheet_scroll.custom_minimum_size.y = clampf(wanted, 40.0, maxf(40.0, limit - fixed))
+	sheet_scroll.visible = not collapsed
+	sheet_scroll.custom_minimum_size.y = 0.0
+	# Everything but the scrolling part: handle, button, margins and gaps.
+	var fixed := sheet.get_combined_minimum_size().y + (0.0 if collapsed else 8.0)
+	sheet_scroll.custom_minimum_size.y = 0.0 if collapsed else clampf(wanted, 40.0, maxf(40.0, limit - fixed))
 	sheet.reset_size()
 	sheet.size.x = _stage.size.x
 	sheet.position = Vector2(0, _stage.size.y - sheet.get_combined_minimum_size().y)

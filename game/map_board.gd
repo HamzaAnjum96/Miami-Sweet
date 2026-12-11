@@ -85,14 +85,18 @@ func _gui_input(event: InputEvent) -> void:
 
 ## Shows each place's state, the selected place, the player's level and the
 ## neighbourhoods that matter right now.
-func show_state(states: Dictionary, progress: Dictionary, selected: String, level: int, related: Dictionary = {}) -> void:
+func show_state(states: Dictionary, progress: Dictionary, selected: String, level: int, related: Dictionary = {},
+		boosted: Dictionary = {}) -> void:
 	_states = states
 	if view.level != level:
 		view.level = level
 	labels.level = level
 	labels.related = related
 	for id: String in markers:
-		markers[id].show_state(int(states.get(id, -1)), float(progress.get(id, 0.0)), id == selected)
+		var pin: PinButton = markers[id]
+		pin.motion = not view.reduce_motion
+		pin.boosted = boosted.has(id)
+		pin.show_state(int(states.get(id, -1)), float(progress.get(id, 0.0)), id == selected)
 	_place_pins()
 
 

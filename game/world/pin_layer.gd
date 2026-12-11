@@ -8,6 +8,7 @@ extends Node2D
 
 const CORAL := Color("#ff9f89")
 const MINT := Color("#85e6cd")
+const GOLD := Color("#ffd59d")
 const INK := Color("#171425")
 const SURFACE := Color("#362a47")
 const PAPER := Color("#fff5e9")
@@ -55,6 +56,10 @@ static func paint(ci: CanvasItem, p: PlaceDef, status: int, done: float, chosen:
 		ci.draw_texture_rect(ICONS[p.icon], Rect2(-9, -9, 18, 18), false, glyph)
 	else:
 		_shape(ci, p.icon, glyph)
+	if status == JobBoard.Status.READY:
+		# A tick as well as the mint colour, so "ready" reads without colour.
+		ci.draw_circle(Vector2(11, -11), 6.5, PAPER, true, -1.0, true)
+		ci.draw_polyline(PackedVector2Array([Vector2(8, -11), Vector2(10.5, -8.5), Vector2(14.5, -13.5)]), INK, 1.8, true)
 	if not with_tag:
 		return
 	var width := FONT.get_string_size(p.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 12.0

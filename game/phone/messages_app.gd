@@ -11,12 +11,20 @@ var rows: Dictionary = {}
 var link_buttons: Array[Button] = []
 var _scroll: ScrollContainer
 var _content: VBoxContainer
+var _header_avatar: Painted
 
 
 func build() -> void:
 	var page := scroll_page()
 	_scroll = page[0]
 	_content = page[1]
+	_header_avatar = Painted.new(func(ci: Control) -> void:
+		var who: ContactDef = Messenger.shared().contacts.get(thread)
+		if who:
+			_disc(ci, who.color, who.title.left(1), 36.0), Vector2(40, 40))
+	_header_avatar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header.add_child(_header_avatar)
+	header.move_child(_header_avatar, 1)
 
 
 func opened(payload: Dictionary) -> void:
@@ -41,6 +49,8 @@ func refresh(now: int) -> void:
 	StreetStyle.clear(_content)
 	rows.clear()
 	link_buttons.clear()
+	_header_avatar.visible = not thread.is_empty()
+	_header_avatar.queue_redraw()
 	if thread.is_empty():
 		title_label.text = "Messages"
 		_list(now)
@@ -155,10 +165,14 @@ func stamp(at: int, now: int) -> String:
 static func avatar(who: ContactDef, side: float) -> Control:
 	var tint := who.color if who else StreetStyle.MUTED
 	var initial := who.title.left(1) if who else "?"
-	return Painted.new(func(ci: Control) -> void:
-		var c := ci.size * 0.5
-		ci.draw_circle(c, side * 0.5, tint, true, -1.0, true)
-		var font := StreetStyle.DISPLAY
-		var w := font.get_string_size(initial, HORIZONTAL_ALIGNMENT_LEFT, -1, int(side * 0.5)).x
-		ci.draw_string(font, Vector2(c.x - w * 0.5, c.y + side * 0.18), initial, HORIZONTAL_ALIGNMENT_LEFT, -1,
-			int(side * 0.5), StreetStyle.INK), Vector2(side, side))
+	return Painted.new(func(ci: Control) -> void: _disc(ci, tint, initial, side), Vector2(side, side))
+
+
+## A contact's round avatar: their colour and initial.
+static func _disc(ci: Control, tint: Color, initial: String, side: float) -> void:
+	var c := ci.size * 0.5
+	ci.draw_circle(c, side * 0.5, tint, true, -1.0, true)
+	var font := StreetStyle.DISPLAY
+	var w := font.get_string_size(initial, HORIZONTAL_ALIGNMENT_LEFT, -1, int(side * 0.5)).x
+	ci.draw_string(font, Vector2(c.x - w * 0.5, c.y + side * 0.18), initial, HORIZONTAL_ALIGNMENT_LEFT, -1,
+		int(side * 0.5), StreetStyle.INK)

@@ -221,6 +221,22 @@ func _run() -> void:
 	maps.board.camera.pan(Vector2(-80, 0))
 	check(maps.board.camera.center.x > before.x, "dragging moves the map")
 	check(not maps.board.labels.shown.is_empty(), "the map shows names")
+	ui.follow("maps:tide_pier")
+	await frames(3)
+	var open_height: float = maps.sheet.size.y
+	maps.fold(true)
+	await frames(2)
+	check(maps.collapsed and not maps.sheet_scroll.visible and maps.sheet.size.y < open_height and maps.action_button != null,
+		"the sheet folds down to its button, giving the map more room")
+	check(maps.board.is_visible_on_map("tide_pier"), "and the pin stays in view")
+	maps.board.markers["palm_arcade"].pressed.emit()
+	await frames(2)
+	check(not maps.collapsed, "a new place opens the sheet again")
+	ui.now_override = Time.get_unix_time_from_datetime_string("2026-10-30T12:00:00")
+	ui.refresh()
+	await frames(2)
+	check(maps.board.markers["palm_arcade"].boosted and ui.wallpaper.season == "halloween",
+		"during Halloween, boosted places get a gold ring and the wallpaper changes")
 
 	# Starting over.
 	ui.reset_progress()

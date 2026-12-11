@@ -31,7 +31,8 @@ const ROAD_FILL := Color("#3a2f51")
 const HIGHWAY_FILL := Color("#2d2543")
 const HIGHWAY_CORE := Color(1.0, 0.62, 0.54, 0.8)
 const HIGHWAY_GLOW := Color(0.98, 0.49, 0.64, 0.15)
-const LOCKED_VEIL := Color(0.08, 0.07, 0.14, 0.58)
+const LOCKED_VEIL := Color(0.08, 0.07, 0.14, 0.48)
+const HATCH := Color(1.0, 0.96, 0.92, 0.07)
 const PAPER := Color("#fff5e9")
 const MUTED := Color("#c6bbd1")
 const BOAT := Color("#f4eee6")
@@ -157,6 +158,9 @@ func _paint_ground(ci: CanvasItem) -> void:
 	for area: Array in baked.areas:
 		if not is_open(area[0]):
 			ci.draw_colored_polygon(area[1], LOCKED_VEIL)
+	for line: Array in baked.get("hatch", []):
+		if not is_open(line[0]):
+			ci.draw_polyline(line[1], HATCH, 1.0, true)
 	for bridge in city.causeways:
 		_paint_causeway(ci, bridge)
 	for light in city.lighthouses:

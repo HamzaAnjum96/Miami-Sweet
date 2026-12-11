@@ -41,6 +41,7 @@ func _run() -> void:
 	ui.state.rep = 3600
 	ui.state.cash = 25000
 	ui.state.flags["met_marco"] = true
+	ui.runner.tick(now)
 	ui.refresh()
 	ui.open_app("calendar")
 	await _shot("phone-07-calendar")
@@ -56,6 +57,16 @@ func _run() -> void:
 	await _shot("phone-11-stash")
 	ui.open_app("settings")
 	await _shot("phone-12-settings")
+	ui.now_override = Time.get_unix_time_from_datetime_string("2026-10-30T12:00:00")
+	ui.go_home()
+	ui.refresh()
+	await _shot("phone-14-halloween-home")
+	ui.follow("maps:palm_arcade")
+	await _settle(30)
+	await _shot("phone-15-halloween-map")
+	ui.apps["maps"].fold(true)
+	await _settle(30)
+	await _shot("phone-16-folded")
 	vp.queue_free()
 	await process_frame
 	# The compact phone from the review, on the same progressed save.

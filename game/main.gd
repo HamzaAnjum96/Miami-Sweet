@@ -54,6 +54,9 @@ var _banner_title: Label
 var _banner_body: Label
 var _banner_link := ""
 var _banner_tween: Tween
+var _banner_badge: Painted
+var _banner_tint := Color.WHITE
+var _banner_initial := ""
 var _shown_cash := 0
 var _wallet_tween: Tween
 var _last_second := -1
@@ -422,8 +425,23 @@ func _build_banner() -> void:
 	_banner.mouse_filter = Control.MOUSE_FILTER_STOP
 	_banner.visible = false
 	_overlay.add_child(_banner)
+	var row := StreetStyle.row(12)
+	_banner.add_child(StreetStyle.margin(row, 12, 10, 14, 10))
+	_banner_badge = Painted.new(func(ci: Control) -> void:
+		var c := ci.size * 0.5
+		ci.draw_circle(c, 16.0, _banner_tint, true, -1.0, true)
+		if _banner_initial.is_empty():
+			ci.draw_polyline(PackedVector2Array([c + Vector2(-6, 0), c + Vector2(-1.5, 5), c + Vector2(7, -5)]), StreetStyle.INK, 2.5, true)
+		else:
+			var f := StreetStyle.DISPLAY
+			var w := f.get_string_size(_banner_initial, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+			ci.draw_string(f, Vector2(c.x - w * 0.5, c.y + 6), _banner_initial, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, StreetStyle.INK),
+		Vector2(34, 34))
+	_banner_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(_banner_badge)
 	var text := StreetStyle.column(2)
-	_banner.add_child(StreetStyle.margin(text, 14, 10, 14, 10))
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(text)
 	_banner_title = StreetStyle.kicker("", StreetStyle.CORAL, 12)
 	text.add_child(_banner_title)
 	_banner_body = StreetStyle.label("", 14, StreetStyle.PAPER)
@@ -438,17 +456,20 @@ func _build_banner() -> void:
 
 
 ## A notification sliding down from the top. Tap it to follow its link.
-func banner(title: String, body: String, link := "") -> void:
+func banner(title: String, body: String, link := "", tint: Color = StreetStyle.MINT, initial := "") -> void:
 	banner_text = body
 	if not settings.banners:
 		return
+	_banner_tint = tint
+	_banner_initial = initial
+	_banner_badge.queue_redraw()
 	_banner_title.text = title.to_upper()
 	_banner_body.text = body
 	_banner_link = link
 	var width := minf(size.x - 20.0, 420.0)
 	_banner.custom_minimum_size.x = width
-	_banner_body.custom_minimum_size.x = width - 28.0
-	_banner_body.size.x = width - 28.0
+	_banner_body.custom_minimum_size.x = width - 74.0
+	_banner_body.size.x = width - 74.0
 	_banner.reset_size()
 	_banner.position = Vector2((size.x - width) * 0.5, -_banner.size.y - 10.0)
 	_banner.visible = true
@@ -553,7 +574,8 @@ func _on_texts(texts: Array) -> void:
 	var who: ContactDef = Messenger.shared().contacts.get(last.contact)
 	if current == "messages" and apps["messages"].thread == last.contact:
 		return
-	banner(who.title if who else "Messages", last.text, "messages:" + str(last.contact))
+	banner(who.title if who else "Messages", last.text, "messages:" + str(last.contact),
+		who.color if who else StreetStyle.PINK, who.title.left(1) if who else "")
 
 
 # ---------------------------------------------------------------- settings

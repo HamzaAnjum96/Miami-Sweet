@@ -51,10 +51,27 @@ static func bake(city: CityData, seed_value := 1) -> Dictionary:
 					_fill(d, index, area, barriers, rng, blocks, avenues)
 	# Painter's order: blocks further down the screen are drawn later.
 	blocks.sort_custom(func(a: Array, b: Array) -> bool: return _bounds(a[3]).end.y < _bounds(b[3]).end.y)
+	var hatch: Array = []
+	for area: Array in areas:
+		if city.districts[area[0]].unlock_level > 1:
+			_hatch(area[0], area[1], hatch)
 	return {"land": land, "shallows": [_grow(land, 4.0), _grow(land, 10.0)], "surf": _surf(city, land), "areas": areas,
 		"blocks": blocks, "windows": _windows(blocks, rng), "avenues": avenues,
 		"trees": _trees(city, rng), "palms": _palms(city), "containers": _containers(city, rng),
-		"boats": _boats(city, land, rng)}
+		"boats": _boats(city, land, rng), "hatch": hatch}
+
+
+## Diagonal lines across a district, for the veil over places not open yet.
+static func _hatch(index: int, area: PackedVector2Array, out: Array) -> void:
+	var box := _bounds(area)
+	var step := 9.0
+	var t := -box.size.y
+	while t < box.size.x:
+		var a := box.position + Vector2(t, box.size.y)
+		var b := a + Vector2(box.size.y, -box.size.y)
+		for segment in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, b]), area):
+			out.append([index, segment])
+		t += step
 
 
 static func _cut_waterways(city: CityData) -> Array[PackedVector2Array]:
