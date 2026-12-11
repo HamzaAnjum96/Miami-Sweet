@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="MessageDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/message_def.gd" id="1_4uxfu"]
+
+[resource]
+script = ExtResource("1_4uxfu")
+id = "stash_tip"
+contact = "nico"
+text = "Lio says you're new. Tip: what you carry takes blocks in your Stash. Keep an eye on it."
+trigger = 1
+flag = "done:tut_sale"
+link = "stash"
+link_label = "Open Stash"
+order = 1

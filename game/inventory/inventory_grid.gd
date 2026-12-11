@@ -1,31 +1,21 @@
 class_name InventoryGrid
 extends Control
 ## Draws the inventory as blocks: what you hold with its stack count, blocks
-## reserved for jobs on their way, and empty space. Rows added by perks and
-## dens are tinted so you can see what they bought you.
+## reserved for stock on its way, and free space. Each state has its own
+## shape as well as its own colour, so the grid reads in greyscale too:
+## held blocks are solid with a firm border, blocks on the way are dashed
+## with an arrow, and free blocks are a faint outline. Rows added by perks
+## and dens carry a small plus.
 
 const StreetStyle = preload("res://game/skin.gd")
 const GAP := 8.0
 const TINT := {"baggie": StreetStyle.MINT, "brick": StreetStyle.GOLD}
 
 var cells: Array[Dictionary] = []
-var _held := StyleBoxFlat.new()
-var _empty := StyleBoxFlat.new()
-var _extra := StyleBoxFlat.new()
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for box: StyleBoxFlat in [_held, _empty, _extra]:
-		box.set_corner_radius_all(9)
-		box.anti_aliasing = true
-	_held.bg_color = StreetStyle.PANEL
-	_held.border_color = StreetStyle.LINE
-	_held.set_border_width_all(1)
-	_empty.bg_color = Color(StreetStyle.SURFACE, 0.45)
-	_extra.bg_color = Color(StreetStyle.PINK, 0.10)
-	_extra.border_color = Color(StreetStyle.PINK, 0.28)
-	_extra.set_border_width_all(1)
 	resized.connect(update_minimum_size)
 
 
@@ -54,20 +44,21 @@ func _draw() -> void:
 		var row := floori(k / float(Inventory.COLUMNS))
 		var rect := Rect2(column * (s + GAP), row * (s + GAP), s, s)
 		var item: String = cell.get("item", "")
+		if cell.get("extra", false):
+			draw_line(rect.position + Vector2(7, 4), rect.position + Vector2(7, 10), Color(StreetStyle.PINK, 0.8), 1.5)
+			draw_line(rect.position + Vector2(4, 7), rect.position + Vector2(10, 7), Color(StreetStyle.PINK, 0.8), 1.5)
 		if item.is_empty():
-			draw_style_box(_extra if cell.get("extra", false) else _empty, rect)
+			paint_key(self, rect, "empty")
 			continue
 		var tint: Color = TINT.get(item, StreetStyle.PAPER)
 		var def: ItemDef = items.get(item)
 		var icon: Texture2D = StreetStyle.ICONS.get(def.icon if def else "bag")
 		var art := Rect2(rect.position + Vector2(s * 0.24, s * 0.18), Vector2(s * 0.52, s * 0.52))
 		if cell.get("incoming", false):
-			for edge in [[rect.position, Vector2(rect.end.x, rect.position.y)], [Vector2(rect.end.x, rect.position.y), rect.end],
-					[rect.end, Vector2(rect.position.x, rect.end.y)], [Vector2(rect.position.x, rect.end.y), rect.position]]:
-				draw_dashed_line(edge[0], edge[1], Color(StreetStyle.MINT, 0.7), 1.5, 5.0, true, true)
+			paint_key(self, rect, "incoming")
 			draw_texture_rect(icon, art, false, Color(tint, 0.35))
 			continue
-		draw_style_box(_held, rect)
+		paint_key(self, rect, "held")
 		if cell.get("over", false):
 			draw_rect(rect.grow(-1), StreetStyle.CORAL, false, 2.0)
 		draw_texture_rect(icon, art, false, tint)
@@ -77,3 +68,27 @@ func _draw() -> void:
 			var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 			draw_string(font, rect.end - Vector2(width + 7, 6), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16,
 				StreetStyle.PAPER if int(cell.count) < int(cell.limit) else StreetStyle.GOLD)
+
+
+## The block shape for a state: "held", "incoming" or "empty". Also used to
+## draw the legend under the grid.
+static func paint_key(ci: CanvasItem, rect: Rect2, state: String) -> void:
+	match state:
+		"held":
+			var held := StreetStyle.box(StreetStyle.PANEL, mini(9, int(rect.size.x * 0.22)), Color(StreetStyle.PAPER, 0.55), 2)
+			held.anti_aliasing = true
+			ci.draw_style_box(held, rect)
+		"incoming":
+			var corners := [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]
+			for k in 4:
+				ci.draw_dashed_line(corners[k], corners[(k + 1) % 4], Color(StreetStyle.MINT, 0.85), 1.5, 4.0, true, true)
+			var tip := rect.end - Vector2(rect.size.x * 0.2, rect.size.y * 0.16)
+			var arrow := minf(rect.size.x * 0.12, 6.0)
+			ci.draw_line(tip - Vector2(0, arrow * 1.6), tip, StreetStyle.MINT, 1.6, true)
+			ci.draw_colored_polygon(PackedVector2Array([tip + Vector2(-arrow * 0.7, -arrow * 0.6), tip + Vector2(arrow * 0.7, -arrow * 0.6),
+				tip + Vector2(0, arrow * 0.4)]), StreetStyle.MINT)
+		_:
+			var free := StreetStyle.box(Color.TRANSPARENT, mini(9, int(rect.size.x * 0.22)), Color(StreetStyle.PAPER, 0.3), 1)
+			free.draw_center = false
+			free.anti_aliasing = true
+			ci.draw_style_box(free, rect)

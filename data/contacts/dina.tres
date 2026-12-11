@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ContactDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/contact_def.gd" id="1_q2q1f"]
+
+[resource]
+script = ExtResource("1_q2q1f")
+id = "dina"
+title = "Dina Reyes"
+role = "Real estate"
+color = Color(0.52156866, 0.9019608, 0.8039216, 1)

@@ -13,3 +13,5 @@ place = "halo_lobby"
 min_level = 3
 seconds = 90
 rep = 10
+contact = "lio"
+pitch = "Office crowd at {place} wants {need}. Pays {get}."

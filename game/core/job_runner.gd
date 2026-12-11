@@ -12,6 +12,7 @@ var events: GameEvents
 ## two-slot, checksummed save from progress.gd plugs in here.
 var store: Callable
 var dice := RandomNumberGenerator.new()
+var messenger := Messenger.shared()
 
 
 func _init(p_state: GameState, p_catalog: Dictionary, p_events: GameEvents, p_store: Callable) -> void:
@@ -42,10 +43,12 @@ func start(job_id: String, now: int) -> String:
 	deal["seed"] = dice.randi()
 	state.pay(deal.cost)
 	state.contracts.append(deal)
+	var texts := messenger.deliver(state, catalog, now)
 	if not _commit(before):
 		return "Couldn't save. Nothing was spent."
 	_announce(before)
 	events.job_started.emit(deal)
+	_tell(texts)
 	return ""
 
 
@@ -73,10 +76,12 @@ func settle(uid: String, now: int) -> Dictionary:
 			state.flags["done:" + job.id] = true
 		job.after_settle(state, deal, outcome)
 	state.receipt = Ledger.receipt(job, outcome) if job else Ledger.describe(outcome.gain)
+	var texts := messenger.deliver(state, catalog, now)
 	if not _commit(before):
 		return {}
 	_announce(before)
 	events.job_settled.emit(deal, outcome)
+	_tell(texts)
 	return outcome
 
 
@@ -92,10 +97,40 @@ func learn(perk_id: String) -> String:
 	state.perks[perk_id] = state.rank(perk_id) + 1
 	state.perk_points_spent += perk.cost
 	state.receipt = "Learned %s %d/%d" % [perk.title, state.rank(perk_id), perk.max_rank]
+	var texts := messenger.deliver(state, catalog, state.clock)
 	if not _commit(before):
 		return "Couldn't save. Nothing was spent."
 	events.perk_learned.emit(perk_id, state.rank(perk_id))
+	_tell(texts)
 	return ""
+
+
+## Delivers texts that are due with nothing else happening: the first text
+## of a new game, or an event starting. Saves only if something arrived.
+func tick(now: int) -> Array[Dictionary]:
+	state.clock = now
+	var before := state.to_dict()
+	var texts := messenger.deliver(state, catalog, now)
+	if texts.is_empty() or not _commit(before):
+		return []
+	_tell(texts)
+	return texts
+
+
+## Marks a contact's texts as read.
+func mark_read(contact: String) -> void:
+	if Messenger.unread(state, contact) == 0:
+		return
+	var before := state.to_dict()
+	for text in state.inbox:
+		if text.contact == contact:
+			text.read = true
+	_commit(before)
+
+
+func _tell(texts: Array[Dictionary]) -> void:
+	if not texts.is_empty():
+		events.messages_arrived.emit(texts)
 
 
 func _commit(before: Dictionary) -> bool:

@@ -37,7 +37,7 @@ func _draw() -> void:
 
 ## Draws one marker centred on the canvas item's current origin, with its
 ## name tag underneath.
-static func paint(ci: CanvasItem, p: PlaceDef, status: int, done: float, chosen: bool) -> void:
+static func paint(ci: CanvasItem, p: PlaceDef, status: int, done: float, chosen: bool, with_tag := true) -> void:
 	var locked := status == JobBoard.Status.LOCKED
 	var fill := MINT if status == JobBoard.Status.READY else (CORAL if status == JobBoard.Status.AVAILABLE else SURFACE)
 	if chosen:
@@ -55,6 +55,8 @@ static func paint(ci: CanvasItem, p: PlaceDef, status: int, done: float, chosen:
 		ci.draw_texture_rect(ICONS[p.icon], Rect2(-9, -9, 18, 18), false, glyph)
 	else:
 		_shape(ci, p.icon, glyph)
+	if not with_tag:
+		return
 	var width := FONT.get_string_size(p.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 12.0
 	var tag := Rect2(-width / 2, 19, width, 17)
 	ci.draw_rect(tag, Color(INK, 0.92))

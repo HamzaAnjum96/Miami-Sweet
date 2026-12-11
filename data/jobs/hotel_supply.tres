@@ -14,3 +14,5 @@ min_level = 7
 seconds = 720
 rep = 45
 vehicle = "car"
+contact = "lio"
+pitch = "Hotel Mirage on Mid-Beach. {need} for the guests, {get} for you."

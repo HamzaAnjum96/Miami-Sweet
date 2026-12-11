@@ -14,3 +14,5 @@ min_level = 5
 seconds = 480
 rep = 30
 vehicle = "car"
+contact = "nico"
+pitch = "Club Azul in South Beach wants {need} a night. Bring the car. Pays {get}."

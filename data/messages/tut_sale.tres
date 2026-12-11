@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MessageDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/message_def.gd" id="1_fm47h"]
+
+[resource]
+script = ExtResource("1_fm47h")
+id = "tut_sale"
+contact = "lio"
+text = "Buyer's at Palm Arcade downtown. Sell it for $45."
+trigger = 1
+flag = "done:tut_pickup"
+link = "maps:palm_arcade"
+link_label = "Open in Maps"

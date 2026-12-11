@@ -1,29 +1,42 @@
 class_name CityGenerator
 extends RefCounted
-## Turns the hand-drawn outline of the city into streets and blocks.
+## Turns the hand-drawn city into streets, blocks and set dressing.
 ## Deterministic: the same CityData and seed always give the same city.
-## Bake it in the editor and ship the result; the phone only draws it.
 
 const MIN_BLOCK_AREA := 14.0
+## Half-widths of the road bands that blocks keep clear of.
+const ROAD_HALF := {RoadDef.Kind.HIGHWAY: 5.5, RoadDef.Kind.MAIN: 3.6}
+## Roads lined with palms.
+const PALM_ROADS := ["Biscayne Blvd", "Ocean Dr", "Brickell Ave", "Collins Ave", "Lincoln Rd"]
 
 
-## Returns {land, areas, blocks, avenues}:
-##   land:    land polygons with the river cut out
-##   areas:   [district index, polygon] per district piece (for unlock overlays)
-##   blocks:  [district index, shade -1..1, height, polygon]
-##   avenues: [district index, polyline] for the lit avenues
+## Returns a Dictionary:
+##   land:       land polygons with rivers and canals cut out
+##   shallows:   [near band, far band], each an array of polygons
+##   areas:      [district index, polygon] per district piece (for unlock overlays)
+##   blocks:     [district index, shade -1..1, height, polygon], back to front
+##   windows:    [position, lit 0..1] on the south faces of tall blocks
+##   avenues:    [district index, polyline] for the lit avenues
+##   trees:      [position, radius, shade] in parks
+##   palms:      [position, turn] along the boulevards
+##   containers: [Rect2, colour index] in the port yards
+##   boats:      [position, angle, length] moored or at anchor
 static func bake(city: CityData, seed_value := 1) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var land := _cut_river(city)
+	var land := _cut_waterways(city)
 	var barriers: Array = []
-	for road in city.highways:
-		for shape in Geometry2D.offset_polyline(road, city.highway_width * 0.5 + 1.5):
-			barriers.append([_bounds(shape), shape])
+	for road in city.roads:
+		var half: float = ROAD_HALF[road.kind]
+		for k in range(1, road.path.size()):
+			for shape in Geometry2D.offset_polyline(PackedVector2Array([road.path[k - 1], road.path[k]]), half):
+				barriers.append([_bounds(shape), shape])
 	for shape in city.parks + city.beaches:
 		barriers.append([_bounds(shape), shape])
 	if not city.airfield.is_empty():
 		barriers.append([_bounds(city.airfield), city.airfield])
+	for yard in city.yards:
+		barriers.append([yard, _rect_polygon(yard)])
 	var areas: Array = []
 	var blocks: Array = []
 	var avenues: Array = []
@@ -36,13 +49,19 @@ static func bake(city: CityData, seed_value := 1) -> Dictionary:
 				areas.append([index, area])
 				if d.block.x > 0.0 and d.block.y > 0.0:
 					_fill(d, index, area, barriers, rng, blocks, avenues)
-	return {"land": land, "areas": areas, "blocks": blocks, "avenues": avenues}
+	# Painter's order: blocks further down the screen are drawn later.
+	blocks.sort_custom(func(a: Array, b: Array) -> bool: return _bounds(a[3]).end.y < _bounds(b[3]).end.y)
+	return {"land": land, "shallows": [_grow(land, 4.0), _grow(land, 10.0)], "surf": _surf(city, land), "areas": areas,
+		"blocks": blocks, "windows": _windows(blocks, rng), "avenues": avenues,
+		"trees": _trees(city, rng), "palms": _palms(city), "containers": _containers(city, rng),
+		"boats": _boats(city, land, rng)}
 
 
-static func _cut_river(city: CityData) -> Array[PackedVector2Array]:
+static func _cut_waterways(city: CityData) -> Array[PackedVector2Array]:
 	var water: Array[PackedVector2Array] = []
-	if not city.river.is_empty():
-		water.assign(Geometry2D.offset_polyline(city.river, city.river_width * 0.5))
+	for k in city.waterways.size():
+		var width := city.waterway_widths[k] if k < city.waterway_widths.size() else 8.0
+		water.append_array(Geometry2D.offset_polyline(city.waterways[k], width * 0.5))
 	var out: Array[PackedVector2Array] = []
 	for piece in city.land:
 		var parts: Array[PackedVector2Array] = [piece]
@@ -54,6 +73,38 @@ static func _cut_river(city: CityData) -> Array[PackedVector2Array]:
 						next.append(cut)
 			parts = next
 		out.append_array(parts)
+	return out
+
+
+## The sea-facing edges of each beach, where the surf breaks.
+static func _surf(city: CityData, land: Array[PackedVector2Array]) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for beach in city.beaches:
+		var run := PackedVector2Array()
+		for k in beach.size():
+			var a := beach[k]
+			var b := beach[(k + 1) % beach.size()]
+			var outside := (a + b) * 0.5 + Vector2((b - a).y, -(b - a).x).normalized() * 1.5
+			var wet := not land.any(func(piece: PackedVector2Array) -> bool:
+				return Geometry2D.is_point_in_polygon(outside, piece))
+			if wet:
+				if run.is_empty():
+					run.append(a)
+				run.append(b)
+			elif not run.is_empty():
+				out.append(run)
+				run = PackedVector2Array()
+		if run.size() > 1:
+			out.append(run)
+	return out
+
+
+static func _grow(land: Array[PackedVector2Array], by: float) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for piece in land:
+		for shape in Geometry2D.offset_polygon(piece, by):
+			if not Geometry2D.is_polygon_clockwise(shape):
+				out.append(shape)
 	return out
 
 
@@ -133,6 +184,116 @@ static func _clip(cell: PackedVector2Array, area: PackedVector2Array, near: Arra
 	return kept
 
 
+## Lit windows on the south-facing walls of blocks three storeys and up.
+static func _windows(blocks: Array, rng: RandomNumberGenerator) -> Array:
+	var out: Array = []
+	for block: Array in blocks:
+		var height: float = block[2]
+		if height < 3.0:
+			continue
+		var poly: PackedVector2Array = block[3]
+		for k in poly.size():
+			var a := poly[k]
+			var b := poly[(k + 1) % poly.size()]
+			var edge := b - a
+			# Outward normal of a counter-clockwise ring (screen y points down).
+			if edge.length() < 3.0 or Vector2(edge.y, -edge.x).normalized().y < 0.35:
+				continue
+			var floors := floori(height / 2.2)
+			var across := floori(edge.length() / 2.6)
+			for f in floors:
+				for c in across:
+					if rng.randf() < 0.36:
+						var at := a.lerp(b, (c + 0.5) / across) - Vector2(0, (f + 0.6) * 2.2)
+						out.append([at, rng.randf_range(0.45, 1.0)])
+	return out
+
+
+static func _trees(city: CityData, rng: RandomNumberGenerator) -> Array:
+	var out: Array = []
+	for park in city.parks:
+		var box := _bounds(park)
+		var count := clampi(roundi(_area(park) / 34.0), 3, 160)
+		var tries := count * 4
+		while count > 0 and tries > 0:
+			tries -= 1
+			var p := Vector2(rng.randf_range(box.position.x, box.end.x), rng.randf_range(box.position.y, box.end.y))
+			if Geometry2D.is_point_in_polygon(p, park):
+				out.append([p, rng.randf_range(1.5, 2.7), rng.randf_range(-1.0, 1.0)])
+				count -= 1
+	return out
+
+
+static func _palms(city: CityData) -> Array:
+	var out: Array = []
+	for road in city.roads:
+		if not road.title in PALM_ROADS:
+			continue
+		var carry := 0.0
+		for k in range(1, road.path.size()):
+			var a := road.path[k - 1]
+			var b := road.path[k]
+			var side := (b - a).orthogonal().normalized() * 3.1
+			var length := a.distance_to(b)
+			var t := carry
+			while t < length:
+				var p := a.lerp(b, t / length)
+				out.append([p + side, t * 0.37])
+				out.append([p - side, t * 0.53])
+				t += 13.0
+			carry = t - length
+	return out
+
+
+static func _containers(city: CityData, rng: RandomNumberGenerator) -> Array:
+	var out: Array = []
+	for yard in city.yards:
+		var y := yard.position.y + 1.5
+		while y + 2.6 <= yard.end.y - 1.0:
+			var x := yard.position.x + 1.5
+			while x + 7.0 <= yard.end.x - 1.0:
+				if rng.randf() > 0.16:
+					out.append([Rect2(x, y, 7.0, 2.6), rng.randi_range(0, 4)])
+				x += 7.8
+			y += 3.5
+	return out
+
+
+static func _boats(city: CityData, land: Array[PackedVector2Array], rng: RandomNumberGenerator) -> Array:
+	var out: Array = []
+	for pier in city.piers:
+		var a := pier[0]
+		var b := pier[-1]
+		var along := (b - a).normalized()
+		var side := along.orthogonal() * 3.0
+		var t := 3.0
+		while t < a.distance_to(b) - 1.0:
+			for s in [side, -side]:
+				if rng.randf() < 0.72:
+					out.append([a + along * t + s, along.angle(), rng.randf_range(3.6, 5.6)])
+			t += 4.6
+	# A few boats at anchor in the bay.
+	var placed := 0
+	var tries := 400
+	while placed < 26 and tries > 0:
+		tries -= 1
+		var p := Vector2(rng.randf_range(440, 760), rng.randf_range(380, 1360))
+		if land.any(func(piece: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(p, piece)):
+			continue
+		if city.causeways.any(func(c: CausewayDef) -> bool: return _near_path(p, c.path, 10.0)):
+			continue
+		out.append([p, rng.randf_range(-PI, PI), rng.randf_range(3.5, 7.0)])
+		placed += 1
+	return out
+
+
+static func _near_path(p: Vector2, path: PackedVector2Array, distance: float) -> bool:
+	for k in range(1, path.size()):
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, path[k - 1], path[k])) < distance:
+			return true
+	return false
+
+
 ## Drops repeated corners that clipping can leave behind.
 static func _clean(points: PackedVector2Array) -> PackedVector2Array:
 	var out := PackedVector2Array()
@@ -142,6 +303,10 @@ static func _clean(points: PackedVector2Array) -> PackedVector2Array:
 	if out.size() > 1 and out[0].is_equal_approx(out[-1]):
 		out.remove_at(out.size() - 1)
 	return out
+
+
+static func _rect_polygon(r: Rect2) -> PackedVector2Array:
+	return PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
 
 
 static func _bounds(points: PackedVector2Array) -> Rect2:

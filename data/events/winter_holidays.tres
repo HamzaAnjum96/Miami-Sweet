@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EventDef" format=3]
+
+[ext_resource type="Script" path="res://game/events/event_def.gd" id="1_adce4"]
+
+[resource]
+script = ExtResource("1_adce4")
+id = "winter_holidays"
+title = "Winter holidays"
+blurb = "Parties every night until New Year."
+start_month = 12
+start_day = 18
+end_month = 1
+end_day = 2
+districts = PackedStringArray()
+price_boost = 0.3
+time_cut = 0.2
+soon_text = "The holidays start {when}. Parties every night: sales pay {price} more and jobs run {time} faster."
+start_text = "Holiday season until {until}. Sales +{price}, jobs {time} faster."
+color = Color(0.52156866, 0.9019608, 0.8039216, 1)

@@ -16,3 +16,5 @@ seconds = 120
 rep = 15
 slot = 2
 once = true
+contact = "dina"
+pitch = "Safe house in Allapattah. Two rooms and more stash space. {pay}."

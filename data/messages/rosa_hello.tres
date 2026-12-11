@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="MessageDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/message_def.gd" id="1_ml5pi"]
+
+[resource]
+script = ExtResource("1_ml5pi")
+id = "rosa_hello"
+contact = "rosa"
+text = "Tía Rosa here. I run the bake sales. When there's something on, sweets sell for more. Check your Calendar."
+trigger = 2
+level = 2
+link = "calendar"
+link_label = "Open Calendar"
+order = 1

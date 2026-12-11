@@ -12,3 +12,5 @@ signal stock_changed(item: String, from: int, to: int)
 signal level_up(level: int)
 signal asset_added(asset: Dictionary)
 signal perk_learned(id: String, rank: int)
+## New texts landed in the inbox.
+signal messages_arrived(texts: Array)

@@ -1,0 +1,831 @@
+[gd_resource type="Resource" script_class="CityData" format=3]
+
+[ext_resource type="Script" path="res://game/world/causeway_def.gd" id="1_pfp3r"]
+[ext_resource type="Script" path="res://game/world/district_def.gd" id="2_h15xe"]
+[ext_resource type="Script" path="res://game/world/landmark_def.gd" id="3_otuhh"]
+[ext_resource type="Script" path="res://game/world/place_def.gd" id="4_40tq7"]
+[ext_resource type="Script" path="res://game/world/road_def.gd" id="5_bwdjx"]
+[ext_resource type="Script" path="res://game/world/city_data.gd" id="6_osn7y"]
+
+[sub_resource type="Resource" id="Resource_qa47p"]
+script = ExtResource("1_pfp3r")
+id = "tide_pier"
+title = "Tide Pier"
+path = PackedVector2Array(422, 1030, 452, 1030)
+
+[sub_resource type="Resource" id="Resource_exvjh"]
+script = ExtResource("1_pfp3r")
+id = "macarthur"
+title = "MacArthur Causeway"
+path = PackedVector2Array(400, 965, 430, 978, 490, 986, 560, 1018, 640, 1053, 700, 1080, 764, 1112)
+unlock_level = 5
+
+[sub_resource type="Resource" id="Resource_mle3u"]
+script = ExtResource("1_pfp3r")
+id = "venetian"
+title = "Venetian Causeway"
+path = PackedVector2Array(397, 925, 771, 930)
+unlock_level = 6
+
+[sub_resource type="Resource" id="Resource_0pauk"]
+script = ExtResource("1_pfp3r")
+id = "julia_tuttle"
+title = "Julia Tuttle Causeway"
+path = PackedVector2Array(404, 708, 600, 711, 782, 714)
+unlock_level = 7
+
+[sub_resource type="Resource" id="Resource_sahuy"]
+script = ExtResource("1_pfp3r")
+id = "seventy_ninth"
+title = "79th Street Causeway"
+path = PackedVector2Array(418, 331, 560, 334, 665, 340, 809, 340)
+unlock_level = 10
+
+[sub_resource type="Resource" id="Resource_1hvbe"]
+script = ExtResource("1_pfp3r")
+id = "port_blvd"
+title = "Port Boulevard"
+path = PackedVector2Array(402, 1095, 432, 1097)
+unlock_level = 4
+
+[sub_resource type="Resource" id="Resource_s7nkw"]
+script = ExtResource("1_pfp3r")
+id = "rickenbacker"
+title = "Rickenbacker Causeway"
+path = PackedVector2Array(361, 1330, 410, 1352, 464, 1395)
+unlock_level = 10
+
+[sub_resource type="Resource" id="Resource_66qsc"]
+script = ExtResource("1_pfp3r")
+id = "bear_cut"
+title = "Bear Cut Bridge"
+path = PackedVector2Array(596, 1445, 606, 1500)
+unlock_level = 10
+
+[sub_resource type="Resource" id="Resource_rdl7g"]
+script = ExtResource("1_pfp3r")
+id = "brickell_key"
+title = "Brickell Key Bridge"
+path = PackedVector2Array(392, 1176, 405, 1176)
+unlock_level = 3
+
+[sub_resource type="Resource" id="Resource_l0wqf"]
+script = ExtResource("1_pfp3r")
+id = "star_island"
+title = "Star Island Bridge"
+path = PackedVector2Array(690, 1062, 692, 1080)
+unlock_level = 9
+
+[sub_resource type="Resource" id="Resource_kn46c"]
+script = ExtResource("1_pfp3r")
+id = "palm_island"
+title = "Palm Island Bridge"
+path = PackedVector2Array(598, 1037, 598, 1025)
+unlock_level = 9
+
+[sub_resource type="Resource" id="Resource_bchu0"]
+script = ExtResource("1_pfp3r")
+id = "hibiscus_island"
+title = "Hibiscus Island Bridge"
+path = PackedVector2Array(612, 1013, 622, 1006)
+unlock_level = 9
+
+[sub_resource type="Resource" id="Resource_tommw"]
+script = ExtResource("2_h15xe")
+id = "little_haiti"
+title = "Little Haiti"
+outline = PackedVector2Array(-20, -20, 255, -20, 255, 560, -20, 560)
+block = Vector2(26, 24)
+empty_lots = 0.06
+tint = Color(0.24705882, 0.20392157, 0.32156864, 1)
+height = 1.6
+unlock_level = 10
+label_at = Vector2(128, 290)
+
+[sub_resource type="Resource" id="Resource_0iwdw"]
+script = ExtResource("2_h15xe")
+id = "upper_east_side"
+title = "Upper East Side"
+outline = PackedVector2Array(255, -20, 440, -20, 440, 560, 255, 560)
+block = Vector2(24, 24)
+empty_lots = 0.08
+tint = Color(0.24313726, 0.22745098, 0.36862746, 1)
+unlock_level = 10
+label_at = Vector2(338, 240)
+
+[sub_resource type="Resource" id="Resource_33kkk"]
+script = ExtResource("2_h15xe")
+id = "design_district"
+title = "Design District"
+outline = PackedVector2Array(150, 560, 440, 560, 440, 700, 150, 700)
+tint = Color(0.3529412, 0.26666668, 0.4392157, 1)
+height = 3.0
+unlock_level = 10
+label_at = Vector2(300, 618)
+
+[sub_resource type="Resource" id="Resource_21ry5"]
+script = ExtResource("2_h15xe")
+id = "airport"
+title = "Miami International"
+outline = PackedVector2Array(-20, 560, 150, 560, 150, 850, -20, 850)
+block = Vector2(0, 0)
+tint = Color(0.16862746, 0.15294118, 0.2509804, 1)
+height = 0.0
+unlock_level = 10
+label_at = Vector2(77, 862)
+
+[sub_resource type="Resource" id="Resource_wm1jd"]
+script = ExtResource("2_h15xe")
+id = "allapattah"
+title = "Allapattah"
+outline = PackedVector2Array(-20, 850, 150, 850, 150, 700, 255, 700, 255, 1097.7297, 225, 1088, 185, 1072, 140, 1058, 90, 1035, 40, 1012, -10, 1000, -20, 1000)
+block = Vector2(26, 22)
+tint = Color(0.2627451, 0.21960784, 0.3372549, 1)
+unlock_level = 7
+label_at = Vector2(118, 975)
+
+[sub_resource type="Resource" id="Resource_id7jk"]
+script = ExtResource("2_h15xe")
+id = "wynwood"
+title = "Wynwood"
+outline = PackedVector2Array(255, 700, 330, 700, 330, 900, 255, 900)
+block = Vector2(26, 20)
+tint = Color(0.41568628, 0.23921569, 0.36862746, 1)
+height = 2.2
+unlock_level = 2
+label_at = Vector2(292, 735)
+
+[sub_resource type="Resource" id="Resource_qtn8e"]
+script = ExtResource("2_h15xe")
+id = "edgewater"
+title = "Edgewater"
+outline = PackedVector2Array(330, 700, 426, 700, 426, 955, 330, 955)
+block = Vector2(20, 20)
+tint = Color(0.33333334, 0.27058825, 0.4862745, 1)
+height = 6.0
+unlock_level = 2
+label_at = Vector2(366, 790)
+
+[sub_resource type="Resource" id="Resource_o1kv1"]
+script = ExtResource("2_h15xe")
+id = "overtown"
+title = "Overtown"
+outline = PackedVector2Array(255, 900, 330, 900, 330, 1128, 296, 1116, 262, 1100, 255, 1097.7297)
+tint = Color(0.2901961, 0.22745098, 0.38431373, 1)
+height = 3.0
+unlock_level = 4
+label_at = Vector2(292, 960)
+
+[sub_resource type="Resource" id="Resource_fbcxj"]
+script = ExtResource("2_h15xe")
+id = "downtown"
+title = "Downtown"
+outline = PackedVector2Array(330, 955, 426, 955, 426, 1152, 412, 1152, 390, 1150, 362, 1140, 330, 1128)
+block = Vector2(18, 18)
+street = 4.0
+avenue = 7.0
+avenue_every = 3
+empty_lots = 0.03
+tint = Color(0.35686275, 0.27450982, 0.5019608, 1)
+height = 8.0
+label_at = Vector2(364, 1000)
+
+[sub_resource type="Resource" id="Resource_2i1iq"]
+script = ExtResource("2_h15xe")
+id = "little_havana"
+title = "Little Havana"
+outline = PackedVector2Array(-20, 1000, -10, 1000, 40, 1012, 90, 1035, 140, 1058, 185, 1072, 225, 1088, 262, 1100, 285, 1110.8235, 285, 1345, -20, 1345)
+block = Vector2(24, 16)
+tint = Color(0.41960785, 0.24705882, 0.32156864, 1)
+height = 2.2
+label_at = Vector2(130, 1175)
+
+[sub_resource type="Resource" id="Resource_2hdya"]
+script = ExtResource("2_h15xe")
+id = "brickell"
+title = "Brickell"
+outline = PackedVector2Array(285, 1110.8235, 296, 1116, 330, 1128, 362, 1140, 390, 1150, 412, 1152, 440, 1152, 440, 1345, 285, 1345)
+grid_angle = 20.0
+block = Vector2(18, 22)
+street = 4.0
+avenue = 7.0
+avenue_every = 3
+tint = Color(0.2901961, 0.3529412, 0.5254902, 1)
+height = 9.0
+unlock_level = 3
+label_at = Vector2(318, 1300)
+
+[sub_resource type="Resource" id="Resource_aw38g"]
+script = ExtResource("2_h15xe")
+id = "coral_gables"
+title = "Coral Gables"
+outline = PackedVector2Array(-20, 1345, 150, 1345, 150, 2020, -20, 2020)
+block = Vector2(28, 26)
+empty_lots = 0.12
+tint = Color(0.22745098, 0.2901961, 0.28235295, 1)
+height = 1.6
+unlock_level = 10
+label_at = Vector2(72, 1560)
+
+[sub_resource type="Resource" id="Resource_dgfi3"]
+script = ExtResource("2_h15xe")
+id = "coconut_grove"
+title = "Coconut Grove"
+outline = PackedVector2Array(150, 1345, 455, 1345, 455, 2020, 150, 2020)
+grid_angle = 35.0
+block = Vector2(26, 26)
+empty_lots = 0.18
+tint = Color(0.18431373, 0.2901961, 0.27058825, 1)
+height = 1.3
+unlock_level = 10
+label_at = Vector2(225, 1500)
+
+[sub_resource type="Resource" id="Resource_3idii"]
+script = ExtResource("2_h15xe")
+id = "north_beach"
+title = "North Beach"
+outline = PackedVector2Array(756, -20, 940, -20, 940, 420, 756, 420)
+block = Vector2(20, 28)
+tint = Color(0.2901961, 0.2509804, 0.40784314, 1)
+height = 3.0
+unlock_level = 10
+label_at = Vector2(868, 300)
+
+[sub_resource type="Resource" id="Resource_hjo2j"]
+script = ExtResource("2_h15xe")
+id = "mid_beach"
+title = "Mid-Beach"
+outline = PackedVector2Array(756, 420, 940, 420, 940, 850, 756, 850, 756, 680, 740, 680, 740, 600, 756, 600)
+block = Vector2(22, 34)
+avenue_every = 3
+tint = Color(0.3529412, 0.2901961, 0.47843137, 1)
+height = 6.0
+unlock_level = 7
+label_at = Vector2(868, 520)
+
+[sub_resource type="Resource" id="Resource_v63ej"]
+script = ExtResource("2_h15xe")
+id = "south_beach"
+title = "South Beach"
+outline = PackedVector2Array(756, 850, 940, 850, 940, 1232, 756, 1232)
+block = Vector2(18, 26)
+street = 4.0
+avenue = 7.0
+avenue_every = 3
+tint = Color(0.42352942, 0.2901961, 0.47058824, 1)
+height = 3.0
+unlock_level = 5
+label_at = Vector2(822, 960)
+
+[sub_resource type="Resource" id="Resource_vad8o"]
+script = ExtResource("2_h15xe")
+id = "watson_island"
+title = "Watson Island"
+outline = PackedVector2Array(428, 958, 496, 958, 496, 1008, 428, 1008)
+empty_lots = 0.45
+tint = Color(0.23529412, 0.2901961, 0.36862746, 1)
+height = 1.5
+unlock_level = 5
+label_at = Vector2(462, 952)
+
+[sub_resource type="Resource" id="Resource_m8tbi"]
+script = ExtResource("2_h15xe")
+id = "venetian_islands"
+title = "Venetian Islands"
+outline = PackedVector2Array(427, 910, 756, 910, 756, 944, 427, 944)
+block = Vector2(16, 14)
+street = 4.0
+avenue = 7.0
+empty_lots = 0.25
+tint = Color(0.33333334, 0.3137255, 0.47843137, 1)
+height = 1.5
+unlock_level = 6
+label_at = Vector2(600, 900)
+
+[sub_resource type="Resource" id="Resource_ydyyn"]
+script = ExtResource("2_h15xe")
+id = "palm_hibiscus"
+title = "Palm & Hibiscus"
+outline = PackedVector2Array(568, 988, 662, 988, 662, 1032, 568, 1032)
+block = Vector2(16, 12)
+street = 4.0
+avenue = 7.0
+empty_lots = 0.3
+tint = Color(0.3529412, 0.3137255, 0.47058824, 1)
+height = 1.2
+unlock_level = 9
+label_at = Vector2(612, 982)
+
+[sub_resource type="Resource" id="Resource_os6wh"]
+script = ExtResource("2_h15xe")
+id = "star_island"
+title = "Star Island"
+outline = PackedVector2Array(655, 1034, 726, 1034, 726, 1068, 655, 1068)
+block = Vector2(16, 12)
+street = 4.0
+avenue = 7.0
+empty_lots = 0.3
+tint = Color(0.3529412, 0.3137255, 0.47058824, 1)
+height = 1.2
+unlock_level = 9
+label_at = Vector2(694, 1028)
+
+[sub_resource type="Resource" id="Resource_h441q"]
+script = ExtResource("2_h15xe")
+id = "dodge_island"
+title = "Dodge Island"
+outline = PackedVector2Array(428, 1078, 686, 1078, 686, 1134, 428, 1134)
+block = Vector2(34, 18)
+empty_lots = 0.35
+tint = Color(0.22745098, 0.22745098, 0.3137255, 1)
+height = 1.2
+unlock_level = 4
+label_at = Vector2(560, 1142)
+
+[sub_resource type="Resource" id="Resource_3t0t8"]
+script = ExtResource("2_h15xe")
+id = "sunset_islands"
+title = "Sunset Islands"
+outline = PackedVector2Array(726, 834, 756, 834, 756, 878, 726, 878)
+block = Vector2(14, 12)
+street = 4.0
+avenue = 7.0
+empty_lots = 0.3
+tint = Color(0.3529412, 0.3137255, 0.47058824, 1)
+height = 1.2
+unlock_level = 7
+label_at = Vector2(736, 826)
+
+[sub_resource type="Resource" id="Resource_1jru1"]
+script = ExtResource("2_h15xe")
+id = "north_bay_village"
+title = "North Bay Village"
+outline = PackedVector2Array(555, 320, 668, 320, 668, 354, 555, 354)
+block = Vector2(16, 14)
+street = 4.0
+avenue = 7.0
+tint = Color(0.2901961, 0.27058825, 0.4, 1)
+height = 3.0
+unlock_level = 10
+label_at = Vector2(612, 312)
+
+[sub_resource type="Resource" id="Resource_0hmt6"]
+script = ExtResource("2_h15xe")
+id = "fisher_island"
+title = "Fisher Island"
+outline = PackedVector2Array(766, 1234, 840, 1234, 840, 1286, 766, 1286)
+block = Vector2(18, 16)
+street = 4.0
+avenue = 7.0
+empty_lots = 0.3
+tint = Color(0.3529412, 0.3137255, 0.47058824, 1)
+unlock_level = 10
+label_at = Vector2(803, 1296)
+
+[sub_resource type="Resource" id="Resource_vsaux"]
+script = ExtResource("2_h15xe")
+id = "virginia_key"
+title = "Virginia Key"
+outline = PackedVector2Array(456, 1362, 606, 1362, 606, 1478, 456, 1478)
+block = Vector2(30, 24)
+empty_lots = 0.55
+tint = Color(0.18431373, 0.2901961, 0.27058825, 1)
+height = 1.0
+unlock_level = 10
+label_at = Vector2(522, 1428)
+
+[sub_resource type="Resource" id="Resource_dsy30"]
+script = ExtResource("2_h15xe")
+id = "key_biscayne"
+title = "Key Biscayne"
+outline = PackedVector2Array(588, 1488, 694, 1488, 694, 1880, 588, 1880)
+block = Vector2(22, 24)
+empty_lots = 0.25
+tint = Color(0.24705882, 0.2901961, 0.36078432, 1)
+unlock_level = 10
+label_at = Vector2(640, 1690)
+
+[sub_resource type="Resource" id="Resource_pf64d"]
+script = ExtResource("3_otuhh")
+title = "BISCAYNE BAY"
+kind = 0
+position = Vector2(600, 800)
+
+[sub_resource type="Resource" id="Resource_yp3cj"]
+script = ExtResource("3_otuhh")
+title = "BISCAYNE BAY"
+kind = 0
+position = Vector2(440, 1660)
+
+[sub_resource type="Resource" id="Resource_gpi8y"]
+script = ExtResource("3_otuhh")
+title = "ATLANTIC OCEAN"
+kind = 0
+position = Vector2(850, 1600)
+
+[sub_resource type="Resource" id="Resource_5nu31"]
+script = ExtResource("3_otuhh")
+title = "MIAMI RIVER"
+kind = 0
+position = Vector2(180, 1068)
+angle = 20.0
+min_zoom = 1.2
+
+[sub_resource type="Resource" id="Resource_kxo80"]
+script = ExtResource("3_otuhh")
+title = "GOVERNMENT CUT"
+kind = 0
+position = Vector2(800, 1229)
+angle = -8.0
+min_zoom = 1.5
+
+[sub_resource type="Resource" id="Resource_53k5f"]
+script = ExtResource("3_otuhh")
+title = "INDIAN CREEK"
+kind = 0
+position = Vector2(852, 600)
+angle = 88.0
+min_zoom = 1.8
+
+[sub_resource type="Resource" id="Resource_26x5u"]
+script = ExtResource("3_otuhh")
+title = "BEAR CUT"
+kind = 0
+position = Vector2(612, 1478)
+min_zoom = 1.6
+
+[sub_resource type="Resource" id="Resource_5n7uj"]
+script = ExtResource("3_otuhh")
+title = "Bayfront Park"
+kind = 1
+position = Vector2(402, 1062)
+min_zoom = 1.6
+
+[sub_resource type="Resource" id="Resource_uorfw"]
+script = ExtResource("3_otuhh")
+title = "Museum Park"
+kind = 1
+position = Vector2(391, 975)
+min_zoom = 1.8
+
+[sub_resource type="Resource" id="Resource_5b5nw"]
+script = ExtResource("3_otuhh")
+title = "Margaret Pace Park"
+kind = 1
+position = Vector2(392, 856)
+min_zoom = 2.0
+
+[sub_resource type="Resource" id="Resource_y13o2"]
+script = ExtResource("3_otuhh")
+title = "Domino Park"
+kind = 1
+position = Vector2(233, 1233)
+min_zoom = 2.0
+
+[sub_resource type="Resource" id="Resource_65w7d"]
+script = ExtResource("3_otuhh")
+title = "Flamingo Park"
+kind = 1
+position = Vector2(803, 1063)
+min_zoom = 1.6
+
+[sub_resource type="Resource" id="Resource_qc051"]
+script = ExtResource("3_otuhh")
+title = "Lummus Park"
+kind = 1
+position = Vector2(877, 1090)
+angle = -87.0
+min_zoom = 1.8
+
+[sub_resource type="Resource" id="Resource_cqy0i"]
+script = ExtResource("3_otuhh")
+title = "South Pointe Park"
+kind = 1
+position = Vector2(840, 1202)
+min_zoom = 1.8
+
+[sub_resource type="Resource" id="Resource_u160y"]
+script = ExtResource("3_otuhh")
+title = "Crandon Park"
+kind = 1
+position = Vector2(630, 1550)
+min_zoom = 1.2
+
+[sub_resource type="Resource" id="Resource_juiq5"]
+script = ExtResource("3_otuhh")
+title = "Cape Florida"
+kind = 1
+position = Vector2(630, 1826)
+min_zoom = 1.2
+
+[sub_resource type="Resource" id="Resource_ewv6c"]
+script = ExtResource("3_otuhh")
+title = "Virginia Key Beach"
+kind = 1
+position = Vector2(570, 1415)
+min_zoom = 1.6
+
+[sub_resource type="Resource" id="Resource_qkqm5"]
+script = ExtResource("3_otuhh")
+title = "Peacock Park"
+kind = 1
+position = Vector2(259, 1531)
+min_zoom = 2.0
+
+[sub_resource type="Resource" id="Resource_gr4bm"]
+script = ExtResource("3_otuhh")
+title = "Brickell Key"
+position = Vector2(420, 1176)
+min_zoom = 1.8
+
+[sub_resource type="Resource" id="Resource_l2rlx"]
+script = ExtResource("3_otuhh")
+title = "Belle Isle"
+position = Vector2(730, 929)
+min_zoom = 1.8
+
+[sub_resource type="Resource" id="Resource_uf123"]
+script = ExtResource("3_otuhh")
+title = "La Gorce Island"
+position = Vector2(760, 640)
+min_zoom = 2.0
+
+[sub_resource type="Resource" id="Resource_nmgnv"]
+script = ExtResource("3_otuhh")
+title = "Palm Island"
+position = Vector2(598, 1018)
+min_zoom = 2.0
+
+[sub_resource type="Resource" id="Resource_5l3e4"]
+script = ExtResource("3_otuhh")
+title = "Hibiscus Island"
+position = Vector2(634, 1000)
+min_zoom = 2.0
+
+[sub_resource type="Resource" id="Resource_2qa7x"]
+script = ExtResource("3_otuhh")
+title = "Dinner Key"
+position = Vector2(318, 1478)
+min_zoom = 1.6
+
+[sub_resource type="Resource" id="Resource_cabxr"]
+script = ExtResource("4_40tq7")
+id = "night_window"
+title = "Night Window"
+district = "little_havana"
+position = Vector2(220, 1218)
+
+[sub_resource type="Resource" id="Resource_d11ov"]
+script = ExtResource("4_40tq7")
+id = "tide_pier"
+title = "Tide Pier"
+district = "downtown"
+position = Vector2(448, 1030)
+icon = "pickup"
+
+[sub_resource type="Resource" id="Resource_50s5e"]
+script = ExtResource("4_40tq7")
+id = "palm_arcade"
+title = "Palm Arcade"
+district = "downtown"
+position = Vector2(352, 1062)
+icon = "sale"
+
+[sub_resource type="Resource" id="Resource_narhw"]
+script = ExtResource("4_40tq7")
+id = "halo_lobby"
+title = "Halo Lobby"
+district = "brickell"
+position = Vector2(360, 1250)
+icon = "sale"
+
+[sub_resource type="Resource" id="Resource_vor18"]
+script = ExtResource("4_40tq7")
+id = "violet_yard"
+title = "Violet Yard"
+district = "wynwood"
+position = Vector2(290, 790)
+icon = "rival"
+
+[sub_resource type="Resource" id="Resource_tork4"]
+script = ExtResource("4_40tq7")
+id = "lockup"
+title = "Lock-up"
+district = "wynwood"
+position = Vector2(300, 860)
+icon = "garage"
+
+[sub_resource type="Resource" id="Resource_bb5d4"]
+script = ExtResource("4_40tq7")
+id = "safe_house"
+title = "Safe House"
+district = "allapattah"
+position = Vector2(120, 960)
+icon = "den"
+
+[sub_resource type="Resource" id="Resource_krra5"]
+script = ExtResource("4_40tq7")
+id = "stash_flat"
+title = "Stash Flat"
+district = "overtown"
+position = Vector2(280, 1010)
+icon = "den"
+
+[sub_resource type="Resource" id="Resource_64qhh"]
+script = ExtResource("4_40tq7")
+id = "marco_wharf"
+title = "Marco's Wharf"
+district = "dodge_island"
+position = Vector2(640, 1112)
+icon = "pickup"
+
+[sub_resource type="Resource" id="Resource_o1mm4"]
+script = ExtResource("4_40tq7")
+id = "warehouse"
+title = "Port Warehouse"
+district = "dodge_island"
+position = Vector2(480, 1103)
+icon = "den"
+
+[sub_resource type="Resource" id="Resource_j3d02"]
+script = ExtResource("4_40tq7")
+id = "sunset_motors"
+title = "Sunset Motors"
+district = "little_havana"
+position = Vector2(110, 1280)
+icon = "car"
+
+[sub_resource type="Resource" id="Resource_ao1xq"]
+script = ExtResource("4_40tq7")
+id = "body_shop"
+title = "Body Shop"
+district = "allapattah"
+position = Vector2(60, 930)
+icon = "garage"
+
+[sub_resource type="Resource" id="Resource_q4gg0"]
+script = ExtResource("4_40tq7")
+id = "club_azul"
+title = "Club Azul"
+district = "south_beach"
+position = Vector2(858, 1060)
+icon = "sale"
+
+[sub_resource type="Resource" id="Resource_ouerj"]
+script = ExtResource("4_40tq7")
+id = "hotel_mirage"
+title = "Hotel Mirage"
+district = "mid_beach"
+position = Vector2(872, 640)
+icon = "sale"
+
+[sub_resource type="Resource" id="Resource_eeoln"]
+script = ExtResource("4_40tq7")
+id = "lantern_steps"
+title = "Lantern Steps"
+district = "venetian_islands"
+position = Vector2(552, 922)
+icon = "drop"
+
+[sub_resource type="Resource" id="Resource_cy3m6"]
+script = ExtResource("4_40tq7")
+id = "starling_estate"
+title = "Starling Estate"
+district = "star_island"
+position = Vector2(690, 1050)
+icon = "sale"
+
+[sub_resource type="Resource" id="Resource_faot6"]
+script = ExtResource("5_bwdjx")
+title = "I-95"
+kind = 0
+shield = "95"
+path = PackedVector2Array(258, -10, 258, 300, 256, 600, 255, 850, 255, 960, 262, 1100, 275, 1250)
+
+[sub_resource type="Resource" id="Resource_6h5qx"]
+script = ExtResource("5_bwdjx")
+title = "US 1"
+kind = 0
+shield = "1"
+path = PackedVector2Array(275, 1250, 250, 1400, 205, 1560, 160, 1720, 110, 1880, 75, 2010)
+
+[sub_resource type="Resource" id="Resource_g2h7v"]
+script = ExtResource("5_bwdjx")
+title = "I-395"
+kind = 0
+shield = "395"
+path = PackedVector2Array(255, 948, 320, 955, 380, 962, 400, 965)
+
+[sub_resource type="Resource" id="Resource_x2rmx"]
+script = ExtResource("5_bwdjx")
+title = "SR 836"
+kind = 0
+shield = "836"
+path = PackedVector2Array(-10, 905, 120, 915, 255, 948)
+
+[sub_resource type="Resource" id="Resource_8mvoq"]
+script = ExtResource("5_bwdjx")
+title = "I-195"
+kind = 0
+shield = "195"
+path = PackedVector2Array(256, 705, 330, 707, 404, 708)
+
+[sub_resource type="Resource" id="Resource_3r7gf"]
+script = ExtResource("5_bwdjx")
+title = "SR 112"
+kind = 0
+shield = "112"
+path = PackedVector2Array(-10, 568, 150, 566, 256, 562)
+
+[sub_resource type="Resource" id="Resource_h41km"]
+script = ExtResource("5_bwdjx")
+title = "Biscayne Blvd"
+path = PackedVector2Array(395, 0, 392, 300, 388, 600, 385, 700, 382, 900, 384, 960, 392, 990, 394, 1060, 391, 1140)
+
+[sub_resource type="Resource" id="Resource_s42in"]
+script = ExtResource("5_bwdjx")
+title = "Brickell Ave"
+path = PackedVector2Array(388, 1158, 381, 1215, 366, 1280, 352, 1330)
+
+[sub_resource type="Resource" id="Resource_nj8sl"]
+script = ExtResource("5_bwdjx")
+title = "S Bayshore Dr"
+path = PackedVector2Array(352, 1336, 324, 1412, 290, 1488, 256, 1546)
+
+[sub_resource type="Resource" id="Resource_d1hga"]
+script = ExtResource("5_bwdjx")
+title = "Calle Ocho"
+path = PackedVector2Array(0, 1222, 150, 1222, 300, 1222, 334, 1219)
+
+[sub_resource type="Resource" id="Resource_tkpv1"]
+script = ExtResource("5_bwdjx")
+title = "Flagler St"
+path = PackedVector2Array(300, 1108, 396, 1110)
+
+[sub_resource type="Resource" id="Resource_hbvts"]
+script = ExtResource("5_bwdjx")
+title = "NE 79th St"
+path = PackedVector2Array(0, 335, 418, 331)
+
+[sub_resource type="Resource" id="Resource_7l2eg"]
+script = ExtResource("5_bwdjx")
+title = "Coral Way"
+path = PackedVector2Array(0, 1300, 150, 1300, 300, 1298)
+
+[sub_resource type="Resource" id="Resource_ljsxq"]
+script = ExtResource("5_bwdjx")
+title = "Collins Ave"
+path = PackedVector2Array(866, 0, 862, 300, 866, 440, 870, 600, 872, 800, 866, 980, 858, 1100, 852, 1190)
+
+[sub_resource type="Resource" id="Resource_e7nba"]
+script = ExtResource("5_bwdjx")
+title = "Ocean Dr"
+path = PackedVector2Array(872, 1020, 868, 1100, 857, 1172)
+
+[sub_resource type="Resource" id="Resource_0e3ho"]
+script = ExtResource("5_bwdjx")
+title = "Alton Rd"
+path = PackedVector2Array(780, 1110, 776, 1000, 780, 900, 788, 800, 796, 700, 804, 600)
+
+[sub_resource type="Resource" id="Resource_bxxne"]
+script = ExtResource("5_bwdjx")
+title = "5th St"
+path = PackedVector2Array(764, 1112, 866, 1112)
+
+[sub_resource type="Resource" id="Resource_12ssl"]
+script = ExtResource("5_bwdjx")
+title = "41st St"
+path = PackedVector2Array(782, 713, 880, 713)
+
+[sub_resource type="Resource" id="Resource_jkj4v"]
+script = ExtResource("5_bwdjx")
+title = "Lincoln Rd"
+path = PackedVector2Array(764, 1012, 870, 1012)
+
+[sub_resource type="Resource" id="Resource_1iooh"]
+script = ExtResource("5_bwdjx")
+title = "Crandon Blvd"
+path = PackedVector2Array(606, 1505, 630, 1600, 640, 1700, 636, 1800)
+
+[sub_resource type="Resource" id="Resource_08xki"]
+script = ExtResource("5_bwdjx")
+path = PackedVector2Array(464, 1395, 530, 1420, 596, 1445)
+
+[resource]
+script = ExtResource("6_osn7y")
+land = Array[PackedVector2Array]([PackedVector2Array(430, 0, 428, 80, 424, 170, 420, 260, 418, 330, 414, 400, 410, 480, 407, 560, 405, 640, 404, 705, 402, 780, 400, 850, 397, 925, 399, 960, 404, 985, 412, 998, 421, 1010, 424, 1030, 421, 1050, 412, 1066, 403, 1078, 402, 1095, 400, 1120, 398, 1145, 397, 1158, 394, 1185, 390, 1210, 384, 1240, 377, 1270, 370, 1300, 361, 1330, 350, 1365, 336, 1400, 320, 1440, 300, 1485, 280, 1525, 262, 1555, 270, 1565, 266, 1580, 252, 1585, 240, 1610, 226, 1650, 210, 1700, 190, 1760, 168, 1830, 146, 1900, 124, 1960, 110, 2000, 0, 2000, 0, 0), PackedVector2Array(918, 0, 914, 120, 910, 240, 906, 360, 902, 480, 898, 600, 894, 720, 890, 840, 887, 950, 884, 1050, 879, 1130, 872, 1175, 862, 1203, 846, 1216, 826, 1219, 808, 1210, 796, 1190, 786, 1160, 776, 1130, 764, 1112, 760, 1080, 757, 1040, 757, 1000, 760, 960, 771, 930, 770, 900, 766, 870, 768, 830, 774, 790, 779, 750, 782, 715, 786, 670, 790, 620, 794, 560, 798, 500, 802, 440, 806, 380, 809, 340, 812, 280, 815, 200, 818, 120, 820, 40, 821, 0), PackedVector2Array(430, 975, 450, 966, 476, 968, 490, 980, 486, 996, 464, 1004, 440, 1000, 430, 990), PackedVector2Array(623.1917, 1011.5675, 622.4939, 1013.9782, 619.3985, 1016.7826, 614.2084, 1019.7061, 607.43176, 1022.4627, 599.7318, 1024.7823, 591.86237, 1026.4382, 584.59375, 1027.268, 578.6374, 1027.1906, 574.5764, 1026.2135, 572.8083, 1024.4325, 573.5061, 1022.0218, 576.6015, 1019.2174, 581.7916, 1016.2939, 588.56824, 1013.5373, 596.2682, 1011.2176, 604.13763, 1009.5618, 611.40625, 1008.732, 617.3626, 1008.8094, 621.4236, 1009.78644), PackedVector2Array(655.3161, 994.5571, 654.808, 996.9194, 652.263, 999.5832, 647.93036, 1002.28784, 642.2341, 1004.7685, 635.7318, 1006.7824, 629.06006, 1008.1324, 622.8718, 1008.68634, 617.7729, 1008.38995, 614.2624, 1007.27234, 612.6839, 1005.4429, 613.192, 1003.0806, 615.737, 1000.4168, 620.06964, 997.71216, 625.7659, 995.2315, 632.2682, 993.2176, 638.93994, 991.8676, 645.1282, 991.31366, 650.2271, 991.61005, 653.7376, 992.72766), PackedVector2Array(719.402, 1044.0399, 718.69965, 1047.966, 715.188, 1052.0911, 709.21075, 1056.0115, 701.3531, 1059.3434, 692.38403, 1061.7607, 683.18164, 1063.027, 674.64667, 1063.018, 667.61456, 1061.7346, 662.77374, 1059.3026, 660.598, 1055.9601, 661.30035, 1052.034, 664.812, 1047.9089, 670.78925, 1043.9885, 678.6469, 1040.6566, 687.61597, 1038.2393, 696.81836, 1036.973, 705.35333, 1036.982, 712.38544, 1038.2654, 717.22626, 1040.6974), PackedVector2Array(430, 1088, 470, 1083, 530, 1086, 590, 1092, 640, 1100, 672, 1110, 680, 1120, 660, 1128, 600, 1126, 540, 1122, 480, 1118, 436, 1112, 430, 1100), PackedVector2Array(754, 845, 753.41266, 847.16315, 751.7082, 849.1145, 749.0534, 850.66315, 745.7082, 851.6574, 742, 852, 738.2918, 851.6574, 734.9466, 850.66315, 732.2918, 849.1145, 730.58734, 847.16315, 730, 845, 730.58734, 842.83685, 732.2918, 840.8855, 734.9466, 839.33685, 738.2918, 838.3426, 742, 838, 745.7082, 838.3426, 749.0534, 839.33685, 751.7082, 840.8855, 753.41266, 842.83685), PackedVector2Array(756, 868, 755.41266, 870.16315, 753.7082, 872.1145, 751.0534, 873.66315, 747.7082, 874.6574, 744, 875, 740.2918, 874.6574, 736.9466, 873.66315, 734.2918, 872.1145, 732.58734, 870.16315, 732, 868, 732.58734, 865.83685, 734.2918, 863.8855, 736.9466, 862.33685, 740.2918, 861.3426, 744, 861, 747.7082, 861.3426, 751.0534, 862.33685, 753.7082, 863.8855, 755.41266, 865.83685), PackedVector2Array(774, 640, 773.3148, 646.7984, 771.32623, 652.9313, 768.229, 657.7984, 764.32623, 660.9232, 760, 662, 755.67377, 660.9232, 751.771, 657.7984, 748.67377, 652.9313, 746.6852, 646.7984, 746, 640, 746.6852, 633.2016, 748.67377, 627.0687, 751.771, 622.2016, 755.67377, 619.0768, 760, 618, 764.32623, 619.0768, 768.229, 622.2016, 771.32623, 627.0687, 773.3148, 633.2016), PackedVector2Array(620, 336, 618.5317, 339.09018, 614.2705, 341.87784, 607.63354, 344.09018, 599.2705, 345.51056, 590, 346, 580.7295, 345.51056, 572.36646, 344.09018, 565.7295, 341.87784, 561.4683, 339.09018, 560, 336, 561.4683, 332.90982, 565.7295, 330.12216, 572.36646, 327.90982, 580.7295, 326.48944, 590, 326, 599.2705, 326.48944, 607.63354, 327.90982, 614.2705, 330.12216, 618.5317, 332.90982), PackedVector2Array(662, 340, 660.9232, 342.78116, 657.7984, 345.29007, 652.9313, 347.28116, 646.7984, 348.5595, 640, 349, 633.2016, 348.5595, 627.0687, 347.28116, 622.2016, 345.29007, 619.0768, 342.78116, 618, 340, 619.0768, 337.21884, 622.2016, 334.70993, 627.0687, 332.71884, 633.2016, 331.4405, 640, 331, 646.7984, 331.4405, 652.9313, 332.71884, 657.7984, 334.70993, 660.9232, 337.21884), PackedVector2Array(772, 1250, 800, 1240, 826, 1246, 834, 1262, 818, 1278, 790, 1280, 772, 1268), PackedVector2Array(436, 1176, 435.21692, 1179.3992, 432.94427, 1182.4657, 429.40457, 1184.8992, 424.94427, 1186.4617, 420, 1187, 415.05573, 1186.4617, 410.59543, 1184.8992, 407.05573, 1182.4657, 404.78308, 1179.3992, 404, 1176, 404.78308, 1172.6008, 407.05573, 1169.5343, 410.59543, 1167.1008, 415.05573, 1165.5383, 420, 1165, 424.94427, 1165.5383, 429.40457, 1167.1008, 432.94427, 1169.5343, 435.21692, 1172.6008), PackedVector2Array(470, 1385, 510, 1370, 555, 1378, 590, 1400, 600, 1430, 580, 1460, 540, 1470, 500, 1462, 474, 1440, 462, 1410), PackedVector2Array(604, 1505, 630, 1495, 652, 1510, 668, 1550, 680, 1610, 686, 1680, 682, 1750, 670, 1810, 650, 1855, 628, 1872, 608, 1860, 598, 1820, 596, 1760, 600, 1700, 598, 1640, 594, 1580, 596, 1530), PackedVector2Array(468, 924, 467.02112, 926.4721, 464.18033, 928.7023, 459.7557, 930.4721, 454.18033, 931.60846, 448, 932, 441.81967, 931.60846, 436.2443, 930.4721, 431.81967, 928.7023, 428.97888, 926.4721, 428, 924, 428.97888, 921.5279, 431.81967, 919.2977, 436.2443, 917.5279, 441.81967, 916.39154, 448, 916, 454.18033, 916.39154, 459.7557, 917.5279, 464.18033, 919.2977, 467.02112, 921.5279), PackedVector2Array(520, 925.04, 519.0211, 927.5121, 516.18036, 929.74225, 511.7557, 931.5121, 506.18033, 932.64844, 500, 933.04, 493.81967, 932.64844, 488.2443, 931.5121, 483.81967, 929.74225, 480.97888, 927.5121, 480, 925.04, 480.97888, 922.5679, 483.81967, 920.3377, 488.2443, 918.5679, 493.81967, 917.4315, 500, 917.04, 506.18033, 917.4315, 511.7557, 918.5679, 516.18036, 920.3377, 519.0211, 922.5679), PackedVector2Array(572, 926.08, 571.0211, 928.5521, 568.18036, 930.7823, 563.7557, 932.5521, 558.18036, 933.6885, 552, 934.08, 545.81964, 933.6885, 540.2443, 932.5521, 535.81964, 930.7823, 532.9789, 928.5521, 532, 926.08, 532.9789, 923.6079, 535.81964, 921.37775, 540.2443, 919.6079, 545.81964, 918.47156, 552, 918.08, 558.18036, 918.47156, 563.7557, 919.6079, 568.18036, 921.37775, 571.0211, 923.6079), PackedVector2Array(624, 927.12, 623.0211, 929.5921, 620.18036, 931.82227, 615.7557, 933.5921, 610.18036, 934.72845, 604, 935.12, 597.81964, 934.72845, 592.2443, 933.5921, 587.81964, 931.82227, 584.9789, 929.5921, 584, 927.12, 584.9789, 924.6479, 587.81964, 922.4177, 592.2443, 920.6479, 597.81964, 919.51154, 604, 919.12, 610.18036, 919.51154, 615.7557, 920.6479, 620.18036, 922.4177, 623.0211, 924.6479), PackedVector2Array(676, 928.16, 675.0211, 930.6321, 672.18036, 932.86224, 667.7557, 934.6321, 662.18036, 935.76843, 656, 936.16, 649.81964, 935.76843, 644.2443, 934.6321, 639.81964, 932.86224, 636.9789, 930.6321, 636, 928.16, 636.9789, 925.68787, 639.81964, 923.4577, 644.2443, 921.68787, 649.81964, 920.5515, 656, 920.16, 662.18036, 920.5515, 667.7557, 921.68787, 672.18036, 923.4577, 675.0211, 925.68787), PackedVector2Array(756, 929, 754.7275, 932.09015, 751.0344, 934.87787, 745.2824, 937.09015, 738.0344, 938.51056, 730, 939, 721.9656, 938.51056, 714.7176, 937.09015, 708.9656, 934.87787, 705.2725, 932.09015, 704, 929, 705.2725, 925.90985, 708.9656, 923.12213, 714.7176, 920.90985, 721.9656, 919.48944, 730, 919, 738.0344, 919.48944, 745.2824, 920.90985, 751.0344, 923.12213, 754.7275, 925.90985)])
+ocean = PackedVector2Array(918, 0, 914, 120, 910, 240, 906, 360, 902, 480, 898, 600, 894, 720, 890, 840, 887, 950, 884, 1050, 879, 1130, 872, 1175, 862, 1203, 846, 1216, 870, 1236, 850, 1290, 760, 1330, 650, 1372, 606, 1440, 630, 1490, 652, 1510, 668, 1550, 680, 1610, 686, 1680, 682, 1750, 670, 1810, 650, 1855, 628, 1872, 560, 2000, 1100, 2000, 1100, -600, 918, -600)
+waterways = Array[PackedVector2Array]([PackedVector2Array(-10, 1000, 40, 1012, 90, 1035, 140, 1058, 185, 1072, 225, 1088, 262, 1100, 296, 1116, 330, 1128, 362, 1140, 390, 1150, 412, 1152), PackedVector2Array(808, 410, 835, 430, 843, 470, 847, 560, 849, 650, 847, 740, 842, 800), PackedVector2Array(842, 800, 805, 828, 768, 842)])
+waterway_widths = PackedFloat32Array(9, 6, 5)
+roads = Array[ExtResource("5_bwdjx")]([SubResource("Resource_faot6"), SubResource("Resource_6h5qx"), SubResource("Resource_g2h7v"), SubResource("Resource_x2rmx"), SubResource("Resource_8mvoq"), SubResource("Resource_3r7gf"), SubResource("Resource_h41km"), SubResource("Resource_s42in"), SubResource("Resource_nj8sl"), SubResource("Resource_d1hga"), SubResource("Resource_tkpv1"), SubResource("Resource_hbvts"), SubResource("Resource_7l2eg"), SubResource("Resource_ljsxq"), SubResource("Resource_e7nba"), SubResource("Resource_0e3ho"), SubResource("Resource_bxxne"), SubResource("Resource_12ssl"), SubResource("Resource_jkj4v"), SubResource("Resource_1iooh"), SubResource("Resource_08xki")])
+parks = Array[PackedVector2Array]([PackedVector2Array(388, 1046, 419, 1048, 412, 1064, 402, 1078, 388, 1078), PackedVector2Array(382, 966, 398, 962, 402, 982, 384, 986), PackedVector2Array(386, 846, 399, 846, 398, 866, 386, 866), PackedVector2Array(226, 1228, 240, 1228, 240, 1238, 226, 1238), PackedVector2Array(790, 1048, 816, 1048, 816, 1078, 790, 1078), PackedVector2Array(826, 1196, 856, 1190, 850, 1208, 828, 1212), PackedVector2Array(812, 540, 838, 540, 838, 640, 812, 640), PackedVector2Array(822, 130, 854, 130, 854, 240, 822, 240), PackedVector2Array(612, 1520, 645, 1516, 655, 1575, 616, 1585), PackedVector2Array(602, 1790, 660, 1790, 652, 1846, 630, 1862, 606, 1850), PackedVector2Array(556, 1388, 582, 1400, 588, 1428, 570, 1438, 552, 1420), PackedVector2Array(250, 1520, 272, 1522, 266, 1540, 250, 1540)])
+beaches = Array[PackedVector2Array]([PackedVector2Array(918, 0, 914, 120, 910, 240, 906, 360, 902, 480, 898, 600, 894, 720, 890, 840, 887, 950, 884, 1050, 879, 1130, 872, 1175, 863, 1172, 870, 1128, 875, 1050, 878, 950, 881, 840, 885, 720, 889, 600, 893, 480, 897, 360, 901, 240, 905, 120, 909, 0), PackedVector2Array(652, 1510, 668, 1550, 680, 1610, 686, 1680, 682, 1750, 670, 1810, 650, 1855, 643, 1851, 663, 1806, 675, 1750, 679, 1680, 673, 1612, 661, 1553, 646, 1514), PackedVector2Array(590, 1400, 600, 1430, 580, 1460, 574, 1456, 594, 1430, 585, 1404)])
+airfield = PackedVector2Array(8, 575, 146, 575, 146, 842, 8, 842)
+runways = Array[PackedVector2Array]([PackedVector2Array(20, 612, 134, 604), PackedVector2Array(20, 700, 134, 692), PackedVector2Array(24, 800, 134, 796)])
+yards = Array[Rect2]([Rect2(445, 1092, 190, 22)])
+piers = Array[PackedVector2Array]([PackedVector2Array(312, 1462, 338, 1456), PackedVector2Array(306, 1474, 334, 1468), PackedVector2Array(300, 1486, 328, 1480), PackedVector2Array(781, 1148, 758, 1150), PackedVector2Array(786, 1163, 763, 1166), PackedVector2Array(791, 1178, 768, 1182)])
+lighthouses = PackedVector2Array(630, 1862)
+districts = Array[ExtResource("2_h15xe")]([SubResource("Resource_tommw"), SubResource("Resource_0iwdw"), SubResource("Resource_33kkk"), SubResource("Resource_21ry5"), SubResource("Resource_wm1jd"), SubResource("Resource_id7jk"), SubResource("Resource_qtn8e"), SubResource("Resource_o1kv1"), SubResource("Resource_fbcxj"), SubResource("Resource_2i1iq"), SubResource("Resource_2hdya"), SubResource("Resource_aw38g"), SubResource("Resource_dgfi3"), SubResource("Resource_3idii"), SubResource("Resource_hjo2j"), SubResource("Resource_v63ej"), SubResource("Resource_vad8o"), SubResource("Resource_m8tbi"), SubResource("Resource_ydyyn"), SubResource("Resource_os6wh"), SubResource("Resource_h441q"), SubResource("Resource_3t0t8"), SubResource("Resource_1jru1"), SubResource("Resource_0hmt6"), SubResource("Resource_vsaux"), SubResource("Resource_dsy30")])
+causeways = Array[ExtResource("1_pfp3r")]([SubResource("Resource_qa47p"), SubResource("Resource_exvjh"), SubResource("Resource_mle3u"), SubResource("Resource_0pauk"), SubResource("Resource_sahuy"), SubResource("Resource_1hvbe"), SubResource("Resource_s7nkw"), SubResource("Resource_66qsc"), SubResource("Resource_rdl7g"), SubResource("Resource_l0wqf"), SubResource("Resource_kn46c"), SubResource("Resource_bchu0")])
+places = Array[ExtResource("4_40tq7")]([SubResource("Resource_cabxr"), SubResource("Resource_d11ov"), SubResource("Resource_50s5e"), SubResource("Resource_narhw"), SubResource("Resource_vor18"), SubResource("Resource_tork4"), SubResource("Resource_bb5d4"), SubResource("Resource_krra5"), SubResource("Resource_64qhh"), SubResource("Resource_o1mm4"), SubResource("Resource_j3d02"), SubResource("Resource_ao1xq"), SubResource("Resource_q4gg0"), SubResource("Resource_ouerj"), SubResource("Resource_eeoln"), SubResource("Resource_cy3m6")])
+landmarks = Array[ExtResource("3_otuhh")]([SubResource("Resource_pf64d"), SubResource("Resource_yp3cj"), SubResource("Resource_gpi8y"), SubResource("Resource_5nu31"), SubResource("Resource_kxo80"), SubResource("Resource_53k5f"), SubResource("Resource_26x5u"), SubResource("Resource_5n7uj"), SubResource("Resource_uorfw"), SubResource("Resource_5b5nw"), SubResource("Resource_y13o2"), SubResource("Resource_65w7d"), SubResource("Resource_qc051"), SubResource("Resource_cqy0i"), SubResource("Resource_u160y"), SubResource("Resource_juiq5"), SubResource("Resource_ewv6c"), SubResource("Resource_qkqm5"), SubResource("Resource_gr4bm"), SubResource("Resource_l2rlx"), SubResource("Resource_uf123"), SubResource("Resource_nmgnv"), SubResource("Resource_5l3e4"), SubResource("Resource_2qa7x")])

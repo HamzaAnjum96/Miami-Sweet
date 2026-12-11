@@ -11,6 +11,12 @@ var place: PlaceDef
 var status := -1
 var done := 0.0
 var chosen := false
+## Far out, only the marker shows; its name tag waits until you zoom in.
+var compact := false:
+	set(value):
+		if value != compact:
+			compact = value
+			queue_redraw()
 
 
 func setup(p: PlaceDef) -> void:
@@ -43,4 +49,4 @@ func _draw() -> void:
 	if status < 0:
 		return
 	draw_set_transform(ANCHOR)
-	PinLayer.paint(self, place, status, done, chosen)
+	PinLayer.paint(self, place, status, done, chosen, not compact)

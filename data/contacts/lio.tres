@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="ContactDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/contact_def.gd" id="1_sby82"]
+
+[resource]
+script = ExtResource("1_sby82")
+id = "lio"
+title = "Lio"
+role = "Fixer"

@@ -17,3 +17,5 @@ seconds = 60
 rep = 15
 slot = 2
 requirements = Array[ExtResource("2_e2r4x")]([ExtResource("3_fmkem")])
+contact = "sunset"
+pitch = "Sunset Motors. Cars for people who don't ask questions. {pay}."

@@ -15,6 +15,7 @@ PACKAGE = "games.miamisweet.streetjobs"
 SCREEN_DIR = Path("build/screens")
 CORAL = (255, 159, 137)
 MINT = (133, 230, 205)
+PINK = (251, 125, 163)
 
 
 def adb(*args, check=True):
@@ -68,12 +69,12 @@ def state():
 
 
 def colour_boxes(image, colour=CORAL):
-    # Locate the solid fill of the rendered primary action or selected marker.
+    # Locate solid fills of one colour: buttons, map pins, app tiles.
     small = image.resize((image.width // 2, image.height // 2))
     pixels = small.load()
     available = {
         (x, y)
-        for y in range(20, small.height - 10)
+        for y in range(10, small.height - 6)
         for x in range(small.width)
         if all(abs(value - target) < 8 for value, target in zip(pixels[x, y], colour))
     }
@@ -99,7 +100,7 @@ def colour_boxes(image, colour=CORAL):
 
 
 def locate_control(kind, colour=CORAL):
-    """The card's wide action button, or None."""
+    """The job sheet's wide action button, or None."""
     img = screenshot()
     found = [b for b in colour_boxes(img, colour)
              if b[3]-b[1] > img.width*.55 and b[4]-b[2] > 23 and b[2] > img.height*.4]
@@ -107,6 +108,23 @@ def locate_control(kind, colour=CORAL):
         _, x1, y1, x2, y2 = max(found)
         return (x1+x2)//2, (y1+y2)//2
     return None
+
+
+def app_tile(colour):
+    """The centre of a home-screen app tile in this colour: a solid, roughly
+    square block, unlike text or a wide button."""
+    img = screenshot()
+    for area, x1, y1, x2, y2 in sorted(colour_boxes(img, colour), reverse=True):
+        w, h = x2 - x1, y2 - y1
+        if 36 <= w <= 160 and 0.75 <= w / h <= 1.33 and area * 4 > 0.55 * w * h:
+            return (x1+x2)//2, (y1+y2)//2
+    return None
+
+
+def open_app(colour):
+    x, y = wait_for(lambda: app_tile(colour), 45)
+    adb("shell", "input", "tap", str(x), str(y))
+    time.sleep(1.2)
 
 
 def map_pins(img):
@@ -129,15 +147,20 @@ def main():
     launch()
     time.sleep(2)
     dismiss_fullscreen_hint()
-    wait_for(lambda: locate_control("button"), 45)
-    screenshot().save(SCREEN_DIR / "01-map.png")
-    # The tutorial: each step's card has one coral button, and the map glides to the next stop.
+    # The phone opens on its home screen; Maps is the mint tile.
+    wait_for(lambda: app_tile(MINT), 45)
+    screenshot().save(SCREEN_DIR / "01-home.png")
+    open_app(MINT)
+    wait_for(lambda: locate_control("button"), 30)
+    screenshot().save(SCREEN_DIR / "02-maps.png")
+    # The tutorial: each step's sheet has one coral button, and the map glides to the next stop.
     for flag in ("done:tut_meet", "done:tut_pickup", "done:tut_sale"):
         tap_control()
         wait_for(lambda: state().get("flags", {}).get(flag))
     result = state()
     assert (result["cash"], result["stock"].get("baggie"), result["rep"]) == (45, 0, 20), result
-    screenshot().save(SCREEN_DIR / "02-first-sale.png")
+    assert any(text["contact"] == "lio" for text in result.get("inbox", [])), "Lio's texts are saved"
+    screenshot().save(SCREEN_DIR / "03-first-sale.png")
     # Tide Pier is suggested next: a pickup now costs cash up front.
     tap_control()
     deal = wait_for(lambda: (state().get("contracts") or [None])[0])
@@ -146,8 +169,10 @@ def main():
     remaining = int(deal["due"]) - int(adb("shell", "date", "+%s"))
     time.sleep(max(0, remaining)+1)
     launch()
+    # Back on the home screen after a restart; Maps opens on the job that is ready.
+    open_app(MINT)
     wait_for(lambda: locate_control("button", MINT), 45)
-    screenshot().save(SCREEN_DIR / "03-ready-to-collect.png")
+    screenshot().save(SCREEN_DIR / "04-ready-to-collect.png")
     tap_control("button", MINT)
     final = wait_for(lambda: state() if state().get("stock", {}).get("baggie") == 3 else None)
     assert final["cash"] == 15 and not final["contracts"] and final["rep"] == 23, final
@@ -167,22 +192,27 @@ def main():
 
     # Drag the map and check it moved.
     before = screenshot()
-    top, bottom = int(before.height*.15), int(before.height*.45)
+    top, bottom = int(before.height*.15), int(before.height*.42)
     adb("shell", "input", "swipe", str(before.width//2), str(top+60), str(before.width//2 + 120), str(top+60), "300")
     time.sleep(1)
     after = screenshot()
     moved = sum(1 for xy in ((x, y) for x in range(0, before.width, 9) for y in range(top, bottom, 9))
                 if before.getpixel(xy) != after.getpixel(xy))
     assert moved > 200, moved
-    screenshot().save(SCREEN_DIR / "04-map-dragged.png")
+    screenshot().save(SCREEN_DIR / "05-map-dragged.png")
 
-    img = screenshot()
-    adb("shell", "input", "tap", str(int(img.width*.76)), str(int(img.height*.95)))
-    wait_for(lambda: not locate_control("button"))
-    screenshot().save(SCREEN_DIR / "05-inventory.png")
+    # Android Back closes Maps and returns to the home screen, without quitting.
+    adb("shell", "input", "keyevent", "4")
+    wait_for(lambda: app_tile(MINT), 20)
+    screenshot().save(SCREEN_DIR / "06-home.png")
+    open_app(PINK)
+    time.sleep(1)
+    screenshot().save(SCREEN_DIR / "07-messages.png")
+    adb("shell", "input", "keyevent", "4")
+    wait_for(lambda: app_tile(MINT), 20)
     print("Android API", adb("shell", "getprop", "ro.build.version.sdk").decode().strip(),
-          "passed the tutorial, a paid pickup across process death, a pin tap, a sale and a map drag.",
-          "Wallet $15, two baggies after the sale started.")
+          "passed the home screen, the tutorial, a paid pickup across process death, a pin tap, a sale,",
+          "a map drag and Back to the home screen. Wallet $15, two baggies after the sale started.")
 
 
 if __name__ == "__main__":

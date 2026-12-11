@@ -13,3 +13,5 @@ place = "tide_pier"
 min_level = 2
 seconds = 60
 rep = 8
+contact = "lio"
+pitch = "Ten-pack at {place}: {pay} for {get}. Fewer trips."

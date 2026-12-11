@@ -16,3 +16,5 @@ seconds = 180
 rep = 15
 slot = 2
 once = true
+contact = "dina"
+pitch = "A body shop in Allapattah. Three bays. {pay}."

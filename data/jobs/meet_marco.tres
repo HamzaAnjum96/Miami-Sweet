@@ -13,3 +13,5 @@ min_level = 4
 seconds = 30
 rep = 10
 once = true
+contact = "lio"
+pitch = "Someone you should meet: Marco, at {place} on Dodge Island. He deals in bricks."

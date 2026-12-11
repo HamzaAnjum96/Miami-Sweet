@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="EventDef" format=3]
+
+[ext_resource type="Script" path="res://game/events/event_def.gd" id="1_cwm8m"]
+
+[resource]
+script = ExtResource("1_cwm8m")
+id = "fourth_of_july"
+title = "Fourth of July"
+blurb = "Everyone's at a barbecue; the streets are quiet."
+start_month = 7
+start_day = 2
+end_month = 7
+end_day = 5
+districts = PackedStringArray()
+price_boost = 0.1
+time_cut = 0.3
+contact = "marco"
+soon_text = "Fourth of July from {when}. Quiet streets: jobs run {time} faster."
+start_text = "Fourth of July until {until}. Jobs run {time} faster, sales pay {price} more."
+color = Color(1, 0.62352943, 0.5372549, 1)

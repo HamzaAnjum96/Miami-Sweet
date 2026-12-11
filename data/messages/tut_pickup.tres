@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MessageDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/message_def.gd" id="1_6bjb2"]
+
+[resource]
+script = ExtResource("1_6bjb2")
+id = "tut_pickup"
+contact = "lio"
+text = "One baggie is waiting under your name at Tide Pier. It's on me this time."
+trigger = 1
+flag = "done:tut_meet"
+link = "maps:tide_pier"
+link_label = "Open in Maps"

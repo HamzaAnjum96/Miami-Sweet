@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ContactDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/contact_def.gd" id="1_itae3"]
+
+[resource]
+script = ExtResource("1_itae3")
+id = "sunset"
+title = "Sunset Motors"
+role = "Cars"
+color = Color(0.9843137, 0.49019608, 0.6392157, 1)

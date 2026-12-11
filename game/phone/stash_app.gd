@@ -1,0 +1,108 @@
+extends PhoneApp
+## Stash: what you carry, as a grid of blocks, with perks, your tools, jobs
+## on the go and the last receipt.
+
+var grid: InventoryGrid
+## Perk id -> its Learn button.
+var perk_buttons: Dictionary = {}
+var _content: VBoxContainer
+
+
+func build() -> void:
+	_content = scroll_page()[1]
+
+
+func refresh(now: int) -> void:
+	StreetStyle.clear(_content)
+	perk_buttons.clear()
+	var state: GameState = phone.state
+	var inv := state.inventory
+	var width := text_width()
+	var summary := "%s  ·  %s\n%d of %d blocks used" % [Ledger.label("baggie", state.count("baggie")),
+		Ledger.label("brick", state.count("brick")), inv.used(state), inv.capacity(state)]
+	if inv.reserved(state) > 0:
+		summary += "  ·  %d held for jobs on the way" % inv.reserved(state)
+	summary += "\n%s  ·  %s" % [_per_block("baggie"), _per_block("brick")]
+	_content.add_child(StreetStyle.wrap(StreetStyle.label(summary, 14, StreetStyle.MUTED), width))
+	grid = InventoryGrid.new()
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_content.add_child(grid)
+	grid.show_cells(inv.layout(state))
+	_content.add_child(_legend())
+	var sources := inv.sources(state)
+	if sources.size() > 1:
+		_content.add_child(StreetStyle.wrap(StreetStyle.label("\n".join(sources), 12, StreetStyle.MUTED), width))
+
+	var points := state.perk_points()
+	_content.add_child(StreetStyle.kicker("PERKS  ·  %d POINT%s TO SPEND" % [points, "" if points == 1 else "S"], StreetStyle.CORAL, 14))
+	var perks: Array = inv.perks.values()
+	perks.sort_custom(func(a: PerkDef, b: PerkDef) -> bool: return a.min_level < b.min_level)
+	for perk: PerkDef in perks:
+		var row := StreetStyle.row(12)
+		var text := StreetStyle.column(1)
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text.add_child(StreetStyle.label("%s  %d/%d" % [perk.title, state.rank(perk.id), perk.max_rank], 17))
+		text.add_child(StreetStyle.wrap(StreetStyle.label(perk.effect() + "  ·  " + perk.blurb, 12, StreetStyle.MUTED), width - 140.0))
+		row.add_child(text)
+		var why := perk.blocked_reason(state)
+		if why.is_empty():
+			var learn := StreetStyle.button("Learn", StreetStyle.CORAL, StreetStyle.INK, 14)
+			learn.custom_minimum_size = Vector2(88, 44)
+			learn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			var id := perk.id
+			learn.pressed.connect(func() -> void: phone.learn(id))
+			row.add_child(learn)
+			perk_buttons[perk.id] = learn
+		else:
+			var reason := StreetStyle.label(why, 12, StreetStyle.MINT if why == "Maxed" else StreetStyle.MUTED)
+			reason.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(reason)
+		_content.add_child(panel(row))
+
+	if not state.assets.is_empty():
+		_content.add_child(StreetStyle.kicker("YOUR TOOLS", StreetStyle.CORAL, 14))
+		for asset in state.assets:
+			var tool_row := StreetStyle.row(14)
+			var name_label := StreetStyle.label(str(asset.get("title", asset.def)), 17)
+			name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			tool_row.add_child(name_label)
+			var what: String = ["%d den room%s", "%d garage bay%s", "Vehicle"][int(asset.kind)]
+			if int(asset.kind) != AssetDef.Kind.VEHICLE:
+				what = what % [int(asset.capacity), "" if int(asset.capacity) == 1 else "s"]
+			var def: AssetDef = inv.assets.get(asset.def)
+			if def and not def.inventory_effect().is_empty():
+				what += "\n" + def.inventory_effect()
+			var detail := StreetStyle.label(what, 13, StreetStyle.MUTED)
+			detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			tool_row.add_child(detail)
+			_content.add_child(panel(tool_row))
+	if not state.contracts.is_empty():
+		_content.add_child(StreetStyle.kicker("ON THE JOB", StreetStyle.CORAL, 14))
+		for deal in state.contracts:
+			var job: Job = phone.catalog.get(deal.job)
+			var left := int(deal.due) - now
+			var b := StreetStyle.button("%s  ·  %s" % [job.title if job else str(deal.job),
+				"ready" if left <= 0 else Ledger.duration(left)], StreetStyle.SURFACE, StreetStyle.PAPER)
+			var place: String = deal.place
+			b.pressed.connect(func() -> void: phone.follow("maps:" + place))
+			_content.add_child(b)
+	_content.add_child(StreetStyle.kicker("LAST RECEIPT", StreetStyle.CORAL, 14))
+	var receipt := "Your first job starts at the Night Window." if state.receipt.is_empty() else state.receipt
+	_content.add_child(StreetStyle.wrap(StreetStyle.label(receipt, 15), width))
+
+
+## Shapes as well as colour: a filled block, a dashed block on its way, an
+## empty outline.
+func _legend() -> Control:
+	var row := StreetStyle.row(14)
+	for item in [["held", "Held"], ["incoming", "On the way"], ["empty", "Free"]]:
+		var key: String = item[0]
+		row.add_child(Painted.new(func(ci: Control) -> void:
+			InventoryGrid.paint_key(ci, Rect2(1, 1, 16, 16), key), Vector2(18, 18)))
+		row.add_child(StreetStyle.label(item[1], 12, StreetStyle.MUTED))
+	return row
+
+
+## "3 baggies to a block".
+func _per_block(item: String) -> String:
+	return Ledger.label(item, phone.state.inventory.stack_limit(phone.state, item)) + " to a block"
