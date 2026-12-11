@@ -111,7 +111,7 @@ func free_vehicle(vehicle_type: String) -> String:
 
 
 func add_asset(def: AssetDef, place: String) -> void:
-	assets.append({"uid": take_uid(), "def": def.id, "kind": def.kind, "place": place,
+	assets.append({"uid": take_uid(), "def": def.id, "title": def.title, "kind": def.kind, "place": place,
 		"capacity": def.capacity, "vehicle_type": def.vehicle_type})
 
 

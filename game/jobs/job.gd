@@ -22,10 +22,20 @@ enum Slot { STREET, DEN, BACKGROUND }
 @export var requirements: Array[Requirement] = []
 ## Story beats run once, then leave the board.
 @export var once := false
+## Button text on the card, e.g. "Meet Lio". Empty uses the kind's usual verb.
+@export var verb := ""
 
 
 ## Card kicker: "PICKUP", "SALE", "STEAL"...
 @abstract func kind() -> String
+
+
+## Button text on the job card.
+func action() -> String:
+	if not verb.is_empty():
+		return verb
+	return {"MEETING": "Meet", "PICKUP": "Start pickup", "SALE": "Start sale", "DROP": "Start drop",
+		"STEAL": "Take the job", "ATTACK": "Take the job", "DEN": "Start den work", "BUY": "Buy"}.get(kind(), "Start")
 
 
 ## What the player is promised if the job comes off.

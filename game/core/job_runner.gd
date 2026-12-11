@@ -57,20 +57,22 @@ func settle(uid: String, now: int) -> Dictionary:
 	var deal: Dictionary = state.contracts[index]
 	if now < int(deal.due):
 		return {}
-	var job: Job = catalog[deal.job]
+	var job: Job = catalog.get(deal.job)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(deal.seed)
-	var outcome := job.resolve(deal, rng)
+	# A job removed from the data since it started still pays what it promised.
+	var outcome := job.resolve(deal, rng) if job else {"result": "clean", "gain": deal.reward, "rep": int(deal.rep)}
 	state.clock = now
 	var before := state.to_dict()
 	state.contracts.remove_at(index)
 	state.receive(outcome.gain)
 	state.lose(outcome.get("loss", {}))
 	state.rep += int(outcome.rep)
-	if job.once:
-		state.flags["done:" + job.id] = true
-	job.after_settle(state, deal, outcome)
-	state.receipt = Ledger.receipt(job, outcome)
+	if job:
+		if job.once:
+			state.flags["done:" + job.id] = true
+		job.after_settle(state, deal, outcome)
+	state.receipt = Ledger.receipt(job, outcome) if job else Ledger.describe(outcome.gain)
 	if not _commit(before):
 		return {}
 	_announce(before)

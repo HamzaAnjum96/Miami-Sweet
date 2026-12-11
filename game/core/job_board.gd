@@ -12,11 +12,13 @@ const TUTORIAL_DONE := "done:tut_sale"
 static func at(place: String, state: GameState, catalog: Dictionary, now: int) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	var teasers: bool = state.flags.get(TUTORIAL_DONE, false)
+	var running := {}
 	for contract in state.contracts:
-		if contract.place == place:
+		if contract.place == place and catalog.has(contract.job):
 			var ready := now >= int(contract.due)
 			rows.append({"job": catalog[contract.job], "contract": contract,
 				"status": Status.READY if ready else Status.RUNNING})
+			running[contract.job] = true
 	for job: Job in catalog.values():
 		if job.place != place:
 			continue
@@ -26,6 +28,9 @@ static func at(place: String, state: GameState, catalog: Dictionary, now: int) -
 				rows.append({"job": job, "status": Status.LOCKED, "reason": locked.reason})
 			continue
 		var why := job.blocked_reason(state)
+		# A job already running here isn't listed again just to say it's busy.
+		if not why.is_empty() and running.has(job.id):
+			continue
 		rows.append({"job": job, "reason": why,
 			"status": Status.AVAILABLE if why.is_empty() else Status.BLOCKED})
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.status < b.status)

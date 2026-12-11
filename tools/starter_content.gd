@@ -35,18 +35,21 @@ func _initialize() -> void:
 	var j = _job(ContactJob.new(), "tut_meet", "Meet Lio", "night_window", 1, 0, 5)
 	j.once = true
 	j.sets_flag = "met_lio"
-	j.blurb = "Lio has a buyer and one small job for you."
+	j.verb = "Meet Lio"
+	j.blurb = "Lio has a buyer and one small job for you. Meet her at the Night Window."
 	_save_job(j)
 	j = _job(PickupJob.new(), "tut_pickup", "Pick up the sugar", "tide_pier", 1, 0, 5, [met_lio])
 	j.once = true
 	j.price = 0
 	j.amount = 1
-	j.blurb = "One baggie is waiting under your name. Lio's covering it."
+	j.verb = "Collect 1 baggie"
+	j.blurb = "One filled baggie is waiting under your name at the pier. Lio's covering it."
 	_save_job(j)
 	j = _job(SaleJob.new(), "tut_sale", "Make your first sale", "palm_arcade", 1, 0, 10, [picked])
 	j.once = true
 	j.price_each = 45
-	j.blurb = "The buyer is at the arcade. Hand it over and get paid."
+	j.verb = "Sell for $45"
+	j.blurb = "The buyer is at Palm Arcade. Hand over the baggie and collect $45."
 	_save_job(j)
 
 	# Level 1: buy a few baggies, sell them on the corner.

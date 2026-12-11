@@ -5,6 +5,16 @@ extends RefCounted
 const NAMES := {"baggie": ["baggie", "baggies"], "brick": ["brick", "bricks"]}
 
 
+## "20 sec", "6 min", "1 hr 36 min".
+static func duration(seconds: int) -> String:
+	if seconds < 60:
+		return "%d sec" % seconds
+	var minutes := floori(seconds / 60.0)
+	if minutes < 60:
+		return "%d min" % minutes if seconds % 60 == 0 else "%d min %d sec" % [minutes, seconds % 60]
+	return "%d hr %d min" % [floori(minutes / 60.0), minutes % 60]
+
+
 static func label(item: String, n: int) -> String:
 	var forms: Array = NAMES.get(item, [item, item + "s"])
 	return "%d %s" % [n, forms[0] if n == 1 else forms[1]]

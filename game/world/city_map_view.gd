@@ -32,12 +32,20 @@ const MINT := Color("#85e6cd")
 var baked: Dictionary
 var label_font: FontVariation
 
+## One bake per city outline for the whole run.
+static var _bakes: Dictionary = {}
+
 
 func _ready() -> void:
 	if baked.is_empty():
-		baked = CityGenerator.bake(city)
+		if not _bakes.has(city):
+			_bakes[city] = CityGenerator.bake(city)
+		baked = _bakes[city]
+	# Signed-distance glyphs keep district names sharp at any zoom.
+	var face: FontFile = preload("res://assets/fonts/display.ttf").duplicate()
+	face.multichannel_signed_distance_field = true
 	label_font = FontVariation.new()
-	label_font.base_font = preload("res://assets/fonts/display.ttf")
+	label_font.base_font = face
 	label_font.spacing_glyph = 3
 
 

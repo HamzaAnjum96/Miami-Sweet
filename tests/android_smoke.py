@@ -98,25 +98,29 @@ def colour_boxes(image, colour=CORAL):
     return boxes
 
 
-def locate_control(kind, colour=CORAL, marker_x=None):
+def locate_control(kind, colour=CORAL):
+    """The card's wide action button, or None."""
     img = screenshot()
-    boxes = colour_boxes(img, colour)
-    if kind == "button":
-        found = [b for b in boxes if b[3]-b[1] > img.width*.55 and b[4]-b[2] > 23 and b[2] > img.height*.49]
-    else:
-        found = [b for b in boxes if 19 <= b[3]-b[1] <= 49 and 19 <= b[4]-b[2] <= 49 and
-                 img.height*.12 < b[2] < img.height*.75 and abs((b[1]+b[3])*.5/img.width-marker_x) < .045]
+    found = [b for b in colour_boxes(img, colour)
+             if b[3]-b[1] > img.width*.55 and b[4]-b[2] > 23 and b[2] > img.height*.4]
     if found:
         _, x1, y1, x2, y2 = max(found)
         return (x1+x2)//2, (y1+y2)//2
     return None
 
-def tap_control(kind, colour=CORAL, marker_x=None):
+
+def map_pins(img):
+    """Centres of solid coral map pins (about 30 px circles) in the map area."""
+    return [((x1+x2)//2, (y1+y2)//2) for _, x1, y1, x2, y2 in colour_boxes(img)
+            if 19 <= x2-x1 <= 49 and 19 <= y2-y1 <= 49 and img.height*.08 < y1 < img.height*.62]
+
+
+def tap_control(kind="button", colour=CORAL):
     def locate():
-        return locate_control(kind, colour, marker_x)
+        return locate_control(kind, colour)
     x, y = wait_for(locate)
     adb("shell", "input", "tap", str(x), str(y))
-    time.sleep(.35)
+    time.sleep(.6)
 
 
 def main():
@@ -127,33 +131,58 @@ def main():
     dismiss_fullscreen_hint()
     wait_for(lambda: locate_control("button"), 45)
     screenshot().save(SCREEN_DIR / "01-map.png")
-    for step in range(1, 4):
-        if step > 1:
-            tap_control("marker", marker_x=.56 if step == 2 else .79)
-        tap_control("button")
-        wait_for(lambda: state().get("tutorial") == step)
+    # The tutorial: each step's card has one coral button, and the map glides to the next stop.
+    for flag in ("done:tut_meet", "done:tut_pickup", "done:tut_sale"):
+        tap_control()
+        wait_for(lambda: state().get("flags", {}).get(flag))
     result = state()
-    assert (result["cash"], result["baggies"], result["jobs_done"]) == (45, 0, 1), result
+    assert (result["cash"], result["stock"].get("baggie"), result["rep"]) == (45, 0, 20), result
     screenshot().save(SCREEN_DIR / "02-first-sale.png")
-    tap_control("button")  # View a pickup
-    tap_control("button")  # Start pickup
-    active = wait_for(lambda: state().get("active"))
-    assert active["id"] == "pickup", active
+    # Tide Pier is suggested next: a pickup now costs cash up front.
+    tap_control()
+    deal = wait_for(lambda: (state().get("contracts") or [None])[0])
+    assert deal["job"] == "pier_pickup" and state()["cash"] == 15, deal
     adb("shell", "am", "force-stop", PACKAGE)
-    remaining = active["due"] - int(adb("shell", "date", "+%s"))
+    remaining = int(deal["due"]) - int(adb("shell", "date", "+%s"))
     time.sleep(max(0, remaining)+1)
     launch()
     wait_for(lambda: locate_control("button", MINT), 45)
     screenshot().save(SCREEN_DIR / "03-ready-to-collect.png")
     tap_control("button", MINT)
-    final = wait_for(lambda: state() if state().get("cash") == 57 else None)
-    assert final["baggies"] == 2 and final["jobs_done"] == 2 and not final["active"], final
+    final = wait_for(lambda: state() if state().get("stock", {}).get("baggie") == 3 else None)
+    assert final["cash"] == 15 and not final["contracts"] and final["rep"] == 23, final
+
+    # Tap a pin on the map. Tide Pier is centred (now waiting for cash), and
+    # Palm Arcade is the nearest coral pin to its left, ready for a sale.
+    def arcade_pin():
+        img = screenshot()
+        left = [p for p in map_pins(img) if p[0] < img.width/2 - 40]
+        return max(left, key=lambda p: p[0]) if left else None
+    x, y = wait_for(arcade_pin)
+    adb("shell", "input", "tap", str(x), str(y))
+    time.sleep(1)
+    tap_control()  # Start sale
+    sale = wait_for(lambda: (state().get("contracts") or [None])[0])
+    assert sale["job"] == "arcade_sale" and state()["stock"]["baggie"] == 2, sale
+
+    # Drag the map and check it moved.
+    before = screenshot()
+    top, bottom = int(before.height*.15), int(before.height*.45)
+    adb("shell", "input", "swipe", str(before.width//2), str(top+60), str(before.width//2 + 120), str(top+60), "300")
+    time.sleep(1)
+    after = screenshot()
+    moved = sum(1 for xy in ((x, y) for x in range(0, before.width, 9) for y in range(top, bottom, 9))
+                if before.getpixel(xy) != after.getpixel(xy))
+    assert moved > 200, moved
+    screenshot().save(SCREEN_DIR / "04-map-dragged.png")
+
     img = screenshot()
-    adb("shell","input","tap",str(int(img.width*.76)),str(int(img.height*.95)))
+    adb("shell", "input", "tap", str(int(img.width*.76)), str(int(img.height*.95)))
     wait_for(lambda: not locate_control("button"))
-    screenshot().save(SCREEN_DIR / "04-inventory.png")
-    print("Android API", adb("shell","getprop","ro.build.version.sdk").decode().strip(),
-          "passed first sale, timed pickup across process death and collection. Wallet $57, two baggies.")
+    screenshot().save(SCREEN_DIR / "05-inventory.png")
+    print("Android API", adb("shell", "getprop", "ro.build.version.sdk").decode().strip(),
+          "passed the tutorial, a paid pickup across process death, a pin tap, a sale and a map drag.",
+          "Wallet $15, two baggies after the sale started.")
 
 
 if __name__ == "__main__":

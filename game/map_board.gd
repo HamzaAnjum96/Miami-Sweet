@@ -1,106 +1,81 @@
 extends Control
+## The main screen's map: the vector city of Marea, moved and zoomed by a
+## MapCamera, with a PinButton for every place that has something to show.
+## Drag to pan, pinch to zoom, tap a pin to open its jobs.
 
-signal spot_pressed(id: String)
-const StreetStyle=preload("res://game/skin.gd")
-const Jobs=preload("res://game/jobs.gd")
-const BAY=preload("res://assets/bay.webp")
-const POINTS={"meet":Vector2(.325,.425),"pickup":Vector2(.56,.195),"sale":Vector2(.79,.465),"drop":Vector2(.67,.80),"rival":Vector2(.155,.72)}
+signal place_pressed(id: String)
+
+const CITY: CityData = preload("res://data/city/marea.tres")
+## Downtown, where the first jobs are.
+const START := Vector2(400, 1100)
+## About this many city units fit across the map at the default zoom.
+const ACROSS := 430.0
+
+var city: CityData = CITY
+var camera: MapCamera
+var view: CityMapView
+## Place id -> PinButton.
 var markers: Dictionary = {}
-var badges: Dictionary = {}
-var glyphs: Dictionary = {}
+
 
 func _ready() -> void:
-	clip_contents=true
-	name="DistrictMap"
-	var coast:=TextureRect.new()
-	coast.texture=BAY
-	coast.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	coast.stretch_mode=TextureRect.STRETCH_SCALE
-	coast.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	add_child(coast)
-	coast.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_map_label("MAREA BAY",0,12,78)
-	_map_label("△ N",1,-46,34)
-	for id in Jobs.IDS:
-		_add_marker(id)
+	name = "DistrictMap"
+	clip_contents = true
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	camera = MapCamera.new()
+	camera.bounds = Rect2(Vector2(-40, -40), city.size + Vector2(80, 80))
+	add_child(camera)
+	view = CityMapView.new()
+	view.city = city
+	camera.add_child(view)
+	for p in city.places:
+		var pin := PinButton.new()
+		pin.setup(p)
+		pin.visible = false
+		pin.pressed.connect(func() -> void: place_pressed.emit(p.id))
+		add_child(pin)
+		markers[p.id] = pin
+	camera.moved.connect(_place_pins)
+	resized.connect(_fit)
+	camera.center = START
+	_fit()
 
-func _map_label(caption: String, anchor: float, left: int, width: int) -> void:
-	var panel:=Panel.new()
-	panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	panel.add_theme_stylebox_override("panel",StreetStyle.box(StreetStyle.INK,5,StreetStyle.LINE,1))
-	add_child(panel)
-	panel.anchor_left=anchor
-	panel.anchor_right=anchor
-	panel.offset_left=left
-	panel.offset_right=left+width
-	panel.offset_top=10
-	panel.offset_bottom=35
-	var label:=StreetStyle.label(caption,14,StreetStyle.PAPER,StreetStyle.DISPLAY)
-	label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	panel.add_child(label)
-	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-func _add_marker(id: String) -> void:
-	var button:=Button.new()
-	button.name=id
-	button.flat=true
-	button.accessibility_name=Jobs.JOBS[id].place
-	button.tooltip_text=Jobs.JOBS[id].name
-	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	for state in ["normal","hover","pressed"]:
-		button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-	var focus:=StreetStyle.box(Color.TRANSPARENT,9,StreetStyle.MINT,2)
-	focus.draw_center=false
-	button.add_theme_stylebox_override("focus",focus)
-	add_child(button)
-	var point:Vector2=POINTS[id]
-	button.anchor_left=point.x
-	button.anchor_right=point.x
-	button.anchor_top=point.y
-	button.anchor_bottom=point.y
-	button.offset_left=-42
-	button.offset_right=42
-	button.offset_top=-21
-	button.offset_bottom=30
-	button.pressed.connect(func():spot_pressed.emit(id))
-	var badge:=Panel.new()
-	badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	button.add_child(badge)
-	badge.position=Vector2(26,0)
-	badge.size=Vector2(32,32)
-	var glyph:=StreetStyle.icon(id,20)
-	badge.add_child(glyph)
-	glyph.position=Vector2(6,6)
-	glyph.size=Vector2(20,20)
-	var text:=StreetStyle.label(Jobs.JOBS[id].place,11,StreetStyle.PAPER)
-	text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	text.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	var tag:=Panel.new()
-	tag.add_theme_stylebox_override("panel",StreetStyle.box(Color("#271e35"),5))
-	tag.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	button.add_child(tag)
-	var tw:=minf(84,text.get_minimum_size().x+11)
-	tag.position=Vector2((84-tw)/2,31)
-	tag.size=Vector2(tw,18)
-	tag.add_child(text)
-	text.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	markers[id]=button
-	badges[id]=badge
-	glyphs[id]=glyph
+func _gui_input(event: InputEvent) -> void:
+	if camera.handle(event):
+		accept_event()
 
-func show_state(selected: String, goal: String, ready: bool, tutorial: bool) -> void:
-	for id in Jobs.IDS:
-		var chosen:bool=id==selected
-		var current:bool=id==goal
-		var color:=StreetStyle.MINT if current and ready else (StreetStyle.CORAL if chosen or current else StreetStyle.PANEL)
-		var border:=StreetStyle.PAPER if chosen else (StreetStyle.MINT if current else StreetStyle.MUTED)
-		var frame:=StreetStyle.box(color,16,border,2 if chosen or current else 1)
-		if chosen or current:
-			frame.shadow_color=Color("#f2849966")
-			frame.shadow_size=3
-		badges[id].add_theme_stylebox_override("panel",frame)
-		glyphs[id].self_modulate=StreetStyle.INK if chosen or current else StreetStyle.PAPER
-		markers[id].modulate=Color(1,1,1,.77) if tutorial and not current else Color.WHITE
-		var state: String = "ready to collect" if current and ready else ("current job" if current else "point of interest")
-		markers[id].accessibility_name="%s, %s, %s" % [Jobs.JOBS[id].place,Jobs.JOBS[id].name,state]
+
+## Shows each place's state, the selected place and the player's level.
+func show_state(states: Dictionary, progress: Dictionary, selected: String, level: int) -> void:
+	if view.level != level:
+		view.level = level
+	for id: String in markers:
+		markers[id].show_state(int(states.get(id, -1)), float(progress.get(id, 0.0)), id == selected)
+	_place_pins()
+
+
+## Glides the map to a place. Instant on first open.
+func focus(id: String, instant := false) -> void:
+	var p := city.place(id)
+	if p == null:
+		return
+	if instant:
+		camera.center = p.position
+	else:
+		camera.focus(p.position)
+
+
+func _fit() -> void:
+	if size.x <= 0.0 or size.y <= 0.0:
+		return
+	camera.min_zoom = minf(size.x / city.size.x, size.y / city.size.y)
+	camera.zoom_level = size.x / ACROSS
+	camera.view_size = size
+
+
+func _place_pins() -> void:
+	for id: String in markers:
+		var pin: PinButton = markers[id]
+		if pin.visible:
+			pin.position = (camera.to_screen(pin.place.position) - PinButton.ANCHOR).round()
