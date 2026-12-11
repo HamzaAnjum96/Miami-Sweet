@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="title" style="color:#81f8dc">
+  <title id="title">Maps</title>
+  <defs><linearGradient id="tile" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop stop-color="#153f50"/><stop offset="1" stop-color="#13313e"/></linearGradient></defs>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#tile)" stroke="currentColor" stroke-opacity=".28"/>
+  <path d="M12 52h40m-34 4h28" stroke="currentColor" stroke-opacity=".18" stroke-linecap="round"/>
+  <path d="m49 12 .7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7Z" fill="currentColor" opacity=".44"/>
+  <g fill="none" stroke="currentColor" stroke-width="2.65" stroke-linejoin="round" stroke-linecap="round"><path d="m11 27 11-5 10 5 14-5 7 3v22l-10-4-12 5-10-5-10 5Z"/><path d="M22 22v21m10-15v19m11-11v7"/><path d="M50 20c0 5-7 11-7 11s-7-6-7-11a7 7 0 0 1 14 0Z" fill="#163940"/><circle cx="43" cy="20" r="1.5" fill="currentColor" stroke="none"/></g>
+</svg>

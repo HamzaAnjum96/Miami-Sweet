@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="title" style="color:#ffcf91">
+  <title id="title">Real Estate</title>
+  <defs><linearGradient id="tile" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop stop-color="#4d322b"/><stop offset="1" stop-color="#3a242e"/></linearGradient></defs>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#tile)" stroke="currentColor" stroke-opacity=".28"/>
+  <path d="M12 52h40m-34 4h28" stroke="currentColor" stroke-opacity=".18" stroke-linecap="round"/>
+  <path d="m49 12 .7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7Z" fill="currentColor" opacity=".44"/>
+  <g fill="none" stroke="currentColor" stroke-width="2.65" stroke-linejoin="round" stroke-linecap="round"><path d="m11 31 21-17 21 17m-37-4v21h32V27M28 48V35h9v13"/><path d="M21 34h2m19 0h2m0-13v-5h5v9"/></g>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="title" style="color:#ffb1dd">
+  <title id="title">Messages</title>
+  <defs><linearGradient id="tile" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop stop-color="#4a244b"/><stop offset="1" stop-color="#2d1b3e"/></linearGradient></defs>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#tile)" stroke="currentColor" stroke-opacity=".28"/>
+  <path d="M12 52h40m-34 4h28" stroke="currentColor" stroke-opacity=".18" stroke-linecap="round"/>
+  <path d="m49 12 .7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7Z" fill="currentColor" opacity=".44"/>
+  <g fill="none" stroke="currentColor" stroke-width="2.65" stroke-linejoin="round" stroke-linecap="round"><path d="M20 44h14l7 5v-5h6a6 6 0 0 0 6-6V26" opacity=".58"/><path d="M17 15h24a7 7 0 0 1 7 7v9a7 7 0 0 1-7 7H26l-10 7v-7a7 7 0 0 1-5-7v-9a7 7 0 0 1 6-7Z"/><path d="M20 26h1m7 0h1m7 0h1" stroke-width="3.7"/></g>
+</svg>
