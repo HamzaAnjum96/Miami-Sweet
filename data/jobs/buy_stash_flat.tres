@@ -15,3 +15,5 @@ seconds = 60
 rep = 15
 slot = 2
 once = true
+contact = "dina"
+pitch = "Dina Reyes, real estate. A flat just came up in Overtown, room to split bricks. {pay}."

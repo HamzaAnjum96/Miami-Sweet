@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="EventDef" format=3]
+
+[ext_resource type="Script" path="res://game/events/event_def.gd" id="1_jhk8g"]
+
+[resource]
+script = ExtResource("1_jhk8g")
+id = "valentines"
+title = "Valentine's week"
+blurb = "Sweets for sweethearts."
+start_month = 2
+start_day = 10
+end_month = 2
+end_day = 16
+districts = PackedStringArray()
+price_boost = 0.2
+time_cut = 0.1
+contact = "nico"
+soon_text = "Valentine's week starts {when}. Sales pay {price} more all over the city."
+start_text = "Valentine's week is on until {until}. Sales +{price} everywhere."
+color = Color(0.9843137, 0.49019608, 0.6392157, 1)

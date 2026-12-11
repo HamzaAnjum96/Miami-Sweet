@@ -12,6 +12,8 @@ const PINK := Color("#fb7da3")
 const MINT := Color("#85e6cd")
 const LINE := Color("#57465f")
 const GOLD := Color("#ffd59d")
+const VIOLET := Color("#b59cf2")
+const ALERT := Color("#ff5a64")
 const ICONS := {
 	"meet":preload("res://assets/meet.svg"),"pickup":preload("res://assets/pickup.svg"),
 	"sale":preload("res://assets/sale.svg"),"rival":preload("res://assets/rival.svg"),"drop":preload("res://assets/drop.svg"),
@@ -92,3 +94,44 @@ static func clear(node: Node) -> void:
 	for child in node.get_children():
 		node.remove_child(child)
 		child.queue_free()
+
+
+## A rounded chip button, filled or outlined.
+static func pill(caption: String, fill: Color, fg: Color, size_px := 13, outline := false) -> Button:
+	var b := button(caption, fill, fg, size_px)
+	b.custom_minimum_size = Vector2(0, 40)
+	for key in ["normal", "hover", "pressed", "focus"]:
+		var look := box(Color.TRANSPARENT if outline else fill, 20, fill if outline else Color.TRANSPARENT, 1 if outline else 0)
+		if key == "pressed":
+			look.bg_color = Color(fill, 0.25) if outline else fill.darkened(0.13)
+		if key == "focus":
+			look.draw_center = false
+			look.border_color = MINT
+			look.set_border_width_all(2)
+		look.content_margin_left = 14
+		look.content_margin_right = 14
+		b.add_theme_stylebox_override(key, look)
+	return b
+
+
+## Wraps a label at a known width from its first frame, so a new label never
+## asks for one word per line and pushes a layout off a small screen.
+static func wrap(l: Label, width: float) -> Label:
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size.x = maxf(width, 120.0)
+	return l
+
+
+## "$1,240"
+static func money(amount: int) -> String:
+	var digits := str(absi(amount))
+	var out := ""
+	while digits.length() > 3:
+		out = "," + digits.right(3) + out
+		digits = digits.left(digits.length() - 3)
+	return ("-" if amount < 0 else "") + "$" + digits + out
+
+
+## Small caps heading in the display face.
+static func kicker(text: String, color: Color = CORAL, size_px := 13) -> Label:
+	return label(text, size_px, color, DISPLAY)

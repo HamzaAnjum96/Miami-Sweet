@@ -109,6 +109,12 @@ static func _valid_v2(r: Dictionary) -> bool:
 		return false
 	if not r.get("perks", {}) is Dictionary or not _number(r.get("perk_points_spent", 0)):
 		return false
+	if not r.get("inbox", []) is Array:
+		return false
+	for text: Variant in r.get("inbox", []):
+		if not text is Dictionary or not text.get("uid") is String or not text.get("contact") is String \
+				or not text.get("text") is String:
+			return false
 	for rank: Variant in r.get("perks", {}).values():
 		if not _number(rank):
 			return false

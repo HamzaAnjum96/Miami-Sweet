@@ -17,3 +17,5 @@ seconds = 90
 rep = 15
 slot = 2
 requirements = Array[ExtResource("2_15yex")]([ExtResource("3_6jqwp")])
+contact = "sunset"
+pitch = "Vans just came in. {pay}. Room for bulk."

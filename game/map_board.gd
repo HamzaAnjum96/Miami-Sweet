@@ -1,21 +1,47 @@
 extends Control
-## The main screen's map: the vector city of Marea, moved and zoomed by a
-## MapCamera, with a PinButton for every place that has something to show.
-## Drag to pan, pinch to zoom, tap a pin to open its jobs.
+## The Maps app's map: the vector city moved and zoomed by a MapCamera, names
+## drawn by MapLabels, a PinButton for every place with something to show,
+## and arrows at the edge for jobs that are off screen. Drag to pan, pinch to
+## zoom, tap a pin to open its jobs. When the camera crosses into another
+## neighbourhood, its name fades in at the top.
 
 signal place_pressed(id: String)
 
-const CITY: CityData = preload("res://data/city/marea.tres")
+const CITY: CityData = preload("res://data/city/miami.tres")
 ## Downtown, where the first jobs are.
-const START := Vector2(400, 1100)
+const START := Vector2(360, 1080)
 ## About this many city units fit across the map at the default zoom.
 const ACROSS := 430.0
+const PAPER := Color("#fff5e9")
+const MUTED := Color("#c6bbd1")
+const CORAL := Color("#ff9f89")
 
 var city: CityData = CITY
 var camera: MapCamera
 var view: CityMapView
+var labels: MapLabels
 ## Place id -> PinButton.
 var markers: Dictionary = {}
+## Place id -> EdgeArrow, shown while that place is off screen.
+var arrows: Dictionary = {}
+## Pixels at the bottom covered by the job sheet. Focus centres places in
+## the part of the map that stays visible.
+var inset_bottom := 0.0:
+	set(value):
+		inset_bottom = value
+		if is_instance_valid(labels):
+			labels.inset_bottom = value
+		_place_pins()
+## The place the phone suggests next; it gets an edge arrow when off screen.
+var suggested := ""
+## The neighbourhood (or water) under the middle of the visible map.
+var area_name := ""
+
+var _states: Dictionary = {}
+var _callout: VBoxContainer
+var _callout_title: Label
+var _callout_sub: Label
+var _callout_fade: Tween
 
 
 func _ready() -> void:
@@ -28,6 +54,10 @@ func _ready() -> void:
 	view = CityMapView.new()
 	view.city = city
 	camera.add_child(view)
+	labels = MapLabels.new()
+	labels.city = city
+	labels.camera = camera
+	add_child(labels)
 	for p in city.places:
 		var pin := PinButton.new()
 		pin.setup(p)
@@ -35,6 +65,13 @@ func _ready() -> void:
 		pin.pressed.connect(func() -> void: place_pressed.emit(p.id))
 		add_child(pin)
 		markers[p.id] = pin
+		var arrow := EdgeArrow.new()
+		arrow.setup(p)
+		arrow.visible = false
+		arrow.pressed.connect(func() -> void: place_pressed.emit(p.id))
+		add_child(arrow)
+		arrows[p.id] = arrow
+	_build_callout()
 	camera.moved.connect(_place_pins)
 	resized.connect(_fit)
 	camera.center = START
@@ -46,24 +83,44 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
-## Shows each place's state, the selected place and the player's level.
-func show_state(states: Dictionary, progress: Dictionary, selected: String, level: int) -> void:
+## Shows each place's state, the selected place, the player's level and the
+## neighbourhoods that matter right now.
+func show_state(states: Dictionary, progress: Dictionary, selected: String, level: int, related: Dictionary = {},
+		boosted: Dictionary = {}) -> void:
+	_states = states
 	if view.level != level:
 		view.level = level
+	labels.level = level
+	labels.related = related
 	for id: String in markers:
-		markers[id].show_state(int(states.get(id, -1)), float(progress.get(id, 0.0)), id == selected)
+		var pin: PinButton = markers[id]
+		pin.motion = not view.reduce_motion
+		pin.boosted = boosted.has(id)
+		pin.show_state(int(states.get(id, -1)), float(progress.get(id, 0.0)), id == selected)
 	_place_pins()
 
 
-## Glides the map to a place. Instant on first open.
+## Glides the map to a place, centring it in the part not covered by the
+## sheet. Instant on first open.
 func focus(id: String, instant := false) -> void:
 	var p := city.place(id)
 	if p == null:
 		return
+	var target := p.position + Vector2(0, inset_bottom * 0.5 / camera.zoom_level)
 	if instant:
-		camera.center = p.position
+		camera.center = target
 	else:
-		camera.focus(p.position)
+		camera.focus(target)
+
+
+## True when the place's marker and its name tag are fully on the visible map.
+func is_visible_on_map(id: String) -> bool:
+	var pin: PinButton = markers.get(id)
+	if pin == null:
+		return false
+	var anchor := camera.to_screen(pin.place.position)
+	var rect := Rect2(anchor - PinButton.ANCHOR, pin.size)
+	return Rect2(Vector2.ZERO, size - Vector2(0, inset_bottom)).encloses(rect)
 
 
 func _fit() -> void:
@@ -72,10 +129,113 @@ func _fit() -> void:
 	camera.min_zoom = minf(size.x / city.size.x, size.y / city.size.y)
 	camera.zoom_level = size.x / ACROSS
 	camera.view_size = size
+	_callout.position = Vector2(0, 58)
+	_callout.size.x = size.x
 
 
 func _place_pins() -> void:
+	if not is_instance_valid(labels):
+		return
+	var obstacles: Array[Rect2] = []
+	var visible_rect := Rect2(Vector2.ZERO, (size - Vector2(0, inset_bottom)).max(Vector2.ZERO))
+	var inner := visible_rect.grow(-6.0) if visible_rect.size.x > 80.0 and visible_rect.size.y > 80.0 else Rect2()
+	var middle := visible_rect.get_center()
 	for id: String in markers:
 		var pin: PinButton = markers[id]
+		var arrow: EdgeArrow = arrows[id]
+		var status := int(_states.get(id, -1))
+		var anchor := camera.to_screen(pin.place.position)
+		var wants_arrow := pin.visible and (status == JobBoard.Status.READY or id == suggested)
+		var on_screen := inner.has_area() and inner.has_point(anchor)
 		if pin.visible:
-			pin.position = (camera.to_screen(pin.place.position) - PinButton.ANCHOR).round()
+			pin.compact = camera.zoom_level < 0.62 and not pin.chosen and status != JobBoard.Status.READY \
+				and id != suggested
+			pin.position = (anchor - PinButton.ANCHOR).round()
+			if on_screen:
+				obstacles.append(Rect2(pin.position, pin.size))
+		arrow.visible = wants_arrow and not on_screen and visible_rect.size.y > 120.0 and visible_rect.size.x > 120.0
+		if arrow.visible:
+			var edge := _edge_point(middle, anchor, visible_rect.grow(-30.0))
+			arrow.point(edge, (anchor - middle).angle(), status == JobBoard.Status.READY)
+			obstacles.append(Rect2(arrow.position, arrow.size))
+	labels.obstacles = obstacles
+	labels.queue_redraw()
+	_update_area()
+
+
+## Where the line from the middle of the map to a point leaves the rectangle.
+static func _edge_point(from: Vector2, to: Vector2, r: Rect2) -> Vector2:
+	var d := to - from
+	var t := 1.0
+	if d.x > 0.0:
+		t = minf(t, (r.end.x - from.x) / d.x)
+	elif d.x < 0.0:
+		t = minf(t, (r.position.x - from.x) / d.x)
+	if d.y > 0.0:
+		t = minf(t, (r.end.y - from.y) / d.y)
+	elif d.y < 0.0:
+		t = minf(t, (r.position.y - from.y) / d.y)
+	return from + d * clampf(t, 0.0, 1.0)
+
+
+func _build_callout() -> void:
+	_callout = VBoxContainer.new()
+	_callout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_callout.add_theme_constant_override("separation", -2)
+	_callout.modulate.a = 0.0
+	add_child(_callout)
+	_callout_title = Label.new()
+	_callout_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_callout_title.add_theme_font_override("font", preload("res://assets/fonts/display.ttf"))
+	_callout_title.add_theme_font_size_override("font_size", 24)
+	_callout_title.add_theme_color_override("font_color", PAPER)
+	_callout_title.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.1, 0.85))
+	_callout_title.add_theme_constant_override("outline_size", 6)
+	_callout.add_child(_callout_title)
+	_callout_sub = Label.new()
+	_callout_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_callout_sub.add_theme_font_override("font", preload("res://assets/fonts/body.ttf"))
+	_callout_sub.add_theme_font_size_override("font_size", 11)
+	_callout_sub.add_theme_color_override("font_color", CORAL)
+	_callout_sub.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.1, 0.85))
+	_callout_sub.add_theme_constant_override("outline_size", 4)
+	_callout.add_child(_callout_sub)
+
+
+## Names the neighbourhood or water under the middle of the visible map,
+## and fades the name in when it changes.
+func _update_area() -> void:
+	if size.y <= 0.0:
+		return
+	var point := camera.to_world(Vector2(size.x * 0.5, (size.y - inset_bottom) * 0.5))
+	var found := ""
+	var sub := ""
+	for area: Array in view.baked.areas:
+		if Geometry2D.is_point_in_polygon(point, area[1]):
+			var d := city.districts[area[0]]
+			found = d.title
+			sub = "" if d.unlock_level <= labels.level else "Locked  ·  reach level %d" % d.unlock_level
+			break
+	if found.is_empty():
+		found = "Atlantic Ocean" if Geometry2D.is_point_in_polygon(point, city.ocean) else "Biscayne Bay"
+	if found == area_name and sub == _callout_sub.text:
+		return
+	var changed := found != area_name
+	area_name = found
+	_callout_sub.text = sub
+	_callout_sub.visible = not sub.is_empty()
+	if not changed:
+		return
+	_callout_title.text = found.to_upper()
+	if _callout_fade and _callout_fade.is_valid():
+		_callout_fade.kill()
+	if view.reduce_motion:
+		_callout.modulate.a = 1.0
+		_callout_fade = create_tween()
+		_callout_fade.tween_interval(1.6)
+		_callout_fade.tween_property(_callout, "modulate:a", 0.0, 0.01)
+		return
+	_callout_fade = create_tween()
+	_callout_fade.tween_property(_callout, "modulate:a", 1.0, 0.25)
+	_callout_fade.tween_interval(1.5)
+	_callout_fade.tween_property(_callout, "modulate:a", 0.0, 0.6)

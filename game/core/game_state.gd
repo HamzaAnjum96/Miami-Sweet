@@ -23,6 +23,8 @@ var perks: Dictionary[String, int] = {}
 var perk_points_spent := 0
 var next_uid := 1
 var receipt := ""
+## Texts on the phone: {uid, contact, text, link, link_label, at, read}.
+var inbox: Array[Dictionary] = []
 ## Unix time of the action being processed. Set by JobRunner; not saved.
 var clock := 0
 ## The block grid's rules (items, perks, den bonuses from data/). Not saved.
@@ -144,7 +146,7 @@ func to_dict() -> Dictionary:
 		"contracts": contracts.duplicate(true), "flags": flags.duplicate(),
 		"pressure": pressure.duplicate(), "street_slots": street_slots,
 		"perks": perks.duplicate(), "perk_points_spent": perk_points_spent,
-		"next_uid": next_uid, "receipt": receipt}
+		"next_uid": next_uid, "receipt": receipt, "inbox": inbox.duplicate(true)}
 
 
 ## Loads a saved dictionary in place (also used to roll back a failed save).
@@ -171,6 +173,7 @@ func restore(d: Dictionary) -> void:
 	perk_points_spent = int(d.get("perk_points_spent", 0))
 	assets.assign(d.assets.duplicate(true))
 	contracts.assign(d.contracts.duplicate(true))
+	inbox.assign(d.get("inbox", []).duplicate(true))
 
 
 static func from_dict(d: Dictionary) -> GameState:

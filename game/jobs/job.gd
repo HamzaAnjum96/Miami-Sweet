@@ -24,6 +24,11 @@ enum Slot { STREET, DEN, BACKGROUND }
 @export var once := false
 ## Button text on the card, e.g. "Meet Lio". Empty uses the kind's usual verb.
 @export var verb := ""
+## Who texts to recommend this job when it opens up (a contact id), and
+## what they say. {place}, {pay}, {get}, {need}, {time} and {odds} are
+## filled in. Empty contact: no text.
+@export var contact := ""
+@export_multiline var pitch := ""
 
 
 ## Card kicker: "PICKUP", "SALE", "STEAL"...
@@ -101,7 +106,21 @@ func blocked_reason(state: GameState) -> String:
 
 
 ## The deal on the card. It is frozen into the contract when the job starts,
-## so a later balance change never alters what the player accepted.
+## so a later balance change, or an event ending, never alters what the
+## player accepted. An event can raise a sale's price and cut the time; the
+## quote then also carries the event ids and the usual figures.
 func quote(state: GameState) -> Dictionary:
-	return {"job": id, "place": place, "slot": slot, "seconds": seconds, "rep": rep,
+	var deal := {"job": id, "place": place, "slot": slot, "seconds": seconds, "rep": rep,
 		"cost": cost(state), "reward": reward(state), "odds": odds(state)}
+	var boost := EventCalendar.shared().boost(self, state)
+	if boost.is_empty():
+		return deal
+	var usual_cash := int(deal.reward.get("cash", 0))
+	deal.seconds = roundi(seconds * (1.0 - float(boost.cut)))
+	if usual_cash > 0 and float(boost.price) > 0.0:
+		var reward_now: Dictionary = deal.reward.duplicate(true)
+		reward_now.cash = roundi(usual_cash * (1.0 + float(boost.price)))
+		deal.reward = reward_now
+	deal["events"] = boost.events
+	deal["usual"] = {"seconds": seconds, "cash": usual_cash}
+	return deal

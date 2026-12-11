@@ -16,3 +16,5 @@ seconds = 90
 rep = 15
 slot = 2
 once = true
+contact = "dina"
+pitch = "A lock-up in Wynwood. One bay, quiet street. {pay}."

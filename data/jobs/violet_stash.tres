@@ -11,3 +11,5 @@ place = "violet_yard"
 min_level = 2
 seconds = 45
 rep = 8
+contact = "nico"
+pitch = "The Violet crew left a stash at {place}. Lift it. Odds are {odds} it goes clean."

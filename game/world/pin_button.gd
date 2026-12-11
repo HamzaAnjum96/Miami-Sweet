@@ -11,6 +11,21 @@ var place: PlaceDef
 var status := -1
 var done := 0.0
 var chosen := false
+## An event boosts a job here: a gold ring marks the spot.
+var boosted := false:
+	set(value):
+		if value != boosted:
+			boosted = value
+			queue_redraw()
+## Animate rings (off with Reduce motion).
+var motion := true
+var _phase := 0.0
+## Far out, only the marker shows; its name tag waits until you zoom in.
+var compact := false:
+	set(value):
+		if value != compact:
+			compact = value
+			queue_redraw()
 
 
 func setup(p: PlaceDef) -> void:
@@ -36,6 +51,14 @@ func show_state(p_status: int, p_done: float, p_chosen: bool) -> void:
 	chosen = p_chosen
 	if status >= 0:
 		accessibility_name = "%s, %s" % [place.title, SPOKEN[status]]
+	set_process(status == JobBoard.Status.READY or chosen)
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if not motion or not visible:
+		return
+	_phase = fmod(_phase + delta * 0.8, 1.0)
 	queue_redraw()
 
 
@@ -43,4 +66,11 @@ func _draw() -> void:
 	if status < 0:
 		return
 	draw_set_transform(ANCHOR)
-	PinLayer.paint(self, place, status, done, chosen)
+	if motion and (status == JobBoard.Status.READY or chosen):
+		var tone := PinLayer.MINT if status == JobBoard.Status.READY else PinLayer.CORAL
+		draw_arc(Vector2.ZERO, 17.0 + 12.0 * _phase, 0.0, TAU, 40, Color(tone, 0.55 * (1.0 - _phase)), 2.0, true)
+	if boosted:
+		for k in 12:
+			var a := k * TAU / 12.0
+			draw_arc(Vector2.ZERO, 21.0, a, a + TAU / 24.0, 4, PinLayer.GOLD, 2.0, true)
+	PinLayer.paint(self, place, status, done, chosen, not compact)

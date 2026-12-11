@@ -16,3 +16,5 @@ seconds = 600
 rep = 40
 vehicle = "van"
 requirements = Array[ExtResource("1_yag7r")]([ExtResource("2_fgwmv")])
+contact = "marco"
+pitch = "Three bricks at a time if you bring a van. {pay}."

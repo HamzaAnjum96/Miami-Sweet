@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="MessageDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/message_def.gd" id="1_onww7"]
+
+[resource]
+script = ExtResource("1_onww7")
+id = "welcome"
+contact = "lio"
+text = "Hey, it's Lio. Heard you need work. Meet me at the Night Window on Calle Ocho."
+link = "maps:night_window"
+link_label = "Open in Maps"

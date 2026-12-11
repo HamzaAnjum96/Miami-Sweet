@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MessageDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/message_def.gd" id="1_wvb4j"]
+
+[resource]
+script = ExtResource("1_wvb4j")
+id = "den_tip"
+contact = "marco"
+text = "Split a brick in a den and you get 20 baggies. No den yet? Dina has places."
+trigger = 1
+flag = "met_marco"
+link = "estate:buy_stash_flat"
+link_label = "View listing"

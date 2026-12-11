@@ -1,9 +1,11 @@
 extends SceneTree
-## Plays the main screen headless with its real buttons, and checks the save
-## store: restarts, an interrupted write, a first-playable save and layouts.
+## Plays the phone headless with its real buttons, and checks the save store:
+## restarts, an interrupted write, a first-playable save and the layout at
+## three portrait sizes.
 ##   godot --headless --script res://tests/street_loop.gd
 
 const Scene = preload("res://game/main.tscn")
+const SIZES := [Vector2i(320, 568), Vector2i(360, 640), Vector2i(390, 780)]
 var failed := 0
 var checks := 0
 
@@ -19,13 +21,20 @@ func check(condition: bool, message: String) -> void:
 		printerr("FAIL: " + message)
 
 
+func frames(n := 2) -> void:
+	for k in n:
+		await process_frame
+
+
 func _run() -> void:
+	EventCalendar.shared().utc_offset = 0
 	var directory := "user://test-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
 	var folders: Array[String] = [directory, directory.path_join("v1"), directory.path_join("bad"), directory.path_join("ui")]
 	for folder in folders:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
 
 	# Save store: progress survives a restart, and an interrupted write falls back.
+	EventCalendar.shared().enabled = false
 	var catalog := Catalog.load_jobs()
 	var events := GameEvents.new()
 	var store := SaveStore.new(directory)
@@ -43,8 +52,6 @@ func _run() -> void:
 	var recovered := reopened.load_state()
 	check(not reopened.locked and recovered.flags.get("done:tut_meet", false) and recovered.count("baggie") == 0,
 		"an interrupted write falls back to the previous save")
-
-	# A save from the first playable, mid-pickup, opens with its quoted reward.
 	var v1 := {"version": 1, "revision": 4, "tutorial": 3, "cash": 45, "baggies": 0, "bricks": 0,
 		"jobs_done": 1, "receipt": "", "active": {"id": "pickup", "level": 1, "due": 1016,
 		"seconds": 16, "cash": 12, "baggies": 2, "bricks": 0}}
@@ -57,89 +64,187 @@ func _run() -> void:
 	check(not old_run.settle(old.contracts[0].uid, 1016).is_empty() and old.cash == 57 and old.count("baggie") == 2,
 		"and pays the quoted $12 and 2 baggies")
 	check(int(SaveStore.new(folders[1]).load_state().to_dict().version) == GameState.VERSION, "it is saved back as version 2")
-
-	# Unreadable saves are kept, and nothing is overwritten.
 	_write(folders[2].path_join("street-0.save"), {"version": 2, "cash": "lots"})
 	var bad := SaveStore.new(folders[2])
 	bad.load_state()
 	check(bad.locked and not bad.save(GameState.new()), "an unreadable save locks instead of overwriting")
 
-	# The main screen with its real buttons.
+	# The phone, with its real buttons, on a Friday night before a bake sale.
+	EventCalendar.shared().enabled = true
+	var friday := Time.get_unix_time_from_datetime_string("2026-12-11T21:00:00")
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	root.size = Vector2i(360, 640)
 	var ui = Scene.instantiate()
 	ui.save_dir = folders[3]
-	ui.now_override = 1000
+	ui.now_override = friday
+	ui.settings.reduce_motion = true
 	root.add_child(ui)
-	await process_frame
-	await process_frame
-	check(ui.selected == "night_window" and ui.action_button != null and ui.action_button.text == "Meet Lio",
-		"the first job waits at the Night Window")
-	check(ui.board.markers["night_window"].visible and not ui.board.markers["tide_pier"].visible,
+	ui.set_setting("reduce_motion", true)
+	await frames()
+	check(ui.current == "home" and ui.home.icons.size() == 6, "the phone opens on the home screen with six apps")
+	check(ui.home.icons["messages"].badge == 1 and ui.home.next_label.text == "Meet Lio at the Night Window",
+		"one text waits, and the widget names the first stop")
+	check(not ui.banner_text.is_empty(), "the first text arrives as a banner")
+	ui.home.icons["maps"].pressed.emit()
+	await frames()
+	var maps = ui.apps["maps"]
+	check(ui.current == "maps" and maps.selected == "night_window" and maps.action_button.text == "Meet Lio",
+		"Maps opens on the first job at the Night Window")
+	check(maps.board.markers["night_window"].visible and not maps.board.markers["tide_pier"].visible,
 		"during the tutorial the map shows only the next stop")
 	for k in 3:
-		ui.action_button.pressed.emit()
-		await process_frame
+		maps.action_button.pressed.emit()
+		await frames(1)
 	check(ui.state.cash == 45 and ui.state.count("baggie") == 0 and ui.state.flags.get("done:tut_sale", false),
 		"real buttons finish the tutorial with a $45 sale")
-	check(ui.selected == "tide_pier" and ui.action_button.text == "Start pickup", "the pier is suggested next")
-	ui.action_button.pressed.emit()
-	await process_frame
-	check(ui.state.cash == 15 and ui.state.contracts.size() == 1 and ui.clock_labels.size() == 1,
+	check(maps.selected == "tide_pier" and maps.action_button.text == "Start pickup", "the pier is suggested next")
+	maps.action_button.pressed.emit()
+	await frames(1)
+	check(ui.state.cash == 15 and ui.state.contracts.size() == 1 and maps.clock_labels.size() == 1,
 		"the pickup takes $30 up front and shows its countdown")
-	ui.board.markers["palm_arcade"].pressed.emit()
-	await process_frame
-	check(ui.selected == "palm_arcade" and ui.action_button == null, "a pin opens its place; the sale waits for stock")
-	ui.now_override = 1020
-	ui.board.markers["tide_pier"].pressed.emit()
-	await process_frame
-	check(ui.action_button != null and ui.action_button.text == "Collect", "the pickup is ready to collect")
-	ui.action_button.pressed.emit()
-	await process_frame
-	check(ui.state.count("baggie") == 3 and ui.state.contracts.is_empty() and ui.notice.begins_with("Collected"),
+	maps.board.markers["palm_arcade"].pressed.emit()
+	await frames(1)
+	check(maps.selected == "palm_arcade" and maps.action_button == null, "a pin opens its place; the sale waits for stock")
+	check(maps.route_button != null and maps.route_button.text.contains("Tide Pier"), "and offers the way to the pier")
+	maps.route_button.pressed.emit()
+	await frames(1)
+	check(maps.selected == "tide_pier" and ui.state.contracts.size() == 1, "following it opens the pier without starting anything")
+	ui.now_override = friday + 20
+	ui.refresh()
+	maps.board.markers["tide_pier"].pressed.emit()
+	await frames(1)
+	check(maps.action_button != null and maps.action_button.text == "Collect", "the pickup is ready to collect")
+	maps.action_button.pressed.emit()
+	await frames(1)
+	check(ui.state.count("baggie") == 3 and ui.state.contracts.is_empty() and maps.notice.begins_with("Collected"),
 		"collecting adds 3 baggies once")
-	ui.board.markers["palm_arcade"].pressed.emit()
-	await process_frame
-	check(ui.action_button != null and ui.action_button.text == "Start sale", "with stock, the arcade sale can start")
-	check(ui.nav_buttons["inventory"].text == "Inventory  1/25", "the tab shows blocks used")
-	ui.nav_buttons["inventory"].pressed.emit()
-	check(ui.inventory.visible and not ui.board.visible, "inventory from normal navigation")
-	check(ui.inventory_grid.cells.size() == 25 and ui.inventory_grid.cells[0].item == "baggie"
-		and ui.inventory_grid.cells[0].count == 3, "a 5 by 5 grid with the 3 baggies in one block")
-	check(ui.perk_buttons.is_empty(), "no perk points at level 1")
+	maps.board.markers["palm_arcade"].pressed.emit()
+	await frames(1)
+	check(maps.action_button != null and maps.action_button.text == "Start sale", "with stock, the arcade sale can start")
+
+	# Back goes home; Stash shows the blocks.
+	check(ui.back() and ui.current == "home", "back from Maps returns home")
+	ui.home.icons["stash"].pressed.emit()
+	await frames()
+	var stash = ui.apps["stash"]
+	check(stash.grid.cells.size() == 25 and stash.grid.cells[0].item == "baggie" and stash.grid.cells[0].count == 3,
+		"a 5 by 5 grid with the 3 baggies in one block")
+	check(stash.perk_buttons.is_empty(), "no perk points at level 1")
 	ui.state.rep = 30
-	ui._refresh()
-	check(ui.perk_buttons.has("deep_pockets") and ui.level_label.text.ends_with("1 perk point"),
-		"level 2 brings a perk point")
-	ui.perk_buttons["deep_pockets"].pressed.emit()
-	await process_frame
-	check(ui.state.inventory.capacity(ui.state) == 30 and ui.inventory_grid.cells.size() == 30
-		and ui.nav_buttons["inventory"].text == "Inventory  1/30", "Deep Pockets adds a row to the grid")
-	check(ui.perk_buttons.is_empty(), "the point is spent")
-	ui._show_credits()
-	check(ui.credits.visible, "licences screen can open")
-	ui.credits.hide()
-	ui.nav_buttons["map"].pressed.emit()
-	for id: String in ui.board.markers:
-		var pin: Button = ui.board.markers[id]
-		if pin.visible:
-			check(pin.size.x >= 48 and pin.size.y >= 48, "target size for " + id)
-	var before: Vector2 = ui.board.camera.center
-	ui.board.camera.pan(Vector2(-80, 0))
-	check(ui.board.camera.center.x > before.x, "dragging moves the map")
-	for dimensions in [Vector2i(320, 568), Vector2i(360, 640), Vector2i(390, 780)]:
+	ui.refresh()
+	check(stash.perk_buttons.has("deep_pockets") and ui.home.icons["stash"].badge == 1, "level 2 brings a perk point")
+	stash.perk_buttons["deep_pockets"].pressed.emit()
+	await frames(1)
+	check(ui.state.inventory.capacity(ui.state) == 30 and stash.grid.cells.size() == 30, "Deep Pockets adds a row to the grid")
+
+	# Messages: a recommendation opens its pin, never the job; back returns to the chat.
+	ui.go_home()
+	ui.home.icons["messages"].pressed.emit()
+	await frames()
+	var messages = ui.apps["messages"]
+	check(messages.rows.has("lio") and messages.rows.has("rosa"), "chats with Lio and Tía Rosa")
+	messages.rows["lio"].pressed.emit()
+	await frames()
+	check(messages.thread == "lio" and Messenger.unread(ui.state, "lio") == 0, "opening a chat reads it")
+	var chip: Button = messages.link_buttons[-1]
+	var running: int = ui.state.contracts.size()
+	chip.pressed.emit()
+	await frames()
+	check(ui.current == "maps" and maps.selected == "tide_pier" and ui.state.contracts.size() == running,
+		"Lio's recommendation opens the pier pin without starting the job")
+	check(maps.board.is_visible_on_map("tide_pier"), "with the pin fully in view above the sheet")
+	check(ui.back() and ui.current == "messages" and messages.thread == "lio", "back returns to the chat")
+	check(ui.back() and messages.thread.is_empty(), "back again shows the chat list")
+	check(ui.back() and ui.current == "home", "and once more goes home")
+
+	# Maps -> a den you don't own -> its listing -> back to the map.
+	ui.state.rep = 200
+	ui.state.cash = 1000
+	ui.follow("maps:stash_flat")
+	await frames()
+	check(maps.action_button != null and maps.action_button.text == "View listing", "an unowned den offers its listing")
+	maps.action_button.pressed.emit()
+	await frames()
+	var estate = ui.apps["estate"]
+	check(ui.current == "estate" and estate.highlight == "buy_stash_flat" and estate.buy_buttons.has("buy_stash_flat"),
+		"Real Estate opens on that exact listing")
+	check(ui.back() and ui.current == "maps" and maps.selected == "stash_flat", "back returns to the den on the map")
+	ui.follow("estate:buy_stash_flat")
+	await frames()
+	estate.buy_buttons["buy_stash_flat"].pressed.emit()
+	await frames()
+	check(ui.state.cash == 400 and ui.state.contracts.any(func(c: Dictionary) -> bool: return c.job == "buy_stash_flat"),
+		"buying pays $600 and starts the closing")
+	ui.now_override = friday + 200
+	ui.refresh()
+	estate.buy_buttons["buy_stash_flat"].pressed.emit()
+	await frames()
+	check(ui.state.owns_def("stash_flat"), "collecting the keys gives you the flat")
+
+	# Calendar and settings.
+	ui.follow("calendar")
+	await frames()
+	check(ui.current == "calendar" and ui.apps["calendar"].cards.size() >= 3, "the calendar lists events")
+	ui.open_app("settings")
+	await frames()
+	ui.apps["settings"].toggles["haptics"].button_pressed = false
+	check(not ui.settings.haptics and FileAccess.file_exists(folders[3].path_join("settings.cfg")), "settings are saved")
+
+	# Layout: the review's progressed save at three phone sizes.
+	ui.go_home()
+	ui.state.rep = 3600
+	ui.state.cash = 25000
+	for dimensions: Vector2i in SIZES:
 		root.size = dimensions
 		ui.size = Vector2(dimensions)
-		await process_frame
-		await process_frame
-		var panel_rect: Rect2 = ui.card.get_global_rect()
-		var board_rect: Rect2 = ui.board.get_global_rect()
-		check(board_rect.end.y <= panel_rect.position.y + 3 and board_rect.size.y >= 140, "map sits above the job card")
-		check(panel_rect.end.x <= dimensions.x + 1 and panel_rect.end.y + 48 <= dimensions.y + 1, "controls fit the phone viewport")
-		print(dimensions, " map ", board_rect, "; job card ", panel_rect)
+		await frames(3)
+		for place in ["violet_yard", "tide_pier"]:
+			ui.follow("maps:" + place)
+			await frames(4)
+			var sheet: Rect2 = maps.sheet.get_global_rect()
+			var indicator: Rect2 = ui.find_child("HomeIndicator", true, false).get_global_rect()
+			var action: Control = maps.action_button if maps.action_button else maps.route_button
+			check(sheet.end.x <= dimensions.x + 1 and sheet.position.x >= -1, "%s sheet fits the width at %s" % [place, dimensions])
+			check(action != null and action.get_global_rect().end.y <= indicator.position.y + 1,
+				"%s action stays above the home bar at %s" % [place, dimensions])
+			check(indicator.end.y <= dimensions.y + 1, "home bar on screen at %s" % [dimensions])
+			check(sheet.size.y <= maps.board.size.y * 0.5 + 2, "%s sheet covers at most half the map at %s" % [place, dimensions])
+			check(maps.board.is_visible_on_map(place), "%s pin and name visible above the sheet at %s" % [place, dimensions])
+	root.size = Vector2i(360, 640)
+	ui.size = Vector2(360, 640)
+	await frames(3)
+	for id: String in maps.board.markers:
+		var pin: Button = maps.board.markers[id]
+		if pin.visible:
+			check(pin.size.x >= 48 and pin.size.y >= 48, "target size for " + id)
+	var before: Vector2 = maps.board.camera.center
+	maps.board.camera.pan(Vector2(-80, 0))
+	check(maps.board.camera.center.x > before.x, "dragging moves the map")
+	check(not maps.board.labels.shown.is_empty(), "the map shows names")
+	ui.follow("maps:tide_pier")
+	await frames(3)
+	var open_height: float = maps.sheet.size.y
+	maps.fold(true)
+	await frames(2)
+	check(maps.collapsed and not maps.sheet_scroll.visible and maps.sheet.size.y < open_height and maps.action_button != null,
+		"the sheet folds down to its button, giving the map more room")
+	check(maps.board.is_visible_on_map("tide_pier"), "and the pin stays in view")
+	maps.board.markers["palm_arcade"].pressed.emit()
+	await frames(2)
+	check(not maps.collapsed, "a new place opens the sheet again")
+	ui.now_override = Time.get_unix_time_from_datetime_string("2026-10-30T12:00:00")
+	ui.refresh()
+	await frames(2)
+	check(maps.board.markers["palm_arcade"].boosted and ui.wallpaper.season == "halloween",
+		"during Halloween, boosted places get a gold ring and the wallpaper changes")
+
+	# Starting over.
+	ui.reset_progress()
+	await frames()
+	check(ui.current == "home" and ui.state.cash == 0 and ui.state.inbox.size() == 1, "reset starts a new game with Lio's first text")
 	ui.queue_free()
 	events.free()
-	await process_frame
+	await frames()
 	for folder in folders:
 		for nm in DirAccess.get_files_at(folder):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(folder.path_join(nm)))

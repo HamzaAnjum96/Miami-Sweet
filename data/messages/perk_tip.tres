@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MessageDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/message_def.gd" id="1_kmex5"]
+
+[resource]
+script = ExtResource("1_kmex5")
+id = "perk_tip"
+contact = "nico"
+text = "Level 2. That's a perk point. Spend it in your Stash."
+trigger = 2
+level = 2
+link = "stash"
+link_label = "Open Stash"

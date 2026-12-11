@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="EventDef" format=3]
+
+[ext_resource type="Script" path="res://game/events/event_def.gd" id="1_f8kat"]
+
+[resource]
+script = ExtResource("1_f8kat")
+id = "spring_break"
+title = "Spring break"
+blurb = "The beaches fill up."
+start_month = 3
+start_day = 6
+end_month = 3
+end_day = 20
+districts = PackedStringArray("south_beach", "mid_beach", "north_beach")
+price_boost = 0.35
+time_cut = 0.2
+contact = "nico"
+soon_text = "Spring break starts {when}. {where} will be packed: sales there pay {price} more."
+start_text = "Spring break is on until {until}. Sell in {where} for {price} more."
+color = Color(0.52156866, 0.9019608, 0.8039216, 1)

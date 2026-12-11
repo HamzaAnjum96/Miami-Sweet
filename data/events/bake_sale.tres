@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EventDef" format=3]
+
+[ext_resource type="Script" path="res://game/events/event_def.gd" id="1_ktodl"]
+
+[resource]
+script = ExtResource("1_ktodl")
+id = "bake_sale"
+title = "Bake sale"
+blurb = "Saturdays, somewhere different each week. Everyone wants sweets."
+repeat = 1
+districts = PackedStringArray("downtown", "brickell", "south_beach", "downtown", "brickell", "mid_beach")
+rotate = true
+price_boost = 0.4
+time_cut = 0.3
+contact = "rosa"
+soon_text = "Bake sale {when} in {where}. Sales there pay {price} more and jobs run {time} faster. Bring stock."
+start_text = "The bake sale is on in {where} until {until}. Sell there while it lasts."

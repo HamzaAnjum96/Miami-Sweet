@@ -19,6 +19,8 @@ func check(condition: bool, message: String) -> void:
 
 
 func _initialize() -> void:
+	# These checks run on fixed clocks from 1970; events are tested in live_ops.gd.
+	EventCalendar.shared().enabled = false
 	var catalog := Catalog.load_jobs()
 	var events := GameEvents.new()
 	events.level_up.connect(func(level: int) -> void: heard.append("level %d" % level))

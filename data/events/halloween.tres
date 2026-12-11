@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="EventDef" format=3]
+
+[ext_resource type="Script" path="res://game/events/event_def.gd" id="1_7btoo"]
+
+[resource]
+script = ExtResource("1_7btoo")
+id = "halloween"
+title = "Halloween"
+blurb = "Candy season. The whole city has a sweet tooth."
+districts = PackedStringArray()
+soon_text = "Halloween week starts {when}. Sales pay {price} more and jobs run {time} faster across the city."
+start_text = "Halloween is on until {until}. Sales +{price}, jobs {time} faster. Go."
+color = Color(1, 0.62352943, 0.5372549, 1)

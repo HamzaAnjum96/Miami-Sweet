@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MessageDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/message_def.gd" id="1_g8156"]
+
+[resource]
+script = ExtResource("1_g8156")
+id = "tut_done"
+contact = "lio"
+text = "That's the job. Buy at the pier, sell at the arcade, keep the difference. Three baggies are $30 at Tide Pier when you're ready."
+trigger = 1
+flag = "done:tut_sale"
+link = "maps:tide_pier:pier_pickup"
+link_label = "Open in Maps"

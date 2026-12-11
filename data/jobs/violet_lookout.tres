@@ -14,3 +14,5 @@ place = "violet_yard"
 min_level = 3
 seconds = 60
 rep = 12
+contact = "nico"
+pitch = "Rattle the Violet lookout at {place}. Their corner goes quiet and the arcade pays more."
