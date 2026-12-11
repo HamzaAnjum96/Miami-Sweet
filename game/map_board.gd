@@ -3,7 +3,7 @@ extends Control
 signal spot_pressed(id: String)
 const StreetStyle=preload("res://game/skin.gd")
 const Jobs=preload("res://game/jobs.gd")
-const BAY=preload("res://assets/bay.svg")
+const BAY=preload("res://assets/bay.webp")
 const POINTS={"meet":Vector2(.325,.425),"pickup":Vector2(.56,.195),"sale":Vector2(.79,.465),"drop":Vector2(.67,.80),"rival":Vector2(.155,.72)}
 var markers: Dictionary = {}
 var badges: Dictionary = {}
@@ -19,21 +19,27 @@ func _ready() -> void:
 	coast.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(coast)
 	coast.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var district:=StreetStyle.label("PALM CUT",16,Color("#e4c9d7"),StreetStyle.DISPLAY)
-	add_child(district)
-	district.position=Vector2(16,8)
-	var water:=StreetStyle.label("M A R E A   B A Y",10,Color("#a2ccce"),StreetStyle.DISPLAY)
-	add_child(water)
-	water.anchor_left=.50
-	water.anchor_top=.608
-	water.offset_left=-24
-	var compass:=StreetStyle.label("△ N",12,StreetStyle.PAPER,StreetStyle.DISPLAY)
-	add_child(compass)
-	compass.anchor_left=1
-	compass.offset_left=-37
-	compass.offset_top=10
+	_map_label("MAREA BAY",0,12,78)
+	_map_label("△ N",1,-46,34)
 	for id in Jobs.IDS:
 		_add_marker(id)
+
+func _map_label(caption: String, anchor: float, left: int, width: int) -> void:
+	var panel:=Panel.new()
+	panel.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel",StreetStyle.box(StreetStyle.INK,5,StreetStyle.LINE,1))
+	add_child(panel)
+	panel.anchor_left=anchor
+	panel.anchor_right=anchor
+	panel.offset_left=left
+	panel.offset_right=left+width
+	panel.offset_top=10
+	panel.offset_bottom=35
+	var label:=StreetStyle.label(caption,14,StreetStyle.PAPER,StreetStyle.DISPLAY)
+	label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	panel.add_child(label)
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _add_marker(id: String) -> void:
 	var button:=Button.new()
@@ -87,7 +93,7 @@ func show_state(selected: String, goal: String, ready: bool, tutorial: bool) -> 
 	for id in Jobs.IDS:
 		var chosen:bool=id==selected
 		var current:bool=id==goal
-		var color:=StreetStyle.GOLD if current and ready else (StreetStyle.CORAL if chosen or current else StreetStyle.PANEL)
+		var color:=StreetStyle.MINT if current and ready else (StreetStyle.CORAL if chosen or current else StreetStyle.PANEL)
 		var border:=StreetStyle.PAPER if chosen else (StreetStyle.MINT if current else StreetStyle.MUTED)
 		var frame:=StreetStyle.box(color,16,border,2 if chosen or current else 1)
 		if chosen or current:

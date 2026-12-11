@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://uul42rc6ysnt"
-path="res://.godot/imported/bay.svg-a14494ce8e72c5098941b437168a4846.ctex"
+uid="uid://duqh31jaom4vt"
+path="res://.godot/imported/bay.webp-9a6f09d29fa7687ac8b9e55b399eca0d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/bay.svg"
-dest_files=["res://.godot/imported/bay.svg-a14494ce8e72c5098941b437168a4846.ctex"]
+source_file="res://assets/bay.webp"
+dest_files=["res://.godot/imported/bay.webp-9a6f09d29fa7687ac8b9e55b399eca0d.ctex"]
 
 [params]
 
@@ -38,6 +38,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=1.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false

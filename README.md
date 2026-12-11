@@ -2,6 +2,8 @@
 
 A portrait Android game about the street trade in outlawed sugar on a fictional Miami coast. Tap places on a fixed map. Meet a contact, collect a filled sugar baggie at the pier and make your first sale at the arcade.
 
+[Game and Android design](https://github.com/HamzaAnjum96/Miami-Sweet/blob/1e861ee53af80125d6043fe950051936ff588127/docs/street-game-design.md) · [Three phone visual targets](https://github.com/HamzaAnjum96/Miami-Sweet/blob/1e861ee53af80125d6043fe950051936ff588127/docs/visual-targets/README.md)
+
 ## Play the street-job build
 
 Open `project.godot` in **Godot 4.7.2 Standard** and press F6 on the main scene or F5 on the project. It runs offline. A tap on any map marker opens its activity. **Inventory** shows stock and the latest receipt.
@@ -47,4 +49,4 @@ The suite exercises the normal UI actions, tutorial order, all five activities, 
 
 ## Credits
 
-Godot uses the MIT licence. The in-game credits include its licence and bundled third-party notices. Barlow Condensed and DM Sans are supplied under the SIL Open Font License. Their notices are included in `assets/fonts/`.
+The coastal illustration was generated for Miami Sweet and is shared with its visual targets. The marker and stock icons were drawn for the game. Godot uses the MIT licence. The in-game credits include its licence and bundled third-party notices. Barlow Condensed and DM Sans are supplied under the SIL Open Font License. Their notices are included in `assets/fonts/`.

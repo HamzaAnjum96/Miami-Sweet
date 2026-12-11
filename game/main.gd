@@ -165,10 +165,9 @@ func _heading(parent: VBoxContainer, kicker: String, title: String, copy: String
 	desc.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(desc)
 
-func _card_button(caption: String, handler: Callable, enabled:=true) -> void:
-	var b:=StreetStyle.button(caption,StreetStyle.CORAL,StreetStyle.INK,16)
+func _card_button(caption: String, handler: Callable, fill:=StreetStyle.CORAL) -> void:
+	var b:=StreetStyle.button(caption,fill,StreetStyle.INK,16)
 	b.name="JobAction"
-	b.disabled=not enabled
 	if handler.is_valid():
 		b.pressed.connect(handler)
 	card_content.add_child(b)
@@ -210,7 +209,7 @@ func _active_card(data: Dictionary) -> void:
 		clock_label=StreetStyle.label("Ready in %s" % Jobs.duration(remaining),14,StreetStyle.MINT)
 		card_content.add_child(clock_label)
 	else:
-		_card_button("Collect reward",_claim.bind(selected,int(data.revision)))
+		_card_button("Collect reward",_claim.bind(selected,int(data.revision)),StreetStyle.MINT)
 
 func _offer_card(data: Dictionary) -> void:
 	var job: Dictionary=Jobs.JOBS[selected]
