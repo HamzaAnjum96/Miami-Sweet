@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="title" style="color:#bdf9ae">
+  <title id="title">Stash</title>
+  <defs><linearGradient id="tile" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop stop-color="#193c35"/><stop offset="1" stop-color="#1e2934"/></linearGradient></defs>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#tile)" stroke="currentColor" stroke-opacity=".28"/>
+  <path d="M12 52h40m-34 4h28" stroke="currentColor" stroke-opacity=".18" stroke-linecap="round"/>
+  <path d="m49 12 .7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7Z" fill="currentColor" opacity=".44"/>
+  <g fill="none" stroke="currentColor" stroke-width="2.65" stroke-linejoin="round" stroke-linecap="round"><rect x="13" y="22" width="38" height="24" rx="4"/><path d="M13 29h38m-25-8v-4h12v4"/><rect x="28" y="27" width="8" height="8" rx="2" fill="#223938"/><path d="M18 39h6m16 0h6" opacity=".58"/></g>
+</svg>
