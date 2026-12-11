@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="StealJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="1_77j51"]
+[ext_resource type="Script" path="res://game/jobs/steal_job.gd" id="2_cgl5t"]
+
+[resource]
+script = ExtResource("2_cgl5t")
+item = "brick"
+amount = 1
+base_odds = 0.55
+bust_fine = 100
+id = "violet_van"
+title = "Hit the Violet van"
+place = "violet_yard"
+min_level = 6
+seconds = 360
+rep = 40
+vehicle = "car"

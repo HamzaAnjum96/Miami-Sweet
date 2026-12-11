@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="AcquireJob" format=3]
+
+[ext_resource type="Resource" path="res://data/assets/safe_house.tres" id="1_f3v1n"]
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="2_vlxfj"]
+[ext_resource type="Script" path="res://game/jobs/acquire_job.gd" id="3_m4ws1"]
+
+[resource]
+script = ExtResource("3_m4ws1")
+asset = ExtResource("1_f3v1n")
+price = 3000
+id = "buy_safe_house"
+title = "Buy the Safe House"
+place = "safe_house"
+min_level = 7
+seconds = 120
+rep = 15
+slot = 2
+once = true

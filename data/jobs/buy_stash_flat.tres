@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="AcquireJob" format=3]
+
+[ext_resource type="Resource" path="res://data/assets/stash_flat.tres" id="1_33rrn"]
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="2_cxis6"]
+[ext_resource type="Script" path="res://game/jobs/acquire_job.gd" id="3_yenmv"]
+
+[resource]
+script = ExtResource("3_yenmv")
+asset = ExtResource("1_33rrn")
+id = "buy_stash_flat"
+title = "Rent the Stash Flat"
+place = "stash_flat"
+min_level = 4
+seconds = 60
+rep = 15
+slot = 2
+once = true

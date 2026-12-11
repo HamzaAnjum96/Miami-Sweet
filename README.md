@@ -33,6 +33,11 @@ godot --headless --export-debug Android build/Miami-Sweet.apk
 | `game/map_board.gd` | Original fixed map and five labelled, selectable points. |
 | `game/main.gd` | Phone layout, job and inventory views, remaining time and action receipts. |
 | `game/skin.gd`, `assets/` | Shared controls, original coastline and icons, and the two OFL font families. |
+| `game/jobs/` | The next job system: an abstract `Job` with one subclass per kind (meeting, pickup, sale, steal, attack, den work, buy), plus `Requirement` gates and `AssetDef` tools. Not yet wired into the screens. |
+| `game/core/` | `GameState` (save version 2 and the version 1 migration), `JobRunner`, `JobBoard`, `Catalog`, `Ledger` and the `GameEvents` signals. |
+| `game/world/` | The vector city: `CityData` and its districts, places and causeways, `CityGenerator`, `CityMapView`, `PinLayer` and `MapCamera`. |
+| `data/` | Jobs, gates and tools as `.tres` files, and `city/marea.tres`, the hand-placed outline of the city. |
+| `tools/` | `starter_content.gd` and `marea_city.gd` rewrite the data files; `map_preview.gd` renders the map to `build/previews/`. |
 
 A completed tutorial or repeatable job adds one to the job counter. The current level changes at 3, 7, 12 and 20 completed jobs. Tier changes apply to the next quote. Jobs store an absolute due time, the tier and their quoted reward. Starting reserves required stock. Claiming credits the reward and clears the same active job in a single saved revision. Changing the device clock can change when a local timer becomes ready.
 
@@ -43,9 +48,10 @@ Each confirmed action writes a checksummed snapshot into the older slot. The pre
 ```sh
 godot --headless --editor --import
 godot --headless --script res://tests/street_loop.gd
+godot --headless --script res://tests/job_system.gd
 ```
 
-The suite exercises the normal UI actions, tutorial order, all five activities, level increases, stock limits, saved timers, duplicate claims, damaged-save recovery and phone-width layouts. The Android smoke test requires an installed debug APK, adb and Pillow.
+`job_system.gd` plays every kind of job headless: the tutorial, pickups that cost cash, sales, street jobs with frozen odds, den work, garages and vehicles, saving, and opening a version 1 save mid-pickup. The street-loop suite exercises the normal UI actions, tutorial order, all five activities, level increases, stock limits, saved timers, duplicate claims, damaged-save recovery and phone-width layouts. The Android smoke test requires an installed debug APK, adb and Pillow.
 
 ## Credits
 

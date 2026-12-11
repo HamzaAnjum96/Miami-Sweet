@@ -41,6 +41,7 @@ jobs:
         run: |
           godot --headless --editor --import
           godot --headless --script res://tests/street_loop.gd
+          godot --headless --script res://tests/job_system.gd
       - name: Export and verify debug APK
         run: |
           set -euo pipefail

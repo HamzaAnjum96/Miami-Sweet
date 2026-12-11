@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SaleJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="1_dsyjp"]
+[ext_resource type="Script" path="res://game/jobs/sale_job.gd" id="2_5dkcd"]
+
+[resource]
+script = ExtResource("2_5dkcd")
+amount = 5
+price_each = 22
+id = "halo_bundle"
+title = "Office bundle"
+place = "halo_lobby"
+min_level = 3
+seconds = 90
+rep = 10

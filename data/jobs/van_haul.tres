@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="PickupJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="1_yag7r"]
+[ext_resource type="Resource" path="res://data/gates/met_marco.tres" id="2_fgwmv"]
+[ext_resource type="Script" path="res://game/jobs/pickup_job.gd" id="3_435hq"]
+
+[resource]
+script = ExtResource("3_435hq")
+price = 390
+item = "brick"
+id = "van_haul"
+title = "Van haul"
+place = "marco_wharf"
+min_level = 8
+seconds = 600
+rep = 40
+vehicle = "van"
+requirements = Array[ExtResource("1_yag7r")]([ExtResource("2_fgwmv")])

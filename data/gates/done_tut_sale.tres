@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="FlagRequirement" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/flag_requirement.gd" id="1_mcx8o"]
+
+[resource]
+script = ExtResource("1_mcx8o")
+flag = "done:tut_sale"
+hint = "Finish your first sale"
+tease = false

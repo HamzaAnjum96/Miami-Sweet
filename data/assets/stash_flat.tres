@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="AssetDef" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/asset_def.gd" id="1_7ymqa"]
+
+[resource]
+script = ExtResource("1_7ymqa")
+id = "stash_flat"
+title = "Stash Flat"

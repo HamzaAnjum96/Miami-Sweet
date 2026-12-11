@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SaleJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="1_ncli6"]
+[ext_resource type="Resource" path="res://data/gates/done_tut_pickup.tres" id="2_mkdm5"]
+[ext_resource type="Script" path="res://game/jobs/sale_job.gd" id="3_m4yjf"]
+
+[resource]
+script = ExtResource("3_m4yjf")
+price_each = 45
+id = "tut_sale"
+title = "Make your first sale"
+blurb = "The buyer is at the arcade. Hand it over and get paid."
+place = "palm_arcade"
+seconds = 0
+rep = 10
+requirements = Array[ExtResource("1_ncli6")]([ExtResource("2_mkdm5")])
+once = true

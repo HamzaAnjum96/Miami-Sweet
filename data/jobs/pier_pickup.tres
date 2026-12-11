@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PickupJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="1_o4bx3"]
+[ext_resource type="Resource" path="res://data/gates/done_tut_sale.tres" id="2_3ops0"]
+[ext_resource type="Script" path="res://game/jobs/pickup_job.gd" id="3_64inw"]
+
+[resource]
+script = ExtResource("3_64inw")
+id = "pier_pickup"
+title = "Baggie pickup"
+place = "tide_pier"
+seconds = 20
+rep = 3
+requirements = Array[ExtResource("1_o4bx3")]([ExtResource("2_3ops0")])

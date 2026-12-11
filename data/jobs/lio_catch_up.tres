@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ContactJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="1_v14yf"]
+[ext_resource type="Resource" path="res://data/gates/done_tut_sale.tres" id="2_e0oyc"]
+[ext_resource type="Script" path="res://game/jobs/contact_job.gd" id="3_rjsld"]
+
+[resource]
+script = ExtResource("3_rjsld")
+pay = 10
+id = "lio_catch_up"
+title = "Catch up with Lio"
+place = "night_window"
+seconds = 30
+rep = 4
+requirements = Array[ExtResource("1_v14yf")]([ExtResource("2_e0oyc")])

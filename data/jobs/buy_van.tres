@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="AcquireJob" format=3]
+
+[ext_resource type="Resource" path="res://data/assets/van.tres" id="1_ir35w"]
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="2_15yex"]
+[ext_resource type="Resource" path="res://data/gates/has_garage.tres" id="3_6jqwp"]
+[ext_resource type="Script" path="res://game/jobs/acquire_job.gd" id="4_wwlby"]
+
+[resource]
+script = ExtResource("4_wwlby")
+asset = ExtResource("1_ir35w")
+price = 4500
+id = "buy_van"
+title = "Buy a van"
+place = "sunset_motors"
+min_level = 8
+seconds = 90
+rep = 15
+slot = 2
+requirements = Array[ExtResource("2_15yex")]([ExtResource("3_6jqwp")])

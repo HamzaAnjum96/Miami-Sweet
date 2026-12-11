@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SaleJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="1_y1how"]
+[ext_resource type="Script" path="res://game/jobs/sale_job.gd" id="2_ab0lx"]
+
+[resource]
+script = ExtResource("2_ab0lx")
+amount = 15
+price_each = 32
+id = "hotel_supply"
+title = "Hotel Mirage supply"
+place = "hotel_mirage"
+min_level = 7
+seconds = 720
+rep = 45
+vehicle = "car"

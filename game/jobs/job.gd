@@ -1,0 +1,91 @@
+@abstract
+class_name Job
+extends Resource
+## Every activity on the map is a Job. It quotes what you pay, what you get
+## and how long it takes. You commit, wait, then collect.
+## Each kind of job fills in its own rules by overriding the hooks below.
+## Cards, timers, saving and collect-once are shared and live elsewhere.
+
+enum Slot { STREET, DEN, BACKGROUND }
+
+@export var id := ""
+@export var title := ""
+@export_multiline var blurb := ""
+## Point of interest on the city map that offers this job.
+@export var place := ""
+@export var min_level := 1
+@export var seconds := 15
+@export var rep := 5
+@export var slot := Slot.STREET
+## Vehicle type the job borrows while it runs ("car", "van"), or empty.
+@export var vehicle := ""
+@export var requirements: Array[Requirement] = []
+## Story beats run once, then leave the board.
+@export var once := false
+
+
+## Card kicker: "PICKUP", "SALE", "STEAL"...
+@abstract func kind() -> String
+
+
+## What the player is promised if the job comes off.
+@abstract func reward(state: GameState) -> Dictionary
+
+
+## What the player pays when the job starts. Default: only their time.
+func cost(_state: GameState) -> Dictionary:
+	return {}
+
+
+## Chance of a clean result. Only street jobs gamble.
+func odds(_state: GameState) -> float:
+	return 1.0
+
+
+## What is actually paid when the timer ends. Street jobs roll for it.
+func resolve(contract: Dictionary, _rng: RandomNumberGenerator) -> Dictionary:
+	return {"result": "clean", "gain": contract.reward, "rep": int(contract.rep)}
+
+
+## Effects beyond cash and stock: story flags, new assets, rival pressure.
+func after_settle(_state: GameState, _contract: Dictionary, _outcome: Dictionary) -> void:
+	pass
+
+
+## Why the job isn't on offer, and whether the map shows it as a teaser.
+## An empty result means the job is unlocked.
+func lock(state: GameState) -> Dictionary:
+	if once and state.flags.get("done:" + id, false):
+		return {"reason": "Done", "tease": false}
+	for gate in requirements:
+		if not gate.tease and not gate.is_met(state):
+			return {"reason": gate.reason(), "tease": false}
+	if state.level() < min_level:
+		return {"reason": "Reach level %d" % min_level, "tease": state.level() + 1 >= min_level}
+	for gate in requirements:
+		if gate.tease and not gate.is_met(state):
+			return {"reason": gate.reason(), "tease": true}
+	if slot == Slot.DEN and state.capacity(Slot.DEN, place) == 0:
+		return {"reason": "Own this den first", "tease": true}
+	if not vehicle.is_empty() and not state.owns_vehicle(vehicle):
+		return {"reason": "Needs a %s" % vehicle, "tease": true}
+	return {}
+
+
+## Can it start right now? "" means go.
+func blocked_reason(state: GameState) -> String:
+	if state.used(slot, place) >= state.capacity(slot, place):
+		match slot:
+			Slot.STREET: return "You're already on a job"
+			Slot.DEN: return "Every slot in this den is busy"
+		return "Finish the current purchase first"
+	if not vehicle.is_empty() and state.free_vehicle(vehicle).is_empty():
+		return "Your %s is out on a job" % vehicle
+	return Ledger.shortfall(state, cost(state))
+
+
+## The deal on the card. It is frozen into the contract when the job starts,
+## so a later balance change never alters what the player accepted.
+func quote(state: GameState) -> Dictionary:
+	return {"job": id, "place": place, "slot": slot, "seconds": seconds, "rep": rep,
+		"cost": cost(state), "reward": reward(state), "odds": odds(state)}

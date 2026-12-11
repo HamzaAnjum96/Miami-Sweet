@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ProcessJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="1_cvjtl"]
+[ext_resource type="Script" path="res://game/jobs/process_job.gd" id="2_nm5tt"]
+
+[resource]
+script = ExtResource("2_nm5tt")
+id = "split_safe"
+title = "Split a brick"
+place = "safe_house"
+min_level = 7
+seconds = 300
+rep = 10
+slot = 1

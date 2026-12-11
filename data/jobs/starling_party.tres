@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SaleJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="1_bekch"]
+[ext_resource type="Script" path="res://game/jobs/sale_job.gd" id="2_hrmcw"]
+
+[resource]
+script = ExtResource("2_hrmcw")
+amount = 20
+price_each = 36
+id = "starling_party"
+title = "Starling Key party"
+place = "starling_estate"
+min_level = 9
+seconds = 1500
+rep = 80
+vehicle = "car"

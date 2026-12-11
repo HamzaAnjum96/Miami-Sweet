@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ContactJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="1_8qibb"]
+[ext_resource type="Script" path="res://game/jobs/contact_job.gd" id="2_1yikp"]
+
+[resource]
+script = ExtResource("2_1yikp")
+sets_flag = "met_marco"
+id = "meet_marco"
+title = "Meet Marco"
+place = "marco_wharf"
+min_level = 4
+seconds = 30
+rep = 10
+once = true

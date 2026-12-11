@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="AssetDef" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/asset_def.gd" id="1_08i2f"]
+
+[resource]
+script = ExtResource("1_08i2f")
+id = "body_shop"
+title = "Body Shop"
+kind = 1
+capacity = 3

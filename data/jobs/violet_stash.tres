@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="StealJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="1_uil32"]
+[ext_resource type="Script" path="res://game/jobs/steal_job.gd" id="2_gcsbw"]
+
+[resource]
+script = ExtResource("2_gcsbw")
+id = "violet_stash"
+title = "Lift the Violet stash"
+place = "violet_yard"
+min_level = 2
+seconds = 45
+rep = 8
