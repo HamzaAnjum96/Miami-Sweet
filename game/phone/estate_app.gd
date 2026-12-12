@@ -80,13 +80,17 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 	card.add_child(StreetStyle.margin(content, 12, 12, 12, 14))
 	content.add_child(_art(asset, chosen))
 	var title_row := StreetStyle.row(8)
+	var width := text_width() - 24.0
+	var affordable := state.cash >= job.price
+	var price := StreetStyle.label(StreetStyle.money(job.price), 24, StreetStyle.MINT if affordable else StreetStyle.PAPER, StreetStyle.DISPLAY)
 	var name_label := StreetStyle.label(asset.title, 24, StreetStyle.PAPER, StreetStyle.DISPLAY)
+	StreetStyle.wrap(name_label, width - price.get_combined_minimum_size().x - 8.0)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(name_label)
-	var affordable := state.cash >= job.price
-	title_row.add_child(StreetStyle.label(StreetStyle.money(job.price), 24, StreetStyle.MINT if affordable else StreetStyle.PAPER, StreetStyle.DISPLAY))
+	title_row.add_child(price)
 	content.add_child(title_row)
-	content.add_child(StreetStyle.label("%s  ·  %s" % [district.title if district else "", place.title if place else ""], 13, StreetStyle.MUTED))
+	content.add_child(StreetStyle.wrap(StreetStyle.label("%s  ·  %s" % [district.title if district else "",
+		place.title if place else ""], 13, StreetStyle.MUTED), width))
 	var features := PackedStringArray()
 	if asset.kind == AssetDef.Kind.DEN:
 		features.append("%d room%s for den work" % [asset.capacity, "" if asset.capacity == 1 else "s"])
@@ -95,7 +99,7 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 	if not asset.inventory_effect().is_empty():
 		features.append(asset.inventory_effect())
 	features.append("closing takes " + Ledger.duration(job.seconds))
-	content.add_child(StreetStyle.wrap(StreetStyle.label("  ·  ".join(features), 13, StreetStyle.PAPER), text_width() - 24.0))
+	content.add_child(StreetStyle.wrap(StreetStyle.label("  ·  ".join(features), 13, StreetStyle.PAPER), width))
 
 	var deal := {}
 	for c in state.contracts:

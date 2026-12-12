@@ -258,6 +258,12 @@ func _run() -> void:
 			check(indicator.end.y <= dimensions.y + 1, "home bar on screen at %s" % [dimensions])
 			check(sheet.size.y <= maps.board.size.y * 0.5 + 2, "%s sheet covers at most half the map at %s" % [place, dimensions])
 			check(maps.board.is_visible_on_map(place), "%s pin and name visible above the sheet at %s" % [place, dimensions])
+		ui.follow("estate:buy_warehouse")
+		await frames(3)
+		var listing: Control = estate.cards["buy_warehouse"]
+		var buying: Control = estate.buy_buttons["buy_warehouse"]
+		check(listing.get_global_rect().end.x <= dimensions.x and buying.get_global_rect().end.x <= dimensions.x,
+			"the longest property title and its actions fit at %s" % dimensions)
 	root.size = Vector2i(360, 640)
 	ui.size = Vector2(360, 640)
 	await frames(3)
