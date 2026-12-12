@@ -294,6 +294,15 @@ func _lead(row: Dictionary, place: PlaceDef, count: int, now: int, width: float)
 	var district: DistrictDef = board.city.district(place.district)
 	where.add_child(StreetStyle.label("%s  ·  %s" % [place.title, district.title if district else ""], 16, StreetStyle.PAPER))
 	sheet_content.add_child(where)
+	if job.mission:
+		var mission := job.mission
+		var stage_number := mission.step_index(job.id) + 1
+		var status_text := "Repeatable" if job.id == mission.follow_up else "%d/%d" % [stage_number, mission.steps.size()]
+		var progress := StreetStyle.label("%s  ·  %s" % [mission.title, status_text], 13, StreetStyle.GOLD)
+		progress.name = "MissionProgress"
+		sheet_content.add_child(StreetStyle.wrap(progress, width))
+		if not job.blurb.is_empty():
+			sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(job.blurb, 13, StreetStyle.MUTED), width))
 	var den_slots := state.capacity(Job.Slot.DEN, place.id)
 	if den_slots > 0:
 		var busy := state.used(Job.Slot.DEN, place.id)
@@ -304,7 +313,7 @@ func _lead(row: Dictionary, place: PlaceDef, count: int, now: int, width: float)
 		sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(_locked_line(str(row.reason)), 13, StreetStyle.MUTED), width))
 		_actions(row, now)
 		return
-	if status == JobBoard.Status.AVAILABLE and not job.blurb.is_empty():
+	if job.mission == null and status == JobBoard.Status.AVAILABLE and not job.blurb.is_empty():
 		sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(job.blurb, 13, StreetStyle.MUTED), width))
 	var deal: Dictionary = row.contract if row.has("contract") else job.quote(state)
 	sheet_content.add_child(_facts(deal, job, width))

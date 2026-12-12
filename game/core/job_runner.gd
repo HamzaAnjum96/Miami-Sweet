@@ -20,6 +20,12 @@ func _init(p_state: GameState, p_catalog: Dictionary, p_events: GameEvents, p_st
 	catalog = p_catalog
 	events = p_events
 	store = p_store
+	# Reattach unfinished mission contracts when a provisional pin is relocated.
+	# The frozen quote, timer and assigned vehicle still come from the save.
+	for deal in state.contracts:
+		var job: Job = catalog.get(deal.job)
+		if job and job.mission:
+			deal.place = job.place
 
 
 ## Starts a job. Returns "" on success or the reason it can't start.

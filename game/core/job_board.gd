@@ -33,7 +33,11 @@ static func at(place: String, state: GameState, catalog: Dictionary, now: int) -
 			continue
 		rows.append({"job": job, "reason": why,
 			"status": Status.AVAILABLE if why.is_empty() else Status.BLOCKED})
-	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.status < b.status)
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if a.status != b.status:
+			return a.status < b.status
+		# A playable story step should lead over another job with the same status.
+		return a.job.mission != null and b.job.mission == null)
 	return rows
 
 

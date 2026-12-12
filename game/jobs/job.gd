@@ -29,6 +29,10 @@ enum Slot { STREET, DEN, BACKGROUND }
 ## filled in. Empty contact: no text.
 @export var contact := ""
 @export_multiline var pitch := ""
+## Optional story membership. Mission steps use the original one-time job flags.
+@export var mission: MissionDef
+## Level design handoff for jobs using a temporary pin. This is editor-only copy.
+@export_multiline var placement_notes := ""
 
 
 ## Card kicker: "PICKUP", "SALE", "STEAL"...
@@ -72,6 +76,14 @@ func after_settle(_state: GameState, _contract: Dictionary, _outcome: Dictionary
 func lock(state: GameState) -> Dictionary:
 	if once and state.flags.get("done:" + id, false):
 		return {"reason": "Done", "tease": false}
+	if mission:
+		var step := mission.step_index(id)
+		if step < 0:
+			return {"reason": "Mission step unavailable", "tease": false}
+		if not state.flags.get("done:tut_sale", false):
+			return {"reason": "Finish your first sale", "tease": false}
+		if step > 0 and not state.flags.get("done:" + mission.steps[step - 1], false):
+			return {"reason": "Complete the previous mission step", "tease": false}
 	for gate in requirements:
 		if not gate.tease and not gate.is_met(state):
 			return {"reason": gate.reason(), "tease": false}

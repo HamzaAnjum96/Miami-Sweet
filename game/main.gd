@@ -224,7 +224,13 @@ func follow(link: String) -> void:
 	var parts := link.split(":")
 	match parts[0]:
 		"maps":
-			open_app("maps", {"place": parts[1] if parts.size() > 1 else "", "job": parts[2] if parts.size() > 2 else ""})
+			var place := parts[1] if parts.size() > 1 else ""
+			var job_id := parts[2] if parts.size() > 2 else ""
+			var job: Job = catalog.get(job_id)
+			# Old texts can contain a provisional place. The mission job ID is stable.
+			if job and job.mission:
+				place = job.place
+			open_app("maps", {"place": place, "job": job_id})
 		"estate":
 			open_app("estate", {"listing": parts[1] if parts.size() > 1 else ""})
 		"messages":
