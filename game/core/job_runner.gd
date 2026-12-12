@@ -25,6 +25,9 @@ func _init(p_state: GameState, p_catalog: Dictionary, p_events: GameEvents, p_st
 	for deal in state.contracts:
 		var job: Job = catalog.get(deal.job)
 		if job and job.mission:
+			if int(deal.slot) == Job.Slot.DEN:
+				var site := job.work_site(state)
+				deal["work_site"] = site if not site.is_empty() else str(deal.get("work_site", deal.place))
 			deal.place = job.place
 
 
@@ -45,6 +48,8 @@ func start(job_id: String, now: int) -> String:
 	deal["uid"] = state.take_uid()
 	deal["started"] = now
 	deal["due"] = now + int(deal.seconds)
+	if job.slot == Job.Slot.DEN:
+		deal["work_site"] = job.work_site(state)
 	deal["vehicle"] = state.free_vehicle(job.vehicle) if not job.vehicle.is_empty() else ""
 	deal["seed"] = dice.randi()
 	state.pay(deal.cost)

@@ -41,7 +41,7 @@ static func scaled(bundle: Dictionary, share: float) -> Dictionary:
 
 
 ## "+$30  /  +3 baggies". The prefix shows the direction to the player.
-static func describe(bundle: Dictionary, prefix := "+") -> String:
+static func describe(bundle: Dictionary, prefix := "+", separator := "  /  ") -> String:
 	var parts := PackedStringArray()
 	if int(bundle.get("cash", 0)) != 0:
 		parts.append("%s$%d" % [prefix, int(bundle.cash)])
@@ -51,7 +51,7 @@ static func describe(bundle: Dictionary, prefix := "+") -> String:
 			parts.append(prefix + label(item, int(items[item])))
 	if bundle.has("asset"):
 		parts.append(str(bundle.asset))
-	return "  /  ".join(parts)
+	return separator.join(parts)
 
 
 ## What's missing to pay a bundle, phrased for the card's button. "" if affordable.

@@ -306,9 +306,10 @@ func _lead(row: Dictionary, place: PlaceDef, count: int, now: int, width: float)
 	if job.mission and not job.blurb.is_empty():
 		mission_brief = StreetStyle.wrap(StreetStyle.label(job.blurb, 13, StreetStyle.MUTED), width)
 		mission_brief.name = "MissionBrief"
-	var den_slots := state.capacity(Job.Slot.DEN, place.id)
+	var den_site := job.work_site(state) if job.slot == Job.Slot.DEN else place.id
+	var den_slots := state.capacity(Job.Slot.DEN, den_site)
 	if den_slots > 0:
-		var busy := state.used(Job.Slot.DEN, place.id)
+		var busy := state.used(Job.Slot.DEN, den_site)
 		var slots := StreetStyle.label("Den slots  ·  %d busy  ·  %d free" % [busy, maxi(0, den_slots - busy)], 13, StreetStyle.MUTED)
 		slots.name = "DenSlots"
 		sheet_content.add_child(slots)
@@ -344,7 +345,9 @@ func _lead(row: Dictionary, place: PlaceDef, count: int, now: int, width: float)
 func _facts(deal: Dictionary, job: Job, width: float) -> Control:
 	var facts := StreetStyle.row(6)
 	var usual: Dictionary = deal.get("usual", {})
-	var pay := Ledger.describe(deal.cost, "")
+	var stock: Dictionary = deal.cost.get("items", {})
+	var mixed := stock.size() > 1
+	var pay := Ledger.describe(deal.cost, "", "\n" if mixed else "  /  ")
 	var got := Ledger.describe(deal.reward, "")
 	var takes := Ledger.duration(int(deal.seconds)) if int(deal.seconds) > 0 else "Now"
 	var got_note := ""
@@ -360,7 +363,8 @@ func _facts(deal: Dictionary, job: Job, width: float) -> Control:
 		var cell := StreetStyle.column(3)
 		cell.add_child(StreetStyle.kicker(fact[0], StreetStyle.MUTED, 11))
 		var value := StreetStyle.label(fact[1], 16, fact[3])
-		StreetStyle.wrap(value, (width - 12.0) / 3.0 - 16.0)
+		var ratio := (1.55 if fact[0] == "YOU PAY" else 1.0) if mixed else (1.25 if fact[0] == "YOU GET" else 1.0)
+		StreetStyle.wrap(value, (width - 12.0) * ratio / (3.55 if mixed else 3.25) - 16.0)
 		cell.add_child(value)
 		if not str(fact[2]).is_empty():
 			cell.add_child(StreetStyle.label(fact[2], 10, StreetStyle.GOLD))
@@ -368,7 +372,7 @@ func _facts(deal: Dictionary, job: Job, width: float) -> Control:
 		box.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.INK, 4, StreetStyle.LINE, 1))
 		box.add_child(StreetStyle.margin(cell, 8, 6, 6, 7))
 		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		box.size_flags_stretch_ratio = 1.25 if fact[0] == "YOU GET" else 1.0
+		box.size_flags_stretch_ratio = ratio
 		facts.add_child(box)
 	return facts
 
@@ -560,8 +564,11 @@ func _route(job: Job, reason: String) -> Dictionary:
 	var catalog: Dictionary = phone.catalog
 	var city: CityData = board.city
 	if reason == "Own this den first" or reason == "Needs a free garage bay" or reason == "Needs a garage":
+		var production := job as ProcessJob
 		for other: AcquireJob in phone.apps["estate"].listings():
 			var matches := other.place == job.place if reason == "Own this den first" else other.asset.kind == AssetDef.Kind.GARAGE
+			if reason == "Own this den first" and production and production.den_asset:
+				matches = other.asset.id == production.den_asset.id
 			if matches and other.lock(state).is_empty():
 				return {"label": "View listing in Real Estate", "link": "estate:" + other.id}
 		return {}

@@ -71,6 +71,11 @@ func after_settle(_state: GameState, _contract: Dictionary, _outcome: Dictionary
 	pass
 
 
+## Den jobs may reserve a room at a different place from their public pin.
+func work_site(_state: GameState) -> String:
+	return place
+
+
 ## Why the job isn't on offer, and whether the map shows it as a teaser.
 ## An empty result means the job is unlocked.
 func lock(state: GameState) -> Dictionary:
@@ -92,7 +97,7 @@ func lock(state: GameState) -> Dictionary:
 	for gate in requirements:
 		if gate.tease and not gate.is_met(state):
 			return {"reason": gate.reason(), "tease": true}
-	if slot == Slot.DEN and state.capacity(Slot.DEN, place) == 0:
+	if slot == Slot.DEN and state.capacity(Slot.DEN, work_site(state)) == 0:
 		return {"reason": "Own this den first", "tease": true}
 	if not vehicle.is_empty() and not state.owns_vehicle(vehicle):
 		return {"reason": "Needs a %s" % vehicle, "tease": true}
@@ -103,7 +108,8 @@ func lock(state: GameState) -> Dictionary:
 func blocked_reason(state: GameState) -> String:
 	if once and state.contracts.any(func(deal: Dictionary) -> bool: return deal.job == id):
 		return "This job is already running"
-	if state.used(slot, place) >= state.capacity(slot, place):
+	var site := work_site(state)
+	if state.used(slot, site) >= state.capacity(slot, site):
 		match slot:
 			Slot.STREET: return "You're already on a job"
 			Slot.DEN: return "Every slot in this den is busy"

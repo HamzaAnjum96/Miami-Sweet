@@ -6,21 +6,24 @@ extends Job
 @export var item := "baggie"
 @export var amount := 1
 @export var price_each := 20
+## A mixed order uses these quantities and one negotiated payout.
+@export var order_items: Dictionary[String, int] = {}
+@export var order_price := 0
 ## Rival crew whose turf this is. While they're rattled, you earn more here.
 @export var turf := ""
 @export var turf_bonus := 0.25
 
 
 func kind() -> String:
-	return "DROP" if item == "brick" else "SALE"
+	return "DROP" if order_items.is_empty() and item == "brick" else "SALE"
 
 
 func cost(_state: GameState) -> Dictionary:
-	return {"items": {item: amount}}
+	return {"items": {item: amount} if order_items.is_empty() else order_items.duplicate()}
 
 
 func reward(state: GameState) -> Dictionary:
-	var each := float(price_each)
+	var price := float(price_each * amount if order_items.is_empty() else order_price)
 	if not turf.is_empty() and state.is_pressured(turf):
-		each *= 1.0 + turf_bonus
-	return {"cash": roundi(each * amount)}
+		price *= 1.0 + turf_bonus
+	return {"cash": roundi(price)}

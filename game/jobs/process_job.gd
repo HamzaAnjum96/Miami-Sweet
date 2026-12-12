@@ -8,6 +8,8 @@ extends Job
 @export var input_amount := 1
 @export var output_item := "baggie"
 @export var output_amount := 20
+## When assigned, work uses this owned property's rooms even if the pin moves.
+@export var den_asset: AssetDef
 
 
 func _init() -> void:
@@ -16,6 +18,15 @@ func _init() -> void:
 
 func kind() -> String:
 	return "DEN"
+
+
+func work_site(state: GameState) -> String:
+	if den_asset == null:
+		return super(state)
+	for asset in state.assets:
+		if asset.def == den_asset.id and int(asset.kind) == AssetDef.Kind.DEN:
+			return asset.place
+	return ""
 
 
 func cost(_state: GameState) -> Dictionary:

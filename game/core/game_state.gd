@@ -89,7 +89,7 @@ func capacity(slot: int, place: String) -> int:
 func used(slot: int, place: String) -> int:
 	var n := 0
 	for c in contracts:
-		if int(c.slot) == slot and (slot != Job.Slot.DEN or c.place == place):
+		if int(c.slot) == slot and (slot != Job.Slot.DEN or c.get("work_site", c.place) == place):
 			n += 1
 	return n
 

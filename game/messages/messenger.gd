@@ -42,7 +42,7 @@ func deliver(state: GameState, catalog: Dictionary, now: int) -> Array[Dictionar
 		if not state.flags.get("msg:" + m.id, false) and _due(m, state):
 			_send(state, "msg:" + m.id, m.contact, m.text, m.link, m.link_label, now, fresh)
 	for job in _recommendable(catalog):
-		if not state.flags.get("msg:job:" + job.id, false) and job.lock(state).is_empty():
+		if not state.flags.get("msg:job:" + job.id, false) and _can_recommend(job, state):
 			_send(state, "msg:job:" + job.id, job.contact, pitch(job, state), _job_link(job), _job_label(job), now, fresh)
 	if state.flags.get("done:tut_sale", false):
 		_event_texts(state, catalog, now, fresh)
@@ -89,6 +89,12 @@ func _recommendable(catalog: Dictionary) -> Array[Job]:
 	out.sort_custom(func(a: Job, b: Job) -> bool:
 		return a.min_level < b.min_level or (a.min_level == b.min_level and a.id < b.id))
 	return out
+
+
+## A current mission step can explain its missing tool or property in Maps.
+func _can_recommend(job: Job, state: GameState) -> bool:
+	var locked := job.lock(state)
+	return locked.is_empty() or (job.mission != null and state.level() >= job.min_level and locked.get("tease", false))
 
 
 static func _job_link(job: Job) -> String:
@@ -138,7 +144,7 @@ func _seed(state: GameState, catalog: Dictionary, now: int, fresh: Array[Diction
 		if _due(m, state):
 			state.flags["msg:" + m.id] = true
 	for job in _recommendable(catalog):
-		if job.lock(state).is_empty():
+		if _can_recommend(job, state):
 			state.flags["msg:job:" + job.id] = true
 	_send(state, "msg:new_phone", "lio", "New phone, same number. When new work comes up, you'll hear it here first.",
 		"", "", now, fresh)
