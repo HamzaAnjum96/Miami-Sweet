@@ -1,11 +1,14 @@
 extends SceneTree
 ## Writes the city's outline to build/city.json for tools/pixel_map.py.
 ##   godot --headless --script res://tools/export_city.gd
+## Pass an absolute output path after -- to export outside the project.
 
 const OUT := "res://build/city.json"
 
 
 func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	var output := OUT if args.is_empty() else args[0]
 	var city: CityData = load("res://data/city/miami.tres")
 	var out := {
 		"size": [city.size.x, city.size.y],
@@ -30,11 +33,15 @@ func _initialize() -> void:
 		"places": city.places.map(func(p: PlaceDef) -> Dictionary:
 			return {"id": p.id, "district": p.district, "position": [p.position.x, p.position.y], "icon": p.icon}),
 	}
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build"))
-	var file := FileAccess.open(OUT, FileAccess.WRITE)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output.get_base_dir()))
+	var file := FileAccess.open(output, FileAccess.WRITE)
+	if file == null:
+		printerr("Could not write ", output, ": ", error_string(FileAccess.get_open_error()))
+		quit(1)
+		return
 	file.store_string(JSON.stringify(out))
 	file.close()
-	print("Wrote ", OUT)
+	print("Wrote ", output)
 	quit()
 
 
