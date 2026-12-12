@@ -50,6 +50,9 @@ var _indicator: Button
 var _status_time: Label
 var _status_wallet: Label
 var _overlay := Control.new()
+var _dissolve := ColorRect.new()
+var _dissolve_tween: Tween
+var _pending_swap := Callable()
 var _banner: PanelContainer
 var _banner_title: Label
 var _banner_body: Label
@@ -112,6 +115,15 @@ func _ready() -> void:
 		app.setup(self, id, APP_TITLES[id])
 		app.visible = false
 		apps[id] = app
+	_dissolve.name = "Dissolve"
+	_dissolve.visible = false
+	_dissolve.mouse_filter = Control.MOUSE_FILTER_STOP
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://game/phone/dissolve.gdshader")
+	mat.set_shader_parameter("tint", StreetStyle.NIGHT)
+	_dissolve.material = mat
+	_screens.add_child(_dissolve)
+	_dissolve.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_overlay)
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -165,7 +177,11 @@ func open_app(id: String, payload: Dictionary = {}) -> void:
 		stack.append(id)
 		var previous: Control = home if current == "home" else apps[current]
 		current = id
-		_reveal(app, previous)
+		_transition(func() -> void:
+			app.visible = true
+			app.move_to_front()
+			if previous != _screen(current):
+				previous.visible = false)
 	app.opened(payload)
 	app.refresh(now())
 	_update_chrome()
@@ -208,50 +224,53 @@ func follow(link: String) -> void:
 			open_app(parts[0])
 
 
-func _reveal(app: Control, previous: Control) -> void:
-	app.visible = true
-	app.move_to_front()
+## Swaps screens behind a pixel dissolve: the old screen dithers out to the
+## page colour, the swap happens, the new screen dithers in. Stepped, not
+## smooth, like a sprite. Instant with Reduce motion.
+func _transition(swap: Callable) -> void:
+	if _dissolve_tween and _dissolve_tween.is_valid():
+		_dissolve_tween.kill()
+		if _pending_swap.is_valid():
+			_pending_swap.call()
+		_pending_swap = Callable()
 	if settings.reduce_motion or not is_inside_tree():
-		previous.visible = false
+		swap.call()
+		_dissolve.visible = false
 		return
-	app.pivot_offset = app.size * 0.5
-	app.scale = Vector2(0.94, 0.94)
-	app.modulate.a = 0.0
-	var t := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	t.tween_property(app, "scale", Vector2.ONE, 0.2)
-	t.tween_property(app, "modulate:a", 1.0, 0.16)
-	t.chain().tween_callback(func() -> void:
-		if previous != _screen(current):
-			previous.visible = false)
+	_pending_swap = swap
+	_dissolve.visible = true
+	_dissolve.move_to_front()
+	var mat: ShaderMaterial = _dissolve.material
+	var steps := 6
+	_dissolve_tween = create_tween()
+	for k in range(1, steps + 1):
+		_dissolve_tween.tween_callback(mat.set_shader_parameter.bind("shown", float(k) / steps)).set_delay(0.016)
+	_dissolve_tween.tween_callback(func() -> void:
+		_pending_swap = Callable()
+		swap.call()
+		_dissolve.move_to_front())
+	for k in range(steps - 1, -1, -1):
+		_dissolve_tween.tween_callback(mat.set_shader_parameter.bind("shown", float(k) / steps)).set_delay(0.02)
+	_dissolve_tween.tween_callback(func() -> void: _dissolve.visible = false)
 
 
 func _show(id: String) -> void:
 	var leaving: Control = home if current == "home" else apps[current]
 	var arriving: Control = home if id == "home" else apps[id]
 	current = id
-	arriving.visible = true
-	arriving.modulate.a = 1.0
-	arriving.scale = Vector2.ONE
 	if id != "home":
 		apps[id].refresh(now())
 	else:
 		home.refresh(now())
+	arriving.modulate.a = 1.0
+	arriving.scale = Vector2.ONE
 	if leaving == arriving:
+		arriving.visible = true
 		return
-	if settings.reduce_motion or not is_inside_tree():
-		leaving.visible = false
-	else:
-		leaving.move_to_front()
-		leaving.pivot_offset = leaving.size * 0.5
-		var t := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-		t.tween_property(leaving, "modulate:a", 0.0, 0.14)
-		t.tween_property(leaving, "scale", Vector2(0.96, 0.96), 0.14)
-		t.chain().tween_callback(func() -> void:
-			leaving.visible = leaving == _screen(current)
-			leaving.modulate.a = 1.0
-			leaving.scale = Vector2.ONE)
-	_update_chrome()
-
+	_transition(func() -> void:
+		arriving.visible = true
+		if leaving != _screen(current):
+			leaving.visible = false)
 
 func _screen(id: String) -> Control:
 	return home if id == "home" else apps[id]
@@ -531,20 +550,52 @@ func celebrate(title: String, line: String, color: Color) -> void:
 	small.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	StreetStyle.wrap(small, size.x - 20.0)
 	card.add_child(small)
-	_overlay.add_child(card)
 	card.size = Vector2(size.x - 20.0, 0)
 	card.reset_size()
 	card.position = Vector2(10, floorf(size.y * 0.36))
 	card.pivot_offset = card.size * 0.5
+	# A pixel burst behind the title, four frames: a bright star, a ring of
+	# rays, scattered sparks, then the last few sparks.
+	var frame := {"n": 0}
+	var centre := Vector2(floorf(size.x * 0.5), card.position.y + floorf(big.get_combined_minimum_size().y * 0.5))
+	var burst := Painted.new(func(ci: Control) -> void:
+		var n: int = frame.n
+		var reach: float = [20.0, 48.0, 76.0, 96.0][n]
+		for k in 20:
+			var a := TAU * k / 20.0 + (0.16 if n % 2 else 0.0)
+			# Wide like the title, so the burst shows round its ends.
+			var dir := Vector2(cos(a) * 1.9, sin(a) * 0.9)
+			for d in (3 if n < 2 else 2):
+				var r := reach - d * 12.0
+				if r <= 4.0:
+					continue
+				var side := 6.0 if d == 0 and n < 2 else (4.0 if n < 3 else 2.0)
+				var p := (centre + dir * r).floor() - Vector2(side, side) * 0.5
+				if n < 3 or (k + d) % 3 == 0:
+					ci.draw_rect(Rect2(p, Vector2(side, side)), color if (k + d) % 2 == 0 else StreetStyle.PAPER))
+	burst.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overlay.add_child(burst)
+	burst.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_overlay.add_child(card)
 	var t := create_tween()
 	if not settings.reduce_motion:
 		# Stepped like a sprite: 2x, 1.5x, then rest, with no smoothing between.
 		card.scale = Vector2(2, 2)
-		t.tween_callback(func() -> void: card.scale = Vector2(1.5, 1.5)).set_delay(0.06)
-		t.tween_callback(func() -> void: card.scale = Vector2.ONE).set_delay(0.06)
-	t.tween_interval(1.1)
-	t.tween_property(card, "modulate:a", 0.0, 0.3)
-	t.tween_callback(card.queue_free)
+		for n in range(1, 4):
+			t.tween_callback(func() -> void:
+				frame.n = n
+				burst.queue_redraw()
+				if n == 1:
+					card.scale = Vector2(1.5, 1.5)
+				elif n == 2:
+					card.scale = Vector2.ONE).set_delay(0.06)
+		t.tween_callback(burst.queue_free).set_delay(0.08)
+	else:
+		burst.queue_free()
+	t.tween_interval(1.0)
+	# Fades in two steps rather than smoothly.
+	t.tween_callback(func() -> void: card.modulate.a = 0.5).set_delay(0.12)
+	t.tween_callback(card.queue_free).set_delay(0.12)
 
 
 func _on_cash(from: int, to: int) -> void:
@@ -624,6 +675,9 @@ func _load_settings() -> void:
 func _apply_settings() -> void:
 	if apps.has("maps"):
 		apps["maps"].board.view.reduce_motion = settings.reduce_motion
+	if wallpaper:
+		wallpaper.reduce_motion = settings.reduce_motion
+		wallpaper.queue_redraw()
 
 
 ## Deletes both save slots and starts a new game. Settings are kept.

@@ -339,7 +339,7 @@ def backdrop(width=216, height=520, horizon=300, seed=7, season="") -> Art:
     return art
 
 
-def palm(art: Art, base, crown, fronds, rng, facing=1, lights=False) -> None:
+def palm(art: Art, base, crown, fronds, rng, facing=1, lights=False, sway=0.0) -> None:
     """A backlit palm: a ringed, curving trunk and long drooping fronds whose
     leaflets hang under the spine. Edges facing the sunset catch a pink rim."""
     shape = Art(art.w, art.h)
@@ -353,6 +353,7 @@ def palm(art: Art, base, crown, fronds, rng, facing=1, lights=False) -> None:
         if k % 7 == 0:
             rings.append((int(round(x - thick / 2)), int(y), thick))
     cx, cy = crown
+    fronds = [(angle + sway, length) for angle, length in fronds]
     for angle, length in fronds:
         a = math.radians(angle)
         dx, dy = math.cos(a), -math.sin(a)
@@ -429,15 +430,15 @@ def railing(art: Art, top: int) -> None:
     art.hline(0, art.h - 7, art.w, "#3b2460")
 
 
-def foreground(width=216, height=260, seed=11, season="") -> Art:
+def foreground(width=216, height=260, seed=11, season="", sway=0.0) -> Art:
     rng = seeded(seed)
     art = Art(width, height)
     rail_top = height - 32
     left = [(175, 56), (150, 60), (128, 50), (104, 40), (80, 46), (58, 58), (34, 64), (12, 56), (196, 44)]
     right = [(5, 56), (30, 60), (52, 50), (76, 40), (100, 46), (122, 58), (146, 64), (168, 56), (-16, 44)]
     lights = season == "winter_holidays"
-    palm(art, (24, rail_top + 6), (40, 70), left, rng, facing=1, lights=lights)
-    palm(art, (width - 20, rail_top + 6), (width - 40, 92), right, rng, facing=-1, lights=lights)
+    palm(art, (24, rail_top + 6), (40, 70), left, rng, facing=1, lights=lights, sway=sway)
+    palm(art, (width - 20, rail_top + 6), (width - 40, 92), right, rng, facing=-1, lights=lights, sway=-sway * 0.8)
     railing(art, rail_top)
     if season == "halloween":
         pumpkins(art, rail_top, [40, 92, 150, 186])
@@ -694,11 +695,15 @@ def main() -> None:
     back.save(OUT / "wallpaper_back.png")
     front = foreground()
     front.save(OUT / "wallpaper_front.png")
+    for frame, lean in ((1, 3.0), (2, -3.0)):
+        foreground(sway=lean).save(OUT / f"wallpaper_front_sway{frame}.png")
     for season in ("halloween", "winter_holidays", "fourth_of_july"):
         use_season(season)
         backdrop(season=season).save(OUT / f"wallpaper_back_{season}.png")
         if season != "fourth_of_july":
             foreground(season=season).save(OUT / f"wallpaper_front_{season}.png")
+            for frame, lean in ((1, 3.0), (2, -3.0)):
+                foreground(season=season, sway=lean).save(OUT / f"wallpaper_front_{season}_sway{frame}.png")
     use_season("")
     for name, fn in ICONS.items():
         fn().save(OUT / f"{name}.png")
