@@ -46,10 +46,10 @@ func _run() -> void:
 	for id in ["tut_meet", "tut_pickup", "tut_sale"]:
 		run2.start(id, 10)
 		run2.settle(fresh.contracts[0].uid, 10)
-	await _shot(fresh, 20, Vector2(270, 600), Vector2(400, 1080), 1.0, "tide_pier", OUT + "/map-phone.png", 3)
-	await _shot(fresh, 20, Vector2(270, 600), Vector2(380, 1060), 2.0, "tide_pier", OUT + "/map-phone-close.png", 3)
-	await _shot(mid, 1500, Vector2(270, 600), Vector2(700, 1000), 0.5, "club_azul", OUT + "/map-phone-far.png", 3)
-	await _shot(mid, 1500, Vector2(270, 600), Vector2(830, 1060), 3.0, "club_azul", OUT + "/map-phone-beach.png", 3)
+	await _shot(fresh, 20, Vector2(360, 800), Vector2(400, 1080), 1.0, "tide_pier", OUT + "/map-phone.png", 3)
+	await _shot(fresh, 20, Vector2(360, 800), Vector2(380, 1060), 2.0, "tide_pier", OUT + "/map-phone-close.png", 3)
+	await _shot(mid, 1500, Vector2(360, 800), Vector2(700, 1000), 0.5, "club_azul", OUT + "/map-phone-far.png", 3)
+	await _shot(mid, 1500, Vector2(360, 800), Vector2(830, 1060), 3.0, "club_azul", OUT + "/map-phone-beach.png", 3)
 	quit()
 
 

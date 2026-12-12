@@ -24,87 +24,114 @@ var _event_link := "calendar"
 var _rep_share := 0.0
 
 
+## Room left under the icons for the bay and the boardwalk rail.
+const BOTTOM_GAP := 100
+
+
 func setup(p_phone) -> void:
 	phone = p_phone
 	name = "Home"
-	var column := StreetStyle.column(8)
-	var pad := StreetStyle.margin(column, 8, 6, 8, 6)
+	var column := StreetStyle.column(12)
+	var pad := StreetStyle.margin(column, 14, 8, 14, 0)
 	add_child(pad)
 	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var widget := StreetStyle.column(3)
+	var widget := StreetStyle.column(6)
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", StreetStyle.box(Color(StreetStyle.INK, 0.88), 8, StreetStyle.LINE, 1))
-	card.add_child(StreetStyle.margin(widget, 7, 5, 7, 6))
+	card.name = "Widget"
+	card.add_theme_stylebox_override("panel", StreetStyle.box(Color(StreetStyle.WIDGET, 0.94), 8, StreetStyle.FRAME, 2))
+	card.add_child(StreetStyle.margin(widget, 14, 12, 14, 12))
 	column.add_child(card)
-	var top := StreetStyle.row(5)
+	var top := StreetStyle.row(10)
 	widget.add_child(top)
-	level_label = StreetStyle.kicker("LV 01", StreetStyle.CORAL, 15)
+	level_label = StreetStyle.label("LV 01", 16, StreetStyle.CORAL, StreetStyle.PIXEL)
 	top.add_child(level_label)
 	rep_bar = Painted.new(func(ci: Control) -> void:
-		var r := Rect2(0, floorf(ci.size.y * 0.5) - 1, floorf(ci.size.x), 3)
+		var r := Rect2(0, floorf(ci.size.y * 0.5) - 3, floorf(ci.size.x), 6)
 		ci.draw_rect(r, StreetStyle.SURFACE)
-		ci.draw_rect(Rect2(r.position, Vector2(floorf(r.size.x * _rep_share), r.size.y)), StreetStyle.CORAL), Vector2(30, 8))
+		ci.draw_rect(Rect2(r.position, Vector2(floorf(r.size.x * _rep_share), r.size.y)), StreetStyle.CORAL), Vector2(40, 14))
 	rep_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(rep_bar)
-	rep_label = StreetStyle.label("", 11, StreetStyle.MUTED)
+	rep_label = StreetStyle.label("", 8, StreetStyle.DIM, StreetStyle.PIXEL)
+	rep_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(rep_label)
 	widget.add_child(StreetStyle.kicker("CASH", StreetStyle.MUTED))
-	cash_label = StreetStyle.label("$0", 30, StreetStyle.MINT, StreetStyle.HERO)
+	cash_label = StreetStyle.label("$0", 32, StreetStyle.MINT, StreetStyle.PIXEL)
 	cash_label.name = "Cash"
 	widget.add_child(cash_label)
 	next_button = Button.new()
 	next_button.name = "NextStep"
-	next_button.custom_minimum_size.y = 32
+	next_button.custom_minimum_size.y = 56
 	for look in ["normal", "hover", "pressed", "focus"]:
-		var b := StreetStyle.box(StreetStyle.SURFACE if look != "pressed" else StreetStyle.LINE, 4)
+		var b := StreetStyle.box(StreetStyle.SURFACE if look != "pressed" else StreetStyle.LINE, 8)
 		if look == "focus":
-			b = StreetStyle.box(Color.TRANSPARENT, 4, StreetStyle.MINT, 1)
+			b = StreetStyle.box(Color.TRANSPARENT, 8, StreetStyle.MINT, 1)
 			b.draw_center = false
 		next_button.add_theme_stylebox_override(look, b)
 	next_button.pressed.connect(func() -> void: phone.follow(_next_link))
 	widget.add_child(next_button)
-	var next_row := StreetStyle.row(6)
-	next_button.add_child(StreetStyle.margin(next_row, 6, 0, 6, 0))
+	var next_row := StreetStyle.row(14)
+	next_button.add_child(StreetStyle.margin(next_row, 14, 6, 12, 6))
 	next_row.get_parent().set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	next_row.add_child(StreetStyle.kicker("NEXT", StreetStyle.CORAL))
-	next_label = StreetStyle.label("", 16, StreetStyle.PAPER)
+	var next_tag := StreetStyle.kicker("NEXT", StreetStyle.CORAL)
+	next_tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	next_row.add_child(next_tag)
+	next_label = StreetStyle.label("", 14, Color("#e6dcd5"))
 	next_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	next_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	next_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	next_label.max_lines_visible = 2
 	next_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	next_row.add_child(next_label)
-	next_row.alignment = BoxContainer.ALIGNMENT_CENTER
 
 	event_button = Button.new()
 	event_button.name = "EventStrip"
-	event_button.custom_minimum_size.y = 24
+	event_button.custom_minimum_size.y = 40
 	event_button.pressed.connect(func() -> void: phone.follow(_event_link))
 	column.add_child(event_button)
-	event_label = StreetStyle.label("", 8, StreetStyle.INK, StreetStyle.SMALL)
+	event_label = StreetStyle.label("", 13, StreetStyle.TAN_INK)
 	event_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	event_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	event_button.add_child(StreetStyle.margin(event_label, 6, 0, 6, 0))
+	event_button.add_child(StreetStyle.margin(event_label, 14, 0, 12, 0))
 	event_label.get_parent().set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(spacer)
 	var grid := GridContainer.new()
+	grid.name = "Apps"
 	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 22)
-	grid.add_theme_constant_override("v_separation", 8)
+	grid.add_theme_constant_override("h_separation", 30)
+	grid.add_theme_constant_override("v_separation", 14)
 	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(grid)
 	for app: Array in APPS:
-		var cell := StreetStyle.column(3)
+		var cell := StreetStyle.column(4)
 		var icon := AppIcon.new()
 		icon.setup(app[0], app[1], app[2])
 		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		icon.pressed.connect(func() -> void: phone.open_app(app[0]))
 		cell.add_child(icon)
-		var caption := StreetStyle.outlined(StreetStyle.label(app[1], 8, StreetStyle.PAPER, StreetStyle.SMALL))
+		var caption := StreetStyle.outlined(StreetStyle.label(app[1], 13, StreetStyle.PAPER))
+		caption.add_theme_constant_override("outline_size", 3)
 		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		caption.custom_minimum_size.x = 56
+		caption.custom_minimum_size.x = 76
 		cell.add_child(caption)
 		grid.add_child(cell)
 		icons[app[0]] = icon
+	grid.item_rect_changed.connect(func() -> void: _place_horizon(grid))
+	var gap := Control.new()
+	gap.custom_minimum_size.y = BOTTOM_GAP
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(gap)
+
+
+## Keeps the wallpaper's horizon just under the icons.
+func _place_horizon(grid: Control) -> void:
+	var paper: Control = phone.wallpaper
+	if paper:
+		paper.horizon = grid.get_global_rect().end.y - paper.get_global_rect().position.y + 10.0
 
 
 func refresh(now: int) -> void:
@@ -170,9 +197,8 @@ func _show_event(now: int, on: Array[Dictionary]) -> void:
 	else:
 		event_label.text = "%s  ·  %s  ·  %s" % [e.title.to_upper(), cal.when(int(occ.start), now), cal.where(occ)]
 	for look in ["normal", "hover", "pressed", "focus"]:
-		var b := StreetStyle.box(e.color if live else e.color.darkened(0.2), 4)
-		if look == "focus":
-			b.border_color = StreetStyle.PAPER
-			b.set_border_width_all(1)
+		var tone: Color = e.color if live else e.color.darkened(0.2)
+		var b := StreetStyle.box(tone.darkened(0.08) if look == "pressed" else tone, 8,
+			StreetStyle.PAPER if look == "focus" else Color.TRANSPARENT, 1 if look == "focus" else 0)
 		event_button.add_theme_stylebox_override(look, b)
 	event_button.accessibility_name = event_label.text

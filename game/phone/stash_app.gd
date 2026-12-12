@@ -38,8 +38,8 @@ func refresh(now: int) -> void:
 	var perks: Array = inv.perks.values()
 	perks.sort_custom(func(a: PerkDef, b: PerkDef) -> bool: return a.min_level < b.min_level)
 	for perk: PerkDef in perks:
-		var row := StreetStyle.row(6)
-		var text := StreetStyle.column(1)
+		var row := StreetStyle.row(12)
+		var text := StreetStyle.column(3)
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		text.add_child(StreetStyle.label("%s  %d/%d" % [perk.title, state.rank(perk.id), perk.max_rank], 17))
 		text.add_child(StreetStyle.wrap(StreetStyle.label(perk.effect() + "  ·  " + perk.blurb, 12, StreetStyle.MUTED), width - 140.0))
@@ -47,7 +47,7 @@ func refresh(now: int) -> void:
 		var why := perk.blocked_reason(state)
 		if why.is_empty():
 			var learn := StreetStyle.button("Learn", StreetStyle.CORAL, StreetStyle.INK, 14)
-			learn.custom_minimum_size = Vector2(52, 30)
+			learn.custom_minimum_size = Vector2(72, 40)
 			learn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			var id := perk.id
 			learn.pressed.connect(func() -> void: phone.learn(id))
@@ -94,11 +94,11 @@ func refresh(now: int) -> void:
 ## Shapes as well as colour: a filled block, a dashed block on its way, an
 ## empty outline.
 func _legend() -> Control:
-	var row := StreetStyle.row(5)
+	var row := StreetStyle.row(8)
 	for item in [["held", "Held"], ["incoming", "On the way"], ["empty", "Free"]]:
 		var key: String = item[0]
 		row.add_child(Painted.new(func(ci: Control) -> void:
-			InventoryGrid.paint_key(ci, Rect2(1, 1, 10, 10), key), Vector2(12, 12)))
+			InventoryGrid.paint_key(ci, Rect2(1, floorf(ci.size.y * 0.5) - 7, 14, 14), key), Vector2(16, 18)))
 		row.add_child(StreetStyle.label(item[1], 12, StreetStyle.MUTED))
 	return row
 

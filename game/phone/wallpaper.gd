@@ -1,79 +1,161 @@
 class_name Wallpaper
 extends Control
-## The home screen's wallpaper, drawn in code: a Miami sunset over the bay
-## with the skyline and palms in silhouette. During an event the sky takes
-## the event's colours.
+## The home screen's wallpaper: a pixel-art Miami sunset over the bay, drawn
+## at 2 screen units per art pixel. The sky-and-sea backdrop sits with its
+## horizon just under the app icons; the palms and the boardwalk rail stand
+## at the bottom of the screen. Halloween, the winter holidays and the
+## Fourth of July have their own art; other events tint the sky. Stars
+## twinkle, the palms sway and a car drives along the shore road now and
+## then, unless motion is reduced.
 
-const SKIES := {
-	"": [Color("#1b1430"), Color("#5a2a5e"), Color("#d4587a"), Color("#ffb07a")],
-	"halloween": [Color("#140f22"), Color("#3c1f4f"), Color("#b4472e"), Color("#ff9a3c")],
-	"winter_holidays": [Color("#0f1830"), Color("#26365f"), Color("#4f6aa8"), Color("#9fe3d6")],
-	"valentines": [Color("#1d1230"), Color("#5c2350"), Color("#e2557f"), Color("#ffc0cf")],
+const BACKS := {
+	"": preload("res://assets/pixel/wallpaper_back.png"),
+	"halloween": preload("res://assets/pixel/wallpaper_back_halloween.png"),
+	"winter_holidays": preload("res://assets/pixel/wallpaper_back_winter_holidays.png"),
+	"fourth_of_july": preload("res://assets/pixel/wallpaper_back_fourth_of_july.png"),
 }
+## Each foreground has three frames: still, leaning one way, leaning the other.
+const FRONTS := {
+	"": [preload("res://assets/pixel/wallpaper_front.png"), preload("res://assets/pixel/wallpaper_front_sway1.png"),
+		preload("res://assets/pixel/wallpaper_front_sway2.png")],
+	"halloween": [preload("res://assets/pixel/wallpaper_front_halloween.png"),
+		preload("res://assets/pixel/wallpaper_front_halloween_sway1.png"),
+		preload("res://assets/pixel/wallpaper_front_halloween_sway2.png")],
+	"winter_holidays": [preload("res://assets/pixel/wallpaper_front_winter_holidays.png"),
+		preload("res://assets/pixel/wallpaper_front_winter_holidays_sway1.png"),
+		preload("res://assets/pixel/wallpaper_front_winter_holidays_sway2.png")],
+}
+## The palms' frame order, one step every SWAY_STEP seconds.
+const SWAY := [0, 1, 0, 2]
+const SWAY_STEP := 0.7
+## A car drives along the shore road: how often, how long it takes and how fast.
+const CAR_EVERY := 15.0
+const CAR_SPEED := 24.0
+const CAR := ["..kkkk...", ".kwwkwk..", "tkkkkkkky", ".o....o.."]
+## The horizon's row in the backdrop art.
+const HORIZON_ROW := 300
+const SCALE := 2
 
-## Event id that colours the sky, or "" for the usual sunset.
+## Event id that sets the scene, or "" for the usual sunset.
 var season := "":
 	set(value):
 		if value != season:
 			season = value
+			_pick()
 			queue_redraw()
+## Where the horizon sits on screen, in this control's units; -1 puts it
+## two thirds of the way down.
+var horizon := -1.0:
+	set(value):
+		if not is_equal_approx(value, horizon):
+			horizon = value
+			queue_redraw()
+var reduce_motion := false
+var _back: Texture2D
+var _fronts: Array
+var _sky := Color()
+var _deep := Color()
+var _twinkle := 0
+var _clock := 0.0
+var _time := 0.0
+var _sway := 0
+var _car_x := -1000.0
+static var _edges := {}
+static var _car: ImageTexture
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pick()
+
+
+func _pick() -> void:
+	_back = BACKS.get(season, BACKS[""])
+	_fronts = FRONTS.get(season, FRONTS[""])
+	# The colours above and below the art, read once from its top and bottom rows.
+	if not _edges.has(_back):
+		var img := _back.get_image()
+		if img.is_compressed():
+			img.decompress()
+		_edges[_back] = [img.get_pixel(0, 0), img.get_pixel(0, img.get_height() - 1)]
+	_sky = _edges[_back][0]
+	_deep = _edges[_back][1]
+
+
+func _process(delta: float) -> void:
+	if reduce_motion or not is_visible_in_tree():
+		return
+	_time += delta
+	var dirty := false
+	_clock += delta
+	if _clock >= 0.6:
+		_clock = 0.0
+		_twinkle += 1
+		dirty = true
+	var sway := int(_time / SWAY_STEP) % SWAY.size()
+	if sway != _sway:
+		_sway = sway
+		dirty = true
+	# The car moves in whole art pixels, so it steps like a sprite.
+	var t := fmod(_time, CAR_EVERY)
+	var car_x := floorf(t * CAR_SPEED) * SCALE - CAR[0].length() * SCALE
+	if car_x > size.x:
+		car_x = -1000.0
+	if car_x != _car_x:
+		_car_x = car_x
+		dirty = true
+	if dirty:
+		queue_redraw()
 
 
 func _draw() -> void:
 	var w := size.x
 	var h := size.y
-	var sky: Array = SKIES.get(season, SKIES[""])
-	var horizon := h * 0.68
-	var bands := [0.0, 0.42, 0.78, 1.0]
-	for k in 3:
-		var y0: float = horizon * bands[k]
-		var y1: float = horizon * bands[k + 1]
-		draw_polygon(PackedVector2Array([Vector2(0, y0), Vector2(w, y0), Vector2(w, y1), Vector2(0, y1)]),
-			PackedColorArray([sky[k], sky[k], sky[k + 1], sky[k + 1]]))
-	# The sun, striped like the logo, sinking behind the skyline.
-	var sun := Vector2(w * 0.62, horizon - 6).floor()
-	draw_circle(sun, w * 0.2, Color(sky[3], 0.35), true, -1.0, false)
-	draw_circle(sun, w * 0.15, Color(sky[3], 0.95), true, -1.0, false)
-	for k in 4:
-		var y := sun.y - w * 0.02 - k * w * 0.032
-		draw_rect(Rect2(sun.x - w * 0.16, y, w * 0.32, 2.0 + k * 0.6), sky[2])
-	# Water below the horizon with the sun's reflection.
-	draw_rect(Rect2(0, horizon, w, h - horizon), Color("#130f25"))
-	for k in 9:
-		var y := horizon + 8 + k * 9.0
-		var half := w * (0.13 - k * 0.011)
-		draw_rect(Rect2(sun.x - half, y, half * 2.0, 2.0), Color(sky[3], 0.5 - k * 0.045))
-	# Skyline: towers left of centre, low blocks to the right.
-	var x := 0.0
-	var k := 0
-	while x < w:
-		var bw := 14.0 + float((k * 37) % 19)
-		var bh := 20.0 + float((k * 53) % 70) * (1.6 if x < w * 0.45 else 0.55)
-		draw_rect(Rect2(x, horizon - bh, bw - 2.0, bh), Color("#120d22"))
-		var lit := (k * 7) % 5
-		for f in floori(bh / 9.0):
-			if (f + lit) % 3 == 0:
-				draw_rect(Rect2(x + 3, horizon - bh + 5 + f * 9.0, 2, 2), Color("#ffd59d", 0.7))
-		x += bw
-		k += 1
-	for side in [Vector2(w * 0.07, h * 0.95), Vector2(w * 0.93, h * 0.9)]:
-		_palm(side, h * 0.32)
-	if season == "winter_holidays":
-		for n in 18:
-			var p := Vector2(w * (n + 0.5) / 18.0, h * 0.08 + sin(n * 0.9) * 10.0)
-			draw_circle(p, 2.4, [Color("#ff9f89"), Color("#85e6cd"), Color("#ffd59d")][n % 3], true, -1.0, false)
+	var line := floorf(horizon if horizon >= 0.0 else h * 0.66)
+	var back := _back.get_size() * SCALE
+	var x := floorf((w - back.x) * 0.5)
+	var y := line - HORIZON_ROW * SCALE
+	draw_rect(Rect2(0, 0, w, maxf(0.0, y + 2)), _sky)
+	draw_rect(Rect2(0, y + back.y - 2, w, maxf(0.0, h - (y + back.y - 2))), _deep)
+	draw_texture_rect(_back, Rect2(x, y, back.x, back.y), false, _tint())
+	if not reduce_motion:
+		_stars(x, y)
+		if _car_x > -500.0:
+			draw_texture_rect(_car_texture(), Rect2(_car_x, line - CAR.size() * SCALE, CAR[0].length() * SCALE, CAR.size() * SCALE), false)
+	var front_tex: Texture2D = _fronts[0 if reduce_motion else SWAY[_sway]]
+	var front := front_tex.get_size() * SCALE
+	draw_texture_rect(front_tex, Rect2(floorf((w - front.x) * 0.5), h - front.y, front.x, front.y), false)
 
 
-func _palm(base: Vector2, height: float) -> void:
-	var ink := Color("#0c0918")
-	var top := base + Vector2(height * 0.18, -height)
-	draw_polyline(PackedVector2Array([base, base.lerp(top, 0.5) + Vector2(-height * 0.05, 0), top]), ink, 4.0, false)
-	for k in 7:
-		var a := -PI * 0.5 + (k - 3) * 0.48
-		var tip := top + Vector2.from_angle(a) * height * 0.34 + Vector2(0, height * 0.12)
-		var mid := top.lerp(tip, 0.5) + Vector2.from_angle(a - 0.6) * height * 0.05
-		draw_polyline(PackedVector2Array([top, mid, tip]), ink, 3.0, false)
+static func _car_texture() -> ImageTexture:
+	if _car == null:
+		var colours := {"k": Color("#ff6f8a"), "w": Color("#9fe8ff"), "y": Color("#fff5a0"), "t": Color("#ff3a4a"), "o": Color("#120a20")}
+		var img := Image.create_empty(CAR[0].length(), CAR.size(), false, Image.FORMAT_RGBA8)
+		img.fill(Color(0, 0, 0, 0))
+		for y in CAR.size():
+			for x in CAR[y].length():
+				var ch: String = CAR[y][x]
+				if colours.has(ch):
+					img.set_pixel(x, y, colours[ch])
+		_car = ImageTexture.create_from_image(img)
+	return _car
+
+
+## A few stars blink in turn, never more than a handful at once.
+func _stars(x: float, y: float) -> void:
+	for k in 6:
+		var seed := (k * 7919 + (_twinkle / 3) * 104729) % 9973
+		var sx := x + float(seed % 216) * SCALE
+		var sy := y + float((seed / 216) % 150) * SCALE
+		if (_twinkle + k) % 4 == 0:
+			draw_rect(Rect2(sx, sy, SCALE, SCALE), Color(1, 0.96, 0.91, 0.9))
+
+
+## Events without their own art tint the usual sunset.
+func _tint() -> Color:
+	match season:
+		"valentines":
+			return Color(1.0, 0.86, 0.92)
+		"spring_break":
+			return Color(0.92, 1.0, 0.96)
+	return Color.WHITE

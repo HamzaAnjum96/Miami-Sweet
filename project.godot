@@ -10,11 +10,11 @@ boot_splash/bg_color=Color(0.067, 0.059, 0.118, 1)
 boot_splash/show_image=false
 
 [display]
-window/size/viewport_width=270
-window/size/viewport_height=480
-window/size/window_width_override=540
-window/size/window_height_override=1080
-window/stretch/mode="viewport"
+window/size/viewport_width=360
+window/size/viewport_height=640
+window/size/window_width_override=720
+window/size/window_height_override=1600
+window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/stretch/scale_mode="integer"
 window/handheld/orientation=1
@@ -30,4 +30,4 @@ renderer/rendering_method.mobile="gl_compatibility"
 textures/canvas_textures/default_texture_filter=0
 2d/snap/snap_2d_transforms_to_pixel=true
 2d/snap/snap_2d_vertices_to_pixel=true
-environment/defaults/default_clear_color=Color(0.063, 0.059, 0.11, 1)
+environment/defaults/default_clear_color=Color(0.09, 0.078, 0.145, 1)

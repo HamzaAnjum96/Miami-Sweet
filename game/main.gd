@@ -46,9 +46,13 @@ var banner_text := ""
 var _safe := MarginContainer.new()
 var _screens := Control.new()
 var _status_bar := PanelContainer.new()
+var _indicator: Button
 var _status_time: Label
 var _status_wallet: Label
 var _overlay := Control.new()
+var _dissolve := ColorRect.new()
+var _dissolve_tween: Tween
+var _pending_swap := Callable()
 var _banner: PanelContainer
 var _banner_title: Label
 var _banner_body: Label
@@ -57,6 +61,7 @@ var _banner_tween: Tween
 var _banner_badge: Painted
 var _banner_tint := Color.WHITE
 var _banner_initial := ""
+var _banner_face: Texture2D
 var _shown_cash := 0
 var _wallet_tween: Tween
 var _last_second := -1
@@ -65,17 +70,13 @@ var _next_tick := 0
 
 
 func _enter_tree() -> void:
-	# Everything, dialogs and previews included, uses the pixel body font
-	# unless it says otherwise. Set here so it applies before any child is built.
-	var base := ThemeDB.get_default_theme()
-	base.default_font = StreetStyle.BODY
-	base.default_font_size = StreetStyle.BODY_SIZE
+	# Everything, dialogs and previews included, uses the kit's body font,
+	# scroll bars and dialog look. Set here so it applies before any child is built.
+	StreetStyle.dress(ThemeDB.get_default_theme())
 
 
 func _ready() -> void:
 	get_tree().quit_on_go_back = false
-	get_window().size_changed.connect(_fit_canvas)
-	_fit_canvas()
 	catalog = Catalog.load_jobs()
 	calendar = EventCalendar.shared()
 	store = SaveStore.new(save_dir)
@@ -114,6 +115,15 @@ func _ready() -> void:
 		app.setup(self, id, APP_TITLES[id])
 		app.visible = false
 		apps[id] = app
+	_dissolve.name = "Dissolve"
+	_dissolve.visible = false
+	_dissolve.mouse_filter = Control.MOUSE_FILTER_STOP
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://game/phone/dissolve.gdshader")
+	mat.set_shader_parameter("tint", StreetStyle.NIGHT)
+	_dissolve.material = mat
+	_screens.add_child(_dissolve)
+	_dissolve.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_overlay)
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -125,19 +135,6 @@ func _ready() -> void:
 	state.clock = now()
 	runner.tick(now())
 	refresh()
-
-
-## Keeps the pixel canvas 240 to 300 wide by picking a whole-number scale
-## for this screen: 3x on a 720 px-wide phone, 4x at 1080, 5x at 1440.
-func _fit_canvas() -> void:
-	var window := get_window()
-	if window.content_scale_mode != Window.CONTENT_SCALE_MODE_VIEWPORT:
-		return
-	var real := DisplayServer.window_get_size()
-	if real.x <= 0 or real.y <= 0:
-		return
-	var factor := maxi(1, roundi(real.x / 270.0))
-	window.content_scale_size = Vector2i(real.x / factor, real.y / factor)
 
 
 func now() -> int:
@@ -180,7 +177,11 @@ func open_app(id: String, payload: Dictionary = {}) -> void:
 		stack.append(id)
 		var previous: Control = home if current == "home" else apps[current]
 		current = id
-		_reveal(app, previous)
+		_transition(func() -> void:
+			app.visible = true
+			app.move_to_front()
+			if previous != _screen(current):
+				previous.visible = false)
 	app.opened(payload)
 	app.refresh(now())
 	_update_chrome()
@@ -223,57 +224,63 @@ func follow(link: String) -> void:
 			open_app(parts[0])
 
 
-func _reveal(app: Control, previous: Control) -> void:
-	app.visible = true
-	app.move_to_front()
+## Swaps screens behind a pixel dissolve: the old screen dithers out to the
+## page colour, the swap happens, the new screen dithers in. Stepped, not
+## smooth, like a sprite. Instant with Reduce motion.
+func _transition(swap: Callable) -> void:
+	if _dissolve_tween and _dissolve_tween.is_valid():
+		_dissolve_tween.kill()
+		if _pending_swap.is_valid():
+			_pending_swap.call()
+		_pending_swap = Callable()
 	if settings.reduce_motion or not is_inside_tree():
-		previous.visible = false
+		swap.call()
+		_dissolve.visible = false
 		return
-	app.pivot_offset = app.size * 0.5
-	app.scale = Vector2(0.94, 0.94)
-	app.modulate.a = 0.0
-	var t := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	t.tween_property(app, "scale", Vector2.ONE, 0.2)
-	t.tween_property(app, "modulate:a", 1.0, 0.16)
-	t.chain().tween_callback(func() -> void:
-		if previous != _screen(current):
-			previous.visible = false)
+	_pending_swap = swap
+	_dissolve.visible = true
+	_dissolve.move_to_front()
+	var mat: ShaderMaterial = _dissolve.material
+	var steps := 6
+	_dissolve_tween = create_tween()
+	for k in range(1, steps + 1):
+		_dissolve_tween.tween_callback(mat.set_shader_parameter.bind("shown", float(k) / steps)).set_delay(0.016)
+	_dissolve_tween.tween_callback(func() -> void:
+		_pending_swap = Callable()
+		swap.call()
+		_dissolve.move_to_front())
+	for k in range(steps - 1, -1, -1):
+		_dissolve_tween.tween_callback(mat.set_shader_parameter.bind("shown", float(k) / steps)).set_delay(0.02)
+	_dissolve_tween.tween_callback(func() -> void: _dissolve.visible = false)
 
 
 func _show(id: String) -> void:
 	var leaving: Control = home if current == "home" else apps[current]
 	var arriving: Control = home if id == "home" else apps[id]
 	current = id
-	arriving.visible = true
-	arriving.modulate.a = 1.0
-	arriving.scale = Vector2.ONE
 	if id != "home":
 		apps[id].refresh(now())
 	else:
 		home.refresh(now())
+	arriving.modulate.a = 1.0
+	arriving.scale = Vector2.ONE
 	if leaving == arriving:
+		arriving.visible = true
 		return
-	if settings.reduce_motion or not is_inside_tree():
-		leaving.visible = false
-	else:
-		leaving.move_to_front()
-		leaving.pivot_offset = leaving.size * 0.5
-		var t := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-		t.tween_property(leaving, "modulate:a", 0.0, 0.14)
-		t.tween_property(leaving, "scale", Vector2(0.96, 0.96), 0.14)
-		t.chain().tween_callback(func() -> void:
-			leaving.visible = leaving == _screen(current)
-			leaving.modulate.a = 1.0
-			leaving.scale = Vector2.ONE)
-	_update_chrome()
-
+	_transition(func() -> void:
+		arriving.visible = true
+		if leaving != _screen(current):
+			leaving.visible = false)
 
 func _screen(id: String) -> Control:
 	return home if id == "home" else apps[id]
 
 
 func _update_chrome() -> void:
-	_status_bar.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.INK if current != "home" else Color.TRANSPARENT))
+	_status_bar.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.NIGHT if current != "home" else Color.TRANSPARENT))
+	# Inside an app the strip under it is plain, so the wallpaper's rail never shows.
+	for look in ["normal", "hover", "pressed"]:
+		_indicator.add_theme_stylebox_override(look, StreetStyle.box(StreetStyle.NIGHT) if current != "home" else StyleBoxEmpty.new())
 
 
 ## What to do next, for the home widget and the map: {text, link, place}.
@@ -384,30 +391,35 @@ func _process(_delta: float) -> void:
 func _build_status(column: VBoxContainer) -> void:
 	_status_bar.name = "StatusBar"
 	column.add_child(_status_bar)
-	var row := StreetStyle.row(5)
-	_status_bar.add_child(StreetStyle.margin(row, 8, 3, 7, 3))
-	_status_time = StreetStyle.label("", 8, StreetStyle.PAPER, StreetStyle.SMALL)
+	var row := StreetStyle.row(8)
+	_status_bar.add_child(StreetStyle.margin(row, 16, 6, 14, 4))
+	_status_time = StreetStyle.label("", 13, StreetStyle.PAPER, StreetStyle.BODY_MEDIUM)
 	_status_time.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_status_time)
-	_status_wallet = StreetStyle.label("", 8, StreetStyle.MINT, StreetStyle.SMALL)
+	_status_wallet = StreetStyle.label("", 18, StreetStyle.MINT, StreetStyle.DISPLAY)
+	_status_wallet.add_theme_font_size_override("font_size", 17)
 	_status_wallet.name = "Wallet"
 	row.add_child(_status_wallet)
-	row.add_child(Painted.new(func(ci: Control) -> void:
+	var signal_bars := Painted.new(func(ci: Control) -> void:
+		var base := floorf(ci.size.y * 0.5) + 5
 		for k in 4:
-			var h := 2 + k * 2
-			ci.draw_rect(Rect2(k * 3, 8 - h, 2, h), StreetStyle.PAPER), Vector2(11, 8)))
-	row.add_child(Painted.new(func(ci: Control) -> void:
-		ci.draw_rect(Rect2(0, 1, 12, 7), StreetStyle.PAPER)
-		ci.draw_rect(Rect2(1, 2, 10, 5), StreetStyle.INK)
-		ci.draw_rect(Rect2(2, 3, 6, 3), StreetStyle.MINT)
-		ci.draw_rect(Rect2(12, 3, 1, 3), StreetStyle.PAPER), Vector2(13, 8)))
+			var h := 4 + k * 2
+			ci.draw_rect(Rect2(k * 4, base - h, 3, h), StreetStyle.PAPER), Vector2(15, 18))
+	row.add_child(signal_bars)
+	var battery := Painted.new(func(ci: Control) -> void:
+		var top := floorf(ci.size.y * 0.5) - 5
+		ci.draw_rect(Rect2(0, top, 20, 10), StreetStyle.PAPER)
+		ci.draw_rect(Rect2(1, top + 1, 18, 8), StreetStyle.INK)
+		ci.draw_rect(Rect2(2, top + 2, 15, 6), StreetStyle.PAPER)
+		ci.draw_rect(Rect2(20, top + 3, 2, 4), StreetStyle.PAPER), Vector2(22, 18))
+	row.add_child(battery)
 
 
 func _build_indicator(column: VBoxContainer) -> void:
 	var bar := Button.new()
+	_indicator = bar
 	bar.name = "HomeIndicator"
-	bar.flat = true
-	bar.custom_minimum_size.y = 14
+	bar.custom_minimum_size.y = 20
 	bar.accessibility_name = "Home"
 	bar.focus_mode = Control.FOCUS_NONE
 	for look in ["normal", "hover", "pressed"]:
@@ -418,8 +430,10 @@ func _build_indicator(column: VBoxContainer) -> void:
 			go_home())
 	column.add_child(bar)
 	var line := Painted.new(func(ci: Control) -> void:
-		var w := 60.0
-		ci.draw_rect(Rect2(floorf((ci.size.x - w) * 0.5), floorf(ci.size.y * 0.5) - 1, w, 3), Color(StreetStyle.PAPER, 0.8)))
+		var w := 120.0
+		var r := Rect2(floorf((ci.size.x - w) * 0.5), floorf(ci.size.y * 0.5) - 2, w, 4)
+		ci.draw_rect(r.grow_individual(-1, 0, -1, 0), StreetStyle.HOME_BAR)
+		ci.draw_rect(Rect2(r.position.x, r.position.y + 1, w, 2), StreetStyle.HOME_BAR))
 	bar.add_child(line)
 	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
@@ -446,30 +460,33 @@ func _safe_area() -> void:
 func _build_banner() -> void:
 	_banner = PanelContainer.new()
 	_banner.name = "Banner"
-	_banner.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.SURFACE, 8, StreetStyle.LINE, 1))
+	_banner.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.SURFACE, 8, StreetStyle.FRAME, 1))
 	_banner.mouse_filter = Control.MOUSE_FILTER_STOP
 	_banner.visible = false
 	_overlay.add_child(_banner)
-	var row := StreetStyle.row(6)
-	_banner.add_child(StreetStyle.margin(row, 5, 4, 6, 4))
+	var row := StreetStyle.row(10)
+	_banner.add_child(StreetStyle.margin(row, 10, 8, 12, 8))
 	_banner_badge = Painted.new(func(ci: Control) -> void:
 		var c := (ci.size * 0.5).floor()
-		PinLayer.disc(ci, c, 8, _banner_tint)
+		if _banner_face:
+			ci.draw_texture_rect(_banner_face, Rect2(c - Vector2(16, 16), Vector2(32, 32)), false)
+			return
+		PinLayer.disc(ci, c, 15, _banner_tint)
 		if _banner_initial.is_empty():
-			ci.draw_texture(StreetStyle.ICONS["check"], c - Vector2(3, 3), StreetStyle.INK)
+			ci.draw_texture_rect(StreetStyle.ICONS["check"], Rect2(c - Vector2(7, 6), Vector2(14, 12)), false, StreetStyle.INK)
 		else:
-			var f: Font = StreetStyle.SMALL
-			var w := f.get_string_size(_banner_initial, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-			ci.draw_string(f, Vector2(floorf(c.x - w * 0.5) + 1, c.y + 4), _banner_initial, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, StreetStyle.INK),
-		Vector2(18, 18))
+			var f: Font = StreetStyle.PIXEL
+			var w := f.get_string_size(_banner_initial, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+			ci.draw_string(f, Vector2(floorf(c.x - w * 0.5) + 2, c.y + 8), _banner_initial, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, StreetStyle.INK),
+		Vector2(32, 32))
 	_banner_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_banner_badge)
-	var text := StreetStyle.column(2)
+	var text := StreetStyle.column(3)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(text)
 	_banner_title = StreetStyle.kicker("", StreetStyle.CORAL)
 	text.add_child(_banner_title)
-	_banner_body = StreetStyle.label("", 16, StreetStyle.PAPER)
+	_banner_body = StreetStyle.label("", 14, StreetStyle.PAPER)
 	_banner_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_banner_body.max_lines_visible = 2
 	text.add_child(_banner_body)
@@ -481,12 +498,13 @@ func _build_banner() -> void:
 
 
 ## A notification sliding down from the top. Tap it to follow its link.
-func banner(title: String, body: String, link := "", tint: Color = StreetStyle.MINT, initial := "") -> void:
+func banner(title: String, body: String, link := "", tint: Color = StreetStyle.MINT, initial := "", face: Texture2D = null) -> void:
 	banner_text = body
 	if not settings.banners:
 		return
 	_banner_tint = tint
 	_banner_initial = initial
+	_banner_face = face
 	_banner_badge.queue_redraw()
 	_banner_title.text = title.to_upper()
 	_banner_body.text = body
@@ -511,10 +529,10 @@ func banner(title: String, body: String, link := "", tint: Color = StreetStyle.M
 
 ## Sizes the banner to the screen, when it shows and whenever the screen changes.
 func _fit_banner() -> void:
-	var width := minf(size.x - 10.0, 280.0)
+	var width := minf(size.x - 16.0, 380.0)
 	_banner.custom_minimum_size.x = width
-	_banner_body.custom_minimum_size.x = width - 37.0
-	_banner_body.size.x = width - 37.0
+	_banner_body.custom_minimum_size.x = width - 64.0
+	_banner_body.size.x = width - 64.0
 	_banner.reset_size()
 	_banner.position.x = floorf((size.x - width) * 0.5)
 
@@ -532,20 +550,52 @@ func celebrate(title: String, line: String, color: Color) -> void:
 	small.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	StreetStyle.wrap(small, size.x - 20.0)
 	card.add_child(small)
-	_overlay.add_child(card)
 	card.size = Vector2(size.x - 20.0, 0)
 	card.reset_size()
 	card.position = Vector2(10, floorf(size.y * 0.36))
 	card.pivot_offset = card.size * 0.5
+	# A pixel burst behind the title, four frames: a bright star, a ring of
+	# rays, scattered sparks, then the last few sparks.
+	var frame := {"n": 0}
+	var centre := Vector2(floorf(size.x * 0.5), card.position.y + floorf(big.get_combined_minimum_size().y * 0.5))
+	var burst := Painted.new(func(ci: Control) -> void:
+		var n: int = frame.n
+		var reach: float = [20.0, 48.0, 76.0, 96.0][n]
+		for k in 20:
+			var a := TAU * k / 20.0 + (0.16 if n % 2 else 0.0)
+			# Wide like the title, so the burst shows round its ends.
+			var dir := Vector2(cos(a) * 1.9, sin(a) * 0.9)
+			for d in (3 if n < 2 else 2):
+				var r := reach - d * 12.0
+				if r <= 4.0:
+					continue
+				var side := 6.0 if d == 0 and n < 2 else (4.0 if n < 3 else 2.0)
+				var p := (centre + dir * r).floor() - Vector2(side, side) * 0.5
+				if n < 3 or (k + d) % 3 == 0:
+					ci.draw_rect(Rect2(p, Vector2(side, side)), color if (k + d) % 2 == 0 else StreetStyle.PAPER))
+	burst.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_overlay.add_child(burst)
+	burst.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_overlay.add_child(card)
 	var t := create_tween()
 	if not settings.reduce_motion:
 		# Stepped like a sprite: 2x, 1.5x, then rest, with no smoothing between.
 		card.scale = Vector2(2, 2)
-		t.tween_callback(func() -> void: card.scale = Vector2(1.5, 1.5)).set_delay(0.06)
-		t.tween_callback(func() -> void: card.scale = Vector2.ONE).set_delay(0.06)
-	t.tween_interval(1.1)
-	t.tween_property(card, "modulate:a", 0.0, 0.3)
-	t.tween_callback(card.queue_free)
+		for n in range(1, 4):
+			t.tween_callback(func() -> void:
+				frame.n = n
+				burst.queue_redraw()
+				if n == 1:
+					card.scale = Vector2(1.5, 1.5)
+				elif n == 2:
+					card.scale = Vector2.ONE).set_delay(0.06)
+		t.tween_callback(burst.queue_free).set_delay(0.08)
+	else:
+		burst.queue_free()
+	t.tween_interval(1.0)
+	# Fades in two steps rather than smoothly.
+	t.tween_callback(func() -> void: card.modulate.a = 0.5).set_delay(0.12)
+	t.tween_callback(card.queue_free).set_delay(0.12)
 
 
 func _on_cash(from: int, to: int) -> void:
@@ -600,7 +650,8 @@ func _on_texts(texts: Array) -> void:
 	if current == "messages" and apps["messages"].thread == last.contact:
 		return
 	banner(who.title if who else "Messages", last.text, "messages:" + str(last.contact),
-		who.color if who else StreetStyle.PINK, who.title.left(1) if who else "")
+		who.color if who else StreetStyle.PINK, who.title.left(1) if who else "",
+		StreetStyle.PORTRAITS.get(who.id) if who else null)
 
 
 # ---------------------------------------------------------------- settings
@@ -624,6 +675,9 @@ func _load_settings() -> void:
 func _apply_settings() -> void:
 	if apps.has("maps"):
 		apps["maps"].board.view.reduce_motion = settings.reduce_motion
+	if wallpaper:
+		wallpaper.reduce_motion = settings.reduce_motion
+		wallpaper.queue_redraw()
 
 
 ## Deletes both save slots and starts a new game. Settings are kept.

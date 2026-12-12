@@ -72,21 +72,23 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 	var district := city.district(place.district) if place else null
 	var asset := job.asset
 	var chosen := job.id == highlight
-	var content := StreetStyle.column(6)
+	var content := StreetStyle.column(8)
 	var card := PanelContainer.new()
 	card.name = "Listing_" + job.id
 	card.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.PANEL, 8,
-		StreetStyle.CORAL if chosen else StreetStyle.LINE, 2 if chosen else 1))
-	card.add_child(StreetStyle.margin(content, 6, 5, 6, 6))
+		StreetStyle.CORAL if chosen else StreetStyle.LINE, 2))
+	card.add_child(StreetStyle.margin(content, 12, 12, 12, 12))
 	content.add_child(_art(asset, chosen))
-	var title_row := StreetStyle.row(4)
-	var name_label := StreetStyle.label(asset.title, 24, StreetStyle.PAPER, StreetStyle.DISPLAY)
+	var title_row := StreetStyle.row(8)
+	var name_label := StreetStyle.label(asset.title, 20, StreetStyle.PAPER, StreetStyle.DISPLAY)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# Long names wrap so the price keeps its place on a narrow phone.
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_row.add_child(name_label)
 	var affordable := state.cash >= job.price
-	title_row.add_child(StreetStyle.label(StreetStyle.money(job.price), 24, StreetStyle.MINT if affordable else StreetStyle.PAPER, StreetStyle.DISPLAY))
+	var price := StreetStyle.label(StreetStyle.money(job.price), 20, StreetStyle.MINT if affordable else StreetStyle.PAPER, StreetStyle.DISPLAY)
+	price.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	title_row.add_child(price)
 	content.add_child(title_row)
 	content.add_child(StreetStyle.wrap(StreetStyle.label("%s  ·  %s" % [district.title if district else "", place.title if place else ""],
 		13, StreetStyle.MUTED), text_width() - 24.0))
@@ -98,13 +100,13 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 	if not asset.inventory_effect().is_empty():
 		features.append(asset.inventory_effect())
 	features.append("closing takes " + Ledger.duration(job.seconds))
-	content.add_child(StreetStyle.wrap(StreetStyle.label("  ·  ".join(features), 13, StreetStyle.PAPER), text_width() - 24.0))
+	content.add_child(StreetStyle.wrap(StreetStyle.label("  ·  ".join(features), 14, StreetStyle.PAPER), text_width() - 24.0))
 
 	var deal := {}
 	for c in state.contracts:
 		if c.job == job.id:
 			deal = c
-	var actions := StreetStyle.row(4)
+	var actions := StreetStyle.row(10)
 	content.add_child(actions)
 	var main: Button
 	if state.owns_def(asset.id) and job.once:
@@ -138,12 +140,12 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 			main = StreetStyle.button("Locked  ·  " + why if why.begins_with("Reach") else why, StreetStyle.SURFACE, StreetStyle.MUTED, 15)
 			main.disabled = true
 	if main:
-		main.custom_minimum_size.y = 32
+		main.custom_minimum_size.y = 44
 		main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		actions.add_child(main)
 		buy_buttons[job.id] = main
 	var on_map := StreetStyle.pill("Map", StreetStyle.PAPER, StreetStyle.PAPER, 13, true)
-	on_map.custom_minimum_size = Vector2(40, 32)
+	on_map.custom_minimum_size = Vector2(72, 44)
 	on_map.accessibility_name = "Show %s on the map" % asset.title
 	var place_id := job.place
 	on_map.pressed.connect(func() -> void: phone.follow("maps:" + place_id))
@@ -151,46 +153,23 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 	return card
 
 
-## A little drawing of the property: a block of flats for a den, a roller
-## door for a garage, against an evening sky.
+## The property's picture: a sunset scene drawn in pixels, with a FROM MAPS
+## tag when Maps sent you here.
 func _art(asset: AssetDef, chosen: bool) -> Control:
-	var is_den := asset.kind == AssetDef.Kind.DEN
-	var tall := asset.capacity
-	return Painted.new(func(ci: Control) -> void:
-		var w := floorf(ci.size.x)
-		var h := floorf(ci.size.y)
-		var bands := [Color("#2a1846"), Color("#4a2058"), Color("#8a2f66"), Color("#d4587a"), Color("#ff9f6b")]
-		for k in bands.size():
-			ci.draw_rect(Rect2(0, floorf(h * 0.8 * k / bands.size()), w, ceilf(h * 0.8 / bands.size())), bands[k])
-		PinLayer.disc(ci, Vector2(floorf(w * 0.78), floorf(h * 0.66)), int(h * 0.2), Color("#ffc37a"))
-		for k in 3:
-			ci.draw_rect(Rect2(floorf(w * 0.78) - h * 0.2, floorf(h * 0.6) + k * 3, h * 0.4 + 1, 1), Color("#d4587a"))
-		ci.draw_rect(Rect2(0, floorf(h * 0.8), w, h - floorf(h * 0.8)), Color("#160f2a"))
-		var base := floorf(h * 0.8)
-		if is_den:
-			var bw := floorf(w * (0.24 + 0.05 * tall))
-			var bh := floorf(h * (0.36 + 0.1 * tall))
-			var x := floorf(w * 0.12)
-			ci.draw_rect(Rect2(x, base - bh, bw, bh), Color("#241c35"))
-			ci.draw_rect(Rect2(x, base - bh, bw, 1), Color("#4a3d73"))
-			for row in floori((bh - 4) / 4.0):
-				for col in floori((bw - 3) / 4.0):
-					var lit := (row * 3 + col * 5) % 4 != 0
-					ci.draw_rect(Rect2(x + 3 + col * 4, base - bh + 3 + row * 4, 2, 2),
-						Color("#ffd38c") if lit else Color("#3a2d52"))
-		else:
-			var gw := floorf(w * 0.42)
-			var x := floorf(w * 0.1)
-			ci.draw_rect(Rect2(x, floorf(h * 0.36), gw, base - floorf(h * 0.36)), Color("#241c35"))
-			var door_w := floorf((gw - 4) / tall)
-			for k in tall:
-				var door := Rect2(x + 2 + k * door_w, floorf(h * 0.5), door_w - 2, base - floorf(h * 0.5))
-				ci.draw_rect(door, Color("#3a2d52"))
-				for sy in range(int(door.position.y) + 2, int(door.end.y), 3):
-					ci.draw_rect(Rect2(door.position.x, sy, door.size.x, 1), Color("#57465f"))
-		if chosen:
-			var tag := "FROM MAPS"
-			var f: Font = StreetStyle.SMALL
-			var tw := ceilf(f.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x)
-			ci.draw_rect(Rect2(w - tw - 10, 4, tw + 6, 11), StreetStyle.CORAL)
-			ci.draw_string(f, Vector2(w - tw - 7, 13), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, StreetStyle.INK), Vector2(0, 56))
+	var tex: Texture2D = StreetStyle.PROPERTY_PICTURES.get(asset.id,
+		StreetStyle.PROPERTY_PICTURES["stash_flat" if asset.kind == AssetDef.Kind.DEN else "lockup"])
+	var art := StreetStyle.picture(tex, 100)
+	art.name = "Picture"
+	if chosen:
+		var tag := PanelContainer.new()
+		var look := StreetStyle.box(StreetStyle.CORAL, 0)
+		look.content_margin_left = 6
+		look.content_margin_right = 5
+		look.content_margin_top = 4
+		look.content_margin_bottom = 4
+		tag.add_theme_stylebox_override("panel", look)
+		tag.add_child(StreetStyle.label("FROM MAPS", 8, StreetStyle.INK, StreetStyle.PIXEL))
+		art.add_child(tag)
+		tag.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
+		tag.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	return art
