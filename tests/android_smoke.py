@@ -6,7 +6,7 @@ import re
 import subprocess
 import time
 import xml.etree.ElementTree as ET
-from collections import deque
+from collections import Counter, deque
 from pathlib import Path
 
 from PIL import Image
@@ -51,8 +51,29 @@ def wait_for(check, seconds=22):
         if result:
             return result
         time.sleep(0.35)
-    screenshot().save(SCREEN_DIR / "last-screen.png")
+    img = screenshot()
+    img.save(SCREEN_DIR / "last-screen.png")
+    report(img)
     raise RuntimeError("Timed out waiting for " + check.__name__)
+
+
+def report(img):
+    """What was on screen and what the app was doing, for the job log:
+    screenshots only reach the artifacts."""
+    common = Counter(img.resize((img.width // 6, img.height // 6)).getdata()).most_common(5)
+    print("Screen", img.size, "most common colours", common)
+    for name, colour in (("mint", MINT), ("pink", PINK), ("coral", CORAL)):
+        print(" ", name, "fills (area, box):", sorted(colour_boxes(img, colour), reverse=True)[:5])
+    print("App process:", adb("shell", "pidof", PACKAGE, check=False).decode().strip() or "not running")
+    for line in adb("shell", "dumpsys", "window", check=False).decode(errors="replace").splitlines():
+        if "mCurrentFocus" in line:
+            print("Focus:", line.strip())
+            break
+    log = adb("logcat", "-d", "-t", "600", check=False).decode(errors="replace").splitlines()
+    wanted = [line for line in log if re.search(r"godot|AndroidRuntime|FATAL|ANR|SCRIPT ERROR|USER ERROR", line, re.I)]
+    print("Log lines about the app:")
+    for line in wanted[-40:]:
+        print("  ", line[:220])
 
 
 def state():
@@ -148,7 +169,8 @@ def main():
     time.sleep(2)
     dismiss_fullscreen_hint()
     # The phone opens on its home screen; Maps is the mint tile.
-    wait_for(lambda: app_tile(MINT), 45)
+    # A cold first start compiles shaders on a software GPU, so allow it time.
+    wait_for(lambda: app_tile(MINT), 90)
     screenshot().save(SCREEN_DIR / "01-home.png")
     open_app(MINT)
     wait_for(lambda: locate_control("button"), 30)
