@@ -43,6 +43,8 @@ const ICONS := {
 	"bag": preload("res://assets/pixel/bag.png"), "brick": preload("res://assets/pixel/brick.png"),
 	"map": preload("res://assets/pixel/map.png"), "inventory": preload("res://assets/pixel/inventory.png"),
 	"lock": preload("res://assets/pixel/lock.png"), "check": preload("res://assets/pixel/check.png"),
+	"chat": preload("res://assets/pixel/chat.png"), "house": preload("res://assets/pixel/house.png"),
+	"gear": preload("res://assets/pixel/gear.png"),
 }
 
 

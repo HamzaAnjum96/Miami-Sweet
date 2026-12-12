@@ -5,7 +5,8 @@ extends SceneTree
 ##   godot --headless --script res://tests/street_loop.gd
 
 const Scene = preload("res://game/main.tscn")
-const SIZES := [Vector2i(320, 568), Vector2i(360, 640), Vector2i(390, 780)]
+## Canvas sizes: a 720 px phone at 3x, a 16:9 1080 px phone at 4x, a 1440 px phone at 5x.
+const SIZES := [Vector2i(240, 427), Vector2i(270, 480), Vector2i(288, 640)]
 var failed := 0
 var checks := 0
 
@@ -73,7 +74,7 @@ func _run() -> void:
 	EventCalendar.shared().enabled = true
 	var friday := Time.get_unix_time_from_datetime_string("2026-12-11T21:00:00")
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
-	root.size = Vector2i(360, 640)
+	root.size = Vector2i(270, 600)
 	var ui = Scene.instantiate()
 	ui.save_dir = folders[3]
 	ui.now_override = friday
@@ -200,7 +201,7 @@ func _run() -> void:
 		await frames(3)
 		for place in ["violet_yard", "tide_pier"]:
 			ui.follow("maps:" + place)
-			await frames(4)
+			await create_timer(0.6).timeout
 			var sheet: Rect2 = maps.sheet.get_global_rect()
 			var indicator: Rect2 = ui.find_child("HomeIndicator", true, false).get_global_rect()
 			var action: Control = maps.action_button if maps.action_button else maps.route_button
@@ -210,13 +211,13 @@ func _run() -> void:
 			check(indicator.end.y <= dimensions.y + 1, "home bar on screen at %s" % [dimensions])
 			check(sheet.size.y <= maps.board.size.y * 0.5 + 2, "%s sheet covers at most half the map at %s" % [place, dimensions])
 			check(maps.board.is_visible_on_map(place), "%s pin and name visible above the sheet at %s" % [place, dimensions])
-	root.size = Vector2i(360, 640)
-	ui.size = Vector2(360, 640)
+	root.size = Vector2i(270, 600)
+	ui.size = Vector2(270, 600)
 	await frames(3)
 	for id: String in maps.board.markers:
 		var pin: Button = maps.board.markers[id]
 		if pin.visible:
-			check(pin.size.x >= 48 and pin.size.y >= 48, "target size for " + id)
+			check(pin.size.x >= 32 and pin.size.y >= 32, "target size for " + id)
 	var before: Vector2 = maps.board.camera.center
 	maps.board.camera.pan(Vector2(-80, 0))
 	check(maps.board.camera.center.x > before.x, "dragging moves the map")

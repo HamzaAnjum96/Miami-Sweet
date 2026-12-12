@@ -116,7 +116,7 @@ def app_tile(colour):
     img = screenshot()
     for area, x1, y1, x2, y2 in sorted(colour_boxes(img, colour), reverse=True):
         w, h = x2 - x1, y2 - y1
-        if 36 <= w <= 160 and 0.75 <= w / h <= 1.33 and area * 4 > 0.55 * w * h:
+        if 40 <= w <= 100 and 0.75 <= w / h <= 1.33 and area * 4 > 0.55 * w * h:
             return (x1+x2)//2, (y1+y2)//2
     return None
 

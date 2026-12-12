@@ -21,7 +21,7 @@ func build() -> void:
 	_header_avatar = Painted.new(func(ci: Control) -> void:
 		var who: ContactDef = Messenger.shared().contacts.get(thread)
 		if who:
-			_disc(ci, who.color, who.title.left(1), 36.0), Vector2(40, 40))
+			_disc(ci, who.color, who.title.left(1), 20.0), Vector2(22, 22))
 	_header_avatar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(_header_avatar)
 	header.move_child(_header_avatar, 1)
@@ -74,31 +74,31 @@ func _list(now: int) -> void:
 		var unread := Messenger.unread(state, id)
 		var row := Button.new()
 		row.name = "Chat_" + id
-		row.custom_minimum_size.y = 68
+		row.custom_minimum_size.y = 40
 		for key in ["normal", "hover", "pressed", "focus"]:
-			var look := StreetStyle.box(StreetStyle.PANEL if key != "pressed" else StreetStyle.SURFACE, 14,
+			var look := StreetStyle.box(StreetStyle.PANEL if key != "pressed" else StreetStyle.SURFACE, 8,
 				StreetStyle.MINT if key == "focus" else StreetStyle.LINE, 2 if key == "focus" else 1)
 			row.add_theme_stylebox_override(key, look)
-		var line := StreetStyle.row(12)
+		var line := StreetStyle.row(6)
 		line.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.add_child(StreetStyle.margin(line, 12, 0, 12, 0))
+		row.add_child(StreetStyle.margin(line, 5, 0, 5, 0))
 		line.get_parent().set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		line.add_child(avatar(who, 44))
 		var words := StreetStyle.column(0)
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		words.alignment = BoxContainer.ALIGNMENT_CENTER
-		words.add_child(StreetStyle.label(who.title if who else id, 17, StreetStyle.PAPER, StreetStyle.DISPLAY))
-		var preview := StreetStyle.label(str(last[id].text), 13, StreetStyle.PAPER if unread > 0 else StreetStyle.MUTED)
+		words.add_child(StreetStyle.label(who.title if who else id, 16, StreetStyle.PAPER))
+		var preview := StreetStyle.label(str(last[id].text), 16, StreetStyle.PAPER if unread > 0 else StreetStyle.MUTED)
 		preview.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		preview.clip_text = true
 		words.add_child(preview)
 		line.add_child(words)
-		var side := StreetStyle.column(6)
+		var side := StreetStyle.column(3)
 		side.alignment = BoxContainer.ALIGNMENT_CENTER
 		side.add_child(StreetStyle.label(stamp(int(last[id].at), now), 11, StreetStyle.MUTED))
 		if unread > 0:
 			side.add_child(Painted.new(func(ci: Control) -> void:
-				ci.draw_circle(Vector2(ci.size.x - 6, 6), 5.0, StreetStyle.ALERT, true, -1.0, true), Vector2(30, 12)))
+				PinLayer.disc(ci, Vector2(ci.size.x - 4, 3), 2, StreetStyle.ALERT), Vector2(12, 6)))
 		line.add_child(side)
 		row.accessibility_name = "%s, %s%s" % [who.title if who else id, str(last[id].text), ", unread" if unread > 0 else ""]
 		row.pressed.connect(func() -> void:
@@ -125,19 +125,19 @@ func _chat(now: int) -> void:
 			_content.add_child(when)
 		previous = int(text.at)
 		var bubble := PanelContainer.new()
-		var look := StreetStyle.box(StreetStyle.SURFACE, 16)
-		look.corner_radius_top_left = 4
+		var look := StreetStyle.box(StreetStyle.SURFACE, 8)
+		look.corner_radius_top_left = 0
 		bubble.add_theme_stylebox_override("panel", look)
 		bubble.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		var words := StreetStyle.label(str(text.text), 15, StreetStyle.PAPER)
-		var natural := StreetStyle.BODY.get_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		if natural > width - 28.0:
-			StreetStyle.wrap(words, width - 28.0)
-			words.custom_minimum_size.x = width - 28.0
-		bubble.add_child(StreetStyle.margin(words, 14, 10, 14, 11))
+		var words := StreetStyle.label(str(text.text), 16, StreetStyle.PAPER)
+		var natural := StreetStyle.BODY.get_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		if natural > width - 12.0:
+			StreetStyle.wrap(words, width - 12.0)
+			words.custom_minimum_size.x = width - 12.0
+		bubble.add_child(StreetStyle.margin(words, 6, 2, 6, 3))
 		_content.add_child(bubble)
 		if not str(text.get("link", "")).is_empty():
-			var chip := StreetStyle.pill(str(text.get("link_label", "Open")) + "  ›", StreetStyle.CORAL, StreetStyle.CORAL, 13, true)
+			var chip := StreetStyle.pill(str(text.get("link_label", "Open")) + " >", StreetStyle.CORAL, StreetStyle.CORAL, 13, true)
 			chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			var link: String = text.link
 			chip.pressed.connect(func() -> void: phone.follow(link))
@@ -170,9 +170,8 @@ static func avatar(who: ContactDef, side: float) -> Control:
 
 ## A contact's round avatar: their colour and initial.
 static func _disc(ci: Control, tint: Color, initial: String, side: float) -> void:
-	var c := ci.size * 0.5
-	ci.draw_circle(c, side * 0.5, tint, true, -1.0, true)
-	var font := StreetStyle.DISPLAY
-	var w := font.get_string_size(initial, HORIZONTAL_ALIGNMENT_LEFT, -1, int(side * 0.5)).x
-	ci.draw_string(font, Vector2(c.x - w * 0.5, c.y + side * 0.18), initial, HORIZONTAL_ALIGNMENT_LEFT, -1,
-		int(side * 0.5), StreetStyle.INK)
+	var c := (ci.size * 0.5).floor()
+	PinLayer.disc(ci, c, int(side * 0.5), tint)
+	var font: Font = StreetStyle.SMALL
+	var w := font.get_string_size(initial, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+	ci.draw_string(font, Vector2(floorf(c.x - w * 0.5) + 1, c.y + 4), initial, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, StreetStyle.INK)

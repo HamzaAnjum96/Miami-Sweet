@@ -90,8 +90,8 @@ jobs:
             sleep 2
           done
           adb shell input keyevent 82
-          adb shell wm size 390x780
-          adb shell wm density 160
+          adb shell wm size 540x1200
+          adb shell wm density 240
           adb install -r build/Miami-Sweet.apk
           python3 -m venv "$RUNNER_TEMP/smoke-python"
           "$RUNNER_TEMP/smoke-python/bin/pip" install --quiet Pillow
