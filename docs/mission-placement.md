@@ -33,7 +33,7 @@ To move a mission step, point its job at a valid `PlaceDef` on the new map. Keep
 | [Load the club order](../data/jobs/bay_loading.tres) | `marco_wharf` | Loading bay at the same dispatch complex as the booking. A visible service road, curb cut or freight canopy should make the pickup point easy to recognise. |
 | [Deliver the club order](../data/jobs/bay_delivery.tres) | `club_azul` | Nightclub or entertainment venue on the beach side of a vehicle crossing. Choose a pin near its service entrance with a clear path back to the mainland bridge. |
 
-The Sample Run grants one box of samples. A finished sample pickup stays finished if the box is sold elsewhere. Buy replacement stock through the regular pickup. The Regular Account unlocks a repeatable taffy order. Across the Bay uses the existing car and garage rules.
+The Sample Run grants one box of samples. A finished sample pickup stays finished if the box is sold elsewhere. Buy replacement stock through the regular pickup. A Regular Account unlocks a repeatable taffy order. Across the Bay uses the existing car and garage rules.
 
 ## Later missions
 

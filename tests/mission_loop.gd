@@ -25,9 +25,12 @@ func _run() -> void:
 	_catalogue(catalog)
 	var folder := "user://mission-test-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder.path_join("phone")))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder.path_join("expanded")))
 	_play_missions(catalog, folder)
+	_play_expanded_missions(catalog, folder.path_join("expanded"))
 	await _phone_link(folder.path_join("phone"))
 	_clear(folder.path_join("phone"))
+	_clear(folder.path_join("expanded"))
 	_clear(folder)
 	print("%d checks, %d failed" % [checks, failures])
 	quit(1 if failures else 0)
@@ -149,6 +152,146 @@ func _play_missions(catalog: Dictionary, folder: String) -> void:
 	events.free()
 
 
+func _play_expanded_missions(catalog: Dictionary, folder: String) -> void:
+	var store := SaveStore.new(folder)
+	var events := GameEvents.new()
+	# Start with savings and advance to the next level between stories.
+	var runner := JobRunner.new(_progressed(4, 30000), catalog, events, store.save)
+	runner = _prep_room(runner, store)
+	_hotel_round(runner)
+	_port_contract(runner)
+	_big_table(runner)
+	var reopened := store.load_state()
+	for id in ["prep_bulk", "round_hotel", "freight_delivery", "table_showcase"]:
+		check(reopened.flags.get("done:" + id, false), id + " remains complete after restarting")
+	events.free()
+
+
+func _prep_room(runner: JobRunner, store: SaveStore) -> JobRunner:
+	var state := runner.state
+	check(runner.start("prep_brick", clock) == "Meet Marco at the wharf", "the brick supplier waits for the meeting")
+	_finish(runner, "meet_marco")
+	_finish(runner, "prep_brick")
+	check(state.count("brick") == 1, "Marco supplies one brick")
+	check(runner.start("prep_split", clock) == "Own this den first", "the prep room waits for a den")
+	check(_text_count(state, "dina", "maps:stash_flat:prep_split") == 1, "the den text arrives before the player owns the den")
+	check(_text_count(state, "rosa", "maps:palm_arcade:prep_bulk") == 0, "the bulk order text waits for the batch")
+	_finish(runner, "buy_stash_flat")
+	var pending := _start(runner, "prep_split")
+	if pending.is_empty():
+		return runner
+	check(state.count("brick") == 0 and state.used(Job.Slot.DEN, "stash_flat") == 1, "starting work consumes the brick and reserves the room")
+	_finish(runner, "pier_pickup")
+	var moved_catalog := runner.catalog.duplicate()
+	var moved: Job = moved_catalog["prep_split"].duplicate()
+	moved.place = "night_window"
+	moved_catalog[moved.id] = moved
+	state = store.load_state()
+	var resumed := JobRunner.new(state, moved_catalog, runner.events, store.save)
+	check(state.contracts.size() == 1, "the running prep batch saves alongside concurrent street work")
+	if state.contracts.size() != 1:
+		return resumed
+	var batch: Dictionary = state.contracts[0]
+	check(batch.uid == pending.uid and int(batch.due) == int(pending.due)
+		and batch.place == moved.place and batch.work_site == "stash_flat", "a moved mission keeps its timer and actual den")
+	check(_has_row(moved.place, state, moved_catalog, moved.id, clock), "the resumed batch is on its new pin")
+	check(resumed.start("split_flat", clock) == "Every slot in this den is busy", "the normal split still shares the room")
+	check(resumed.settle(batch.uid, int(batch.due) - 1).is_empty(), "a moved den job cannot be collected early")
+	clock = int(batch.due)
+	check(not resumed.settle(batch.uid, clock).is_empty() and state.count("baggie") == 23
+		and state.used(Job.Slot.DEN, "stash_flat") == 0, "collection adds 20 baggies to the street pickup and frees the room")
+	var balance := state.cash
+	_finish(resumed, "prep_bulk")
+	check(state.count("baggie") == 11 and state.cash == balance + 276 and state.flags.get("msg:prep_thanks", false),
+		"the vendor pays $276 for twelve baggies and Dina confirms the delivery")
+	return resumed
+
+
+func _hotel_round(runner: JobRunner) -> void:
+	var state := runner.state
+	state.rep = GameState.LEVELS[6]
+	check(runner.start("round_brief", clock) == "Finish Across the Bay", "the hotel round follows the original club delivery")
+	check(runner.start("table_brief", clock) == "Finish The Hotel Round", "the market showcase waits for the hotel")
+	_finish(runner, "bay_brief")
+	_finish(runner, "bay_loading")
+	_finish(runner, "buy_lockup")
+	_finish(runner, "buy_car")
+	_finish(runner, "bay_delivery")
+	_finish(runner, "round_brief")
+	check(runner.start("hotel_refill", clock) == "Complete the previous mission step", "the hotel refill waits for the mixed delivery")
+	_finish(runner, "pier_taffy")
+	_finish(runner, "round_club")
+	var balance := state.cash
+	check(runner.start("round_hotel", clock) == "Needs 2 taffy packs"
+		and state.count("baggie") == 11 and state.cash == balance, "a missing item leaves the whole order intact")
+	_finish(runner, "pier_taffy")
+	balance = state.cash
+	var car := state.free_vehicle("car")
+	var delivery := _start(runner, "round_hotel")
+	if delivery.is_empty():
+		return
+	check(not car.is_empty() and delivery.vehicle == car and state.free_vehicle("car").is_empty()
+		and state.count("baggie") == 7 and state.count("taffy") == 1, "starting the mixed order reserves the car and hands over both items")
+	clock = int(delivery.due)
+	check(not runner.settle(delivery.uid, clock).is_empty() and state.cash == balance + 146
+		and state.free_vehicle("car") == car, "hotel collection pays $146 and returns the car")
+	for order in 2:
+		_finish(runner, "pier_taffy")
+		balance = state.cash
+		_finish(runner, "hotel_refill")
+		check(state.cash == balance + 115, "each hotel refill pays $115")
+	check(not state.flags.has("done:hotel_refill") and _text_count(state, "lio", "maps:hotel_mirage:hotel_refill") == 1,
+		"one completion text links to the repeatable hotel order")
+
+
+func _port_contract(runner: JobRunner) -> void:
+	var state := runner.state
+	state.rep = GameState.LEVELS[7]
+	check(runner.start("table_brief", clock) == "Finish Port Contract", "the showcase also waits for the port")
+	_finish(runner, "freight_brief")
+	check(runner.start("freight_load", clock) == "Needs a van"
+		and _text_count(state, "marco", "maps:marco_wharf:freight_load") == 1, "Marco texts the blocked loading job")
+	_finish(runner, "buy_body_shop")
+	_finish(runner, "buy_van")
+	var van := state.free_vehicle("van")
+	var balance := state.cash
+	var freight := _start(runner, "freight_load")
+	if freight.is_empty():
+		return
+	check(not van.is_empty() and freight.vehicle == van and state.cash == balance - 260, "the pickup reserves a van and costs $260")
+	state.street_slots = 2
+	check(runner.start("van_haul", clock) == "Your van is out on a job", "an extra street slot cannot borrow the van twice")
+	state.street_slots = 1
+	clock = int(freight.due)
+	check(not runner.settle(freight.uid, clock).is_empty() and state.count("brick") == 2, "the freight pickup adds two bricks")
+	balance = state.cash
+	_finish(runner, "freight_delivery")
+	check(state.count("brick") == 0 and state.cash == balance + 420 and state.free_vehicle("van") == van
+		and state.flags.get("msg:freight_thanks", false), "delivery pays $420, frees the van and closes the port story")
+
+
+func _big_table(runner: JobRunner) -> void:
+	var state := runner.state
+	state.rep = GameState.LEVELS[9]
+	check(runner.start("market_assortment", clock) == "Complete the previous mission step", "the market restock waits for the showcase")
+	_finish(runner, "table_brief")
+	_finish(runner, "table_taffy")
+	_finish(runner, "marco_brick")
+	_finish(runner, "split_flat")
+	var balance := state.cash
+	_finish(runner, "table_showcase")
+	check(state.cash == balance + 350 and state.count("baggie") == 11 and state.count("taffy") == 3,
+		"the showcase uses ten baggies and five taffy packs and pays $350")
+	balance = state.cash
+	_finish(runner, "market_assortment")
+	check(state.cash == balance + 190 and state.count("baggie") == 6 and state.count("taffy") == 0,
+		"the market refill hands over both items and pays $190")
+	_finish(runner, "pier_taffy")
+	_finish(runner, "market_assortment")
+	check(not state.flags.has("done:market_assortment") and _text_count(state, "rosa", "maps:starling_estate:market_assortment") == 1,
+		"one completion text links to the repeatable market order")
+
+
 func _phone_link(folder: String) -> void:
 	var state := _progressed()
 	state.flags["done:sample_brief"] = true
@@ -211,14 +354,65 @@ func _phone_link(folder: String) -> void:
 			check(ui.current == "estate" and ui.apps["estate"].highlight == "buy_lockup",
 				"the garage route opens the entry-level garage listing")
 	check(ui.state.cash == 200 and ui.state.contracts.is_empty(), "following the vehicle and garage routes makes no purchases")
+	await _expanded_phone_links(ui)
 	ui.queue_free()
 	await process_frame
 
 
-func _progressed() -> GameState:
+func _expanded_phone_links(ui: Control) -> void:
+	var maps = ui.apps["maps"]
+	ui.state.flags["done:prep_brick"] = true
+	var moved: Job = ui.catalog["prep_split"].duplicate()
+	moved.place = "night_window"
+	ui.catalog[moved.id] = moved
+	ui.follow("maps:stash_flat:prep_split")
+	await process_frame
+	check(maps.selected == moved.place and maps.focus_job == moved.id and maps.route_button != null,
+		"the old den message opens the current job and offers a property route")
+	if maps.route_button:
+		maps.route_button.pressed.emit()
+		await process_frame
+		check(ui.current == "estate" and ui.apps["estate"].highlight == "buy_stash_flat",
+			"the route leads to the assigned room's property even after the pin moves")
+	ui.state.rep = GameState.LEVELS[7]
+	ui.state.flags["done:freight_brief"] = true
+	ui.follow("maps:marco_wharf:freight_load")
+	await process_frame
+	check(maps.route_button != null and maps.route_button.text.begins_with("Find a van"), "freight loading offers a van route")
+	if maps.route_button:
+		maps.route_button.pressed.emit()
+		await process_frame
+		check(maps.selected == "sunset_motors" and maps.focus_job == "buy_van", "the freight route opens the exact van offer")
+	ui.state.rep = GameState.LEVELS[9]
+	ui.state.flags["done:table_taffy"] = true
+	ui.state.stock["baggie"] = 10
+	ui.follow("maps:starling_estate:table_showcase")
+	await process_frame
+	check(maps.focus_job == "table_showcase" and maps.route_button != null
+		and maps.route_button.text.begins_with("Get taffy packs"), "the mixed order routes to its missing second ingredient")
+	if maps.route_button:
+		maps.route_button.pressed.emit()
+		await process_frame
+		check(maps.selected == "tide_pier" and maps.focus_job == "pier_taffy", "the supply link opens the exact taffy pickup")
+	ui.state.stock["taffy"] = 5
+	ui.follow("maps:starling_estate:table_showcase")
+	await process_frame
+	await process_frame
+	var quote: Control = maps.sheet_content.get_node_or_null("JobQuote")
+	check(quote != null and quote.get_global_rect().end.x <= 320.0
+		and quote.get_global_rect().end.y <= maps.sheet_scroll.get_global_rect().end.y + 1.0,
+		"both items and the payout fit in the first view on the 320 × 568 phone")
+	if quote:
+		var labels := quote.find_children("*", "Label", true, false)
+		check(labels.any(func(label: Label) -> bool: return label.text == "10 baggies\n5 taffy packs"),
+			"each required item is on its own line")
+	check(ui.state.cash == 200 and ui.state.contracts.is_empty(), "route previews leave the wallet and jobs untouched")
+
+
+func _progressed(level := 2, cash := 200) -> GameState:
 	var state := GameState.new()
-	state.cash = 200
-	state.rep = GameState.LEVELS[1]
+	state.cash = cash
+	state.rep = GameState.LEVELS[level - 1]
 	for flag in ["done:tut_meet", "done:tut_pickup", "done:tut_sale", "msg:seeded", "met_lio"]:
 		state.flags[flag] = true
 	return state

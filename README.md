@@ -81,7 +81,7 @@ godot --headless --script res://tests/mission_loop.gd
 godot --headless --script res://tests/live_ops.gd
 ```
 
-Three optional mission chains open after the tutorial. [Mission placement](docs/mission-placement.md) lists their provisional pins, intended locations, and how to move them. The mission checks cover linked steps, restarting active contracts at a moved pin, phone navigation, and payouts.
+Seven optional mission chains open from levels 2 through 10. Three chains unlock recurring orders. The mission suite plays the chains and checks phone navigation, property and vehicle requirements, mixed orders, and reopening active contracts at a moved pin. [Mission placement](docs/mission-placement.md)
 
 `job_system.gd` plays every kind of job headless: the tutorial, pickups that cost cash, sales, street jobs with frozen odds, den work, garages and vehicles, saving, and opening a version 1 save mid-pickup. It also checks the block inventory: stacking, a full grid, space held for running jobs, perk points, perks and den bonuses. `live_ops.gd` checks events and texts on fixed clocks: when each event runs, what it boosts, that a started job keeps its deal, and that each text arrives once. `street_loop.gd` plays the phone with its real buttons and pins: the tutorial, Messages links, Maps to Real Estate and back, Stash, Calendar and Settings, and a progressed save's job sheet at 320 × 568, 360 × 640 and 390 × 780. It also checks restarts, damaged-save recovery, opening a first-playable save and unreadable saves. The Android smoke test requires an installed debug APK, adb and Pillow.
 
