@@ -275,7 +275,7 @@ func _lead(row: Dictionary, place: PlaceDef, count: int, now: int, width: float)
 	sheet_content.add_child(StreetStyle.wrap(title, width))
 	var where := StreetStyle.row(3)
 	where.add_child(Painted.new(func(ci: Control) -> void:
-		ci.draw_texture(StreetStyle.ICONS["meet"], Vector2(0, 3), StreetStyle.MUTED),
+		ci.draw_texture(StreetStyle.ICONS["meet"], Vector2(1, 4), StreetStyle.MUTED),
 		Vector2(9, 12)))
 	var district: DistrictDef = board.city.district(place.district)
 	where.add_child(StreetStyle.label("%s  ·  %s" % [place.title, district.title if district else ""], 16, StreetStyle.PAPER))

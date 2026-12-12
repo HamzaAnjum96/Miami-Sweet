@@ -14,7 +14,7 @@ const NIGHT := Color("#0b0716")
 const SURFACE := Color("#2f2552")
 const PAPER := Color("#fff2e0")
 const MUTED := Color("#a493c9")
-const RADIUS := 6
+const RADIUS := 7
 
 
 ## Fills a pixel disc of radius r centred on a pixel.
@@ -68,11 +68,12 @@ static func paint(ci: CanvasItem, p: PlaceDef, status: int, done: float, chosen:
 	var key := "lock" if status == JobBoard.Status.LOCKED else p.icon
 	var tex: Texture2D = StreetStyle.ICONS.get(key, StreetStyle.ICONS["meet"])
 	var size := tex.get_size()
-	ci.draw_texture(tex, (c - size * 0.5).floor() + Vector2(0, 0), glyph)
+	# Odd-sized glyphs sit with their middle pixel on the disc's middle pixel.
+	ci.draw_texture(tex, c - ((size - Vector2.ONE) * 0.5).floor(), glyph)
 	if status == JobBoard.Status.READY:
-		disc(ci, c + Vector2(6, -6), 4, NIGHT)
-		disc(ci, c + Vector2(6, -6), 3, PAPER)
-		ci.draw_texture(StreetStyle.ICONS["check"], c + Vector2(3, -9), INK)
+		disc(ci, c + Vector2(7, -7), 4, NIGHT)
+		disc(ci, c + Vector2(7, -7), 3, PAPER)
+		ci.draw_texture(StreetStyle.ICONS["check"], c + Vector2(4, -10), INK)
 	if not with_tag:
 		return
 	var font: Font = StreetStyle.SMALL
