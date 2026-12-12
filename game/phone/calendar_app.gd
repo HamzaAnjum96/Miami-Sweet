@@ -39,14 +39,14 @@ func refresh(now: int) -> void:
 func _card(occ: Dictionary, now: int, live: bool) -> void:
 	var cal: EventCalendar = phone.calendar
 	var e: EventDef = occ.event
-	var row := StreetStyle.row(12)
+	var row := StreetStyle.row(6)
 	row.add_child(Painted.new(func(ci: Control) -> void:
-		ci.draw_rect(Rect2(0, 0, 5, ci.size.y), e.color), Vector2(5, 60)))
+		ci.draw_rect(Rect2(0, 0, 3, ci.size.y), e.color), Vector2(3, 36)))
 	var text := StreetStyle.column(2)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.add_child(StreetStyle.label(e.title, 22, StreetStyle.PAPER, StreetStyle.DISPLAY))
 	var when := "Until %s" % cal.until(occ, now) if live else "%s  →  %s" % [cal.when(int(occ.start), now), cal.until(occ, now)]
-	text.add_child(StreetStyle.label(when, 13, e.color))
+	text.add_child(StreetStyle.wrap(StreetStyle.label(when, 13, e.color), text_width() - 60.0))
 	var where := cal.where(occ)
 	text.add_child(StreetStyle.wrap(StreetStyle.label("%s  ·  %s" % [where.left(1).to_upper() + where.substr(1), e.effects()],
 		13, StreetStyle.PAPER), text_width() - 60.0))

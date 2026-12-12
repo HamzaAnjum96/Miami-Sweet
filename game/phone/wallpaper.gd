@@ -35,9 +35,9 @@ func _draw() -> void:
 		draw_polygon(PackedVector2Array([Vector2(0, y0), Vector2(w, y0), Vector2(w, y1), Vector2(0, y1)]),
 			PackedColorArray([sky[k], sky[k], sky[k + 1], sky[k + 1]]))
 	# The sun, striped like the logo, sinking behind the skyline.
-	var sun := Vector2(w * 0.62, horizon - 6)
-	draw_circle(sun, w * 0.2, Color(sky[3], 0.35), true, -1.0, true)
-	draw_circle(sun, w * 0.15, Color(sky[3], 0.95), true, -1.0, true)
+	var sun := Vector2(w * 0.62, horizon - 6).floor()
+	draw_circle(sun, w * 0.2, Color(sky[3], 0.35), true, -1.0, false)
+	draw_circle(sun, w * 0.15, Color(sky[3], 0.95), true, -1.0, false)
 	for k in 4:
 		var y := sun.y - w * 0.02 - k * w * 0.032
 		draw_rect(Rect2(sun.x - w * 0.16, y, w * 0.32, 2.0 + k * 0.6), sky[2])
@@ -65,15 +65,15 @@ func _draw() -> void:
 	if season == "winter_holidays":
 		for n in 18:
 			var p := Vector2(w * (n + 0.5) / 18.0, h * 0.08 + sin(n * 0.9) * 10.0)
-			draw_circle(p, 2.4, [Color("#ff9f89"), Color("#85e6cd"), Color("#ffd59d")][n % 3], true, -1.0, true)
+			draw_circle(p, 2.4, [Color("#ff9f89"), Color("#85e6cd"), Color("#ffd59d")][n % 3], true, -1.0, false)
 
 
 func _palm(base: Vector2, height: float) -> void:
 	var ink := Color("#0c0918")
 	var top := base + Vector2(height * 0.18, -height)
-	draw_polyline(PackedVector2Array([base, base.lerp(top, 0.5) + Vector2(-height * 0.05, 0), top]), ink, 7.0, true)
+	draw_polyline(PackedVector2Array([base, base.lerp(top, 0.5) + Vector2(-height * 0.05, 0), top]), ink, 4.0, false)
 	for k in 7:
 		var a := -PI * 0.5 + (k - 3) * 0.48
 		var tip := top + Vector2.from_angle(a) * height * 0.34 + Vector2(0, height * 0.12)
 		var mid := top.lerp(tip, 0.5) + Vector2.from_angle(a - 0.6) * height * 0.05
-		draw_polyline(PackedVector2Array([top, mid, tip]), ink, 5.0, true)
+		draw_polyline(PackedVector2Array([top, mid, tip]), ink, 3.0, false)

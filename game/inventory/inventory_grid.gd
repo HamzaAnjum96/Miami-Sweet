@@ -8,7 +8,7 @@ extends Control
 ## and dens carry a small plus.
 
 const StreetStyle = preload("res://game/skin.gd")
-const GAP := 8.0
+const GAP := 3.0
 const TINT := {"baggie": StreetStyle.MINT, "brick": StreetStyle.GOLD}
 
 var cells: Array[Dictionary] = []
@@ -27,7 +27,7 @@ func show_cells(p_cells: Array[Dictionary]) -> void:
 
 ## Side of one block for the current width.
 func side() -> float:
-	return floorf((maxf(size.x, 220.0) - GAP * (Inventory.COLUMNS - 1)) / Inventory.COLUMNS)
+	return floorf((maxf(size.x, 150.0) - GAP * (Inventory.COLUMNS - 1)) / Inventory.COLUMNS)
 
 
 func _get_minimum_size() -> Vector2:
@@ -45,28 +45,30 @@ func _draw() -> void:
 		var rect := Rect2(column * (s + GAP), row * (s + GAP), s, s)
 		var item: String = cell.get("item", "")
 		if cell.get("extra", false):
-			draw_line(rect.position + Vector2(7, 4), rect.position + Vector2(7, 10), Color(StreetStyle.PINK, 0.8), 1.5)
-			draw_line(rect.position + Vector2(4, 7), rect.position + Vector2(10, 7), Color(StreetStyle.PINK, 0.8), 1.5)
+			draw_line(rect.position + Vector2(7, 4), rect.position + Vector2(7, 10), Color(StreetStyle.PINK, 0.8), 1.0)
+			draw_line(rect.position + Vector2(4, 7), rect.position + Vector2(10, 7), Color(StreetStyle.PINK, 0.8), 1.0)
 		if item.is_empty():
 			paint_key(self, rect, "empty")
 			continue
 		var tint: Color = TINT.get(item, StreetStyle.PAPER)
 		var def: ItemDef = items.get(item)
 		var icon: Texture2D = StreetStyle.ICONS.get(def.icon if def else "bag")
-		var art := Rect2(rect.position + Vector2(s * 0.24, s * 0.18), Vector2(s * 0.52, s * 0.52))
+		# Icons drawn at a whole-number scale so their pixels stay square.
+		var scale := 2.0 if s >= 30.0 else 1.0
+		var art := Rect2((rect.position + (rect.size - Vector2(12, 12) * scale) * 0.5 - Vector2(0, 2)).floor(), Vector2(12, 12) * scale)
 		if cell.get("incoming", false):
 			paint_key(self, rect, "incoming")
 			draw_texture_rect(icon, art, false, Color(tint, 0.35))
 			continue
 		paint_key(self, rect, "held")
 		if cell.get("over", false):
-			draw_rect(rect.grow(-1), StreetStyle.CORAL, false, 2.0)
+			draw_rect(rect.grow(-1), StreetStyle.CORAL, false, 1.0)
 		draw_texture_rect(icon, art, false, tint)
 		if int(cell.get("limit", 1)) > 1:
 			var text := str(cell.count)
-			var font := StreetStyle.DISPLAY
-			var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-			draw_string(font, rect.end - Vector2(width + 7, 6), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16,
+			var font: Font = StreetStyle.SMALL
+			var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+			draw_string(font, (rect.end - Vector2(width + 3, 3)).floor(), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
 				StreetStyle.PAPER if int(cell.count) < int(cell.limit) else StreetStyle.GOLD)
 
 
@@ -81,10 +83,10 @@ static func paint_key(ci: CanvasItem, rect: Rect2, state: String) -> void:
 		"incoming":
 			var corners := [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]
 			for k in 4:
-				ci.draw_dashed_line(corners[k], corners[(k + 1) % 4], Color(StreetStyle.MINT, 0.85), 1.5, 4.0, true, true)
+				ci.draw_dashed_line(corners[k], corners[(k + 1) % 4], Color(StreetStyle.MINT, 0.85), 1.0, 3.0, true, false)
 			var tip := rect.end - Vector2(rect.size.x * 0.2, rect.size.y * 0.16)
 			var arrow := minf(rect.size.x * 0.12, 6.0)
-			ci.draw_line(tip - Vector2(0, arrow * 1.6), tip, StreetStyle.MINT, 1.6, true)
+			ci.draw_line((tip - Vector2(0, arrow * 1.6)).floor(), tip.floor(), StreetStyle.MINT, 1.0, false)
 			ci.draw_colored_polygon(PackedVector2Array([tip + Vector2(-arrow * 0.7, -arrow * 0.6), tip + Vector2(arrow * 0.7, -arrow * 0.6),
 				tip + Vector2(0, arrow * 0.4)]), StreetStyle.MINT)
 		_:

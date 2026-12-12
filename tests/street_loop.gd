@@ -5,7 +5,8 @@ extends SceneTree
 ##   godot --headless --script res://tests/street_loop.gd
 
 const Scene = preload("res://game/main.tscn")
-const SIZES := [Vector2i(320, 568), Vector2i(360, 640), Vector2i(390, 780)]
+## Canvas sizes: a 720 px phone at 3x, a 16:9 1080 px phone at 4x, a 1440 px phone at 5x.
+const SIZES := [Vector2i(240, 427), Vector2i(270, 480), Vector2i(288, 640)]
 var failed := 0
 var checks := 0
 
@@ -73,7 +74,7 @@ func _run() -> void:
 	EventCalendar.shared().enabled = true
 	var friday := Time.get_unix_time_from_datetime_string("2026-12-11T21:00:00")
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
-	root.size = Vector2i(360, 640)
+	root.size = Vector2i(270, 600)
 	var ui = Scene.instantiate()
 	ui.save_dir = folders[3]
 	ui.now_override = friday
@@ -149,7 +150,7 @@ func _run() -> void:
 	var chip: Button = messages.link_buttons[-1]
 	var running: int = ui.state.contracts.size()
 	chip.pressed.emit()
-	await frames()
+	await create_timer(0.6).timeout
 	check(ui.current == "maps" and maps.selected == "tide_pier" and ui.state.contracts.size() == running,
 		"Lio's recommendation opens the pier pin without starting the job")
 	check(maps.board.is_visible_on_map("tide_pier"), "with the pin fully in view above the sheet")
@@ -200,7 +201,7 @@ func _run() -> void:
 		await frames(3)
 		for place in ["violet_yard", "tide_pier"]:
 			ui.follow("maps:" + place)
-			await frames(4)
+			await create_timer(0.6).timeout
 			var sheet: Rect2 = maps.sheet.get_global_rect()
 			var indicator: Rect2 = ui.find_child("HomeIndicator", true, false).get_global_rect()
 			var action: Control = maps.action_button if maps.action_button else maps.route_button
@@ -210,13 +211,13 @@ func _run() -> void:
 			check(indicator.end.y <= dimensions.y + 1, "home bar on screen at %s" % [dimensions])
 			check(sheet.size.y <= maps.board.size.y * 0.5 + 2, "%s sheet covers at most half the map at %s" % [place, dimensions])
 			check(maps.board.is_visible_on_map(place), "%s pin and name visible above the sheet at %s" % [place, dimensions])
-	root.size = Vector2i(360, 640)
-	ui.size = Vector2(360, 640)
+	root.size = Vector2i(270, 600)
+	ui.size = Vector2(270, 600)
 	await frames(3)
 	for id: String in maps.board.markers:
 		var pin: Button = maps.board.markers[id]
 		if pin.visible:
-			check(pin.size.x >= 48 and pin.size.y >= 48, "target size for " + id)
+			check(pin.size.x >= 32 and pin.size.y >= 32, "target size for " + id)
 	var before: Vector2 = maps.board.camera.center
 	maps.board.camera.pan(Vector2(-80, 0))
 	check(maps.board.camera.center.x > before.x, "dragging moves the map")
@@ -238,6 +239,30 @@ func _run() -> void:
 	check(maps.board.markers["palm_arcade"].boosted and ui.wallpaper.season == "halloween",
 		"during Halloween, boosted places get a gold ring and the wallpaper changes")
 
+	# Every screen fits the width at each size, for a player well into the game.
+	ui.now_override = friday
+	ui.state.rep = 3600
+	ui.state.cash = 25000
+	ui.state.flags["met_marco"] = true
+	ui.refresh()
+	for dimensions: Vector2i in SIZES:
+		root.size = dimensions
+		ui.size = Vector2(dimensions)
+		for screen in ["home", "maps", "messages", "thread", "calendar", "estate", "stash", "settings"]:
+			if screen == "home":
+				ui.go_home()
+			elif screen == "thread":
+				ui.follow("messages:lio")
+			else:
+				ui.open_app(screen)
+				if screen == "messages" and not ui.apps["messages"].thread.is_empty():
+					ui.back()
+			await frames(3)
+			var over := overflow(ui, float(dimensions.x))
+			check(over.is_empty(), "%s fits the width at %s %s" % [screen, dimensions, over])
+	root.size = Vector2i(270, 600)
+	ui.size = Vector2(270, 600)
+
 	# Starting over.
 	ui.reset_progress()
 	await frames()
@@ -253,6 +278,26 @@ func _run() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(folder))
 	print("%d checks, %d failed" % [checks, failed])
 	quit(1 if failed else 0)
+
+
+## Visible controls that poke past either side of a screen this wide. The
+## map is skipped: its pins and names may sit off screen.
+func overflow(node: Node, width: float) -> Array[String]:
+	var out: Array[String] = []
+	for child in node.get_children():
+		var script: Script = child.get_script()
+		if script != null and script.resource_path == "res://game/map_board.gd":
+			continue
+		if child is Control:
+			var c := child as Control
+			if not c.is_visible_in_tree():
+				continue
+			var r := c.get_global_rect()
+			if r.size.x > 0.5 and (r.position.x < -1.0 or r.end.x > width + 1.0):
+				out.append("%s %s" % [c.name, r])
+				continue
+		out.append_array(overflow(child, width))
+	return out
 
 
 func _write(path: String, record: Dictionary) -> void:

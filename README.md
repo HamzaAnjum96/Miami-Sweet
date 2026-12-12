@@ -1,6 +1,6 @@
 # Miami Sweet
 
-A portrait Android game about the street trade in outlawed sugar in Miami, played from an in-game phone. The map is the real city condensed to fewer, larger blocks, with real names for its neighbourhoods, water, streets and causeways; every business and person in the game is invented. Take jobs from the map, hear about new work by text, and grow from a few baggies to bricks, dens, garages and vehicles.
+A portrait Android pixel-art game about the street trade in outlawed sugar in Miami, played from an in-game phone. The map is the real city condensed to fewer, larger blocks, with real names for its neighbourhoods, water, streets and causeways; every business and person in the game is invented. Take jobs from the map, hear about new work by text, and grow from a few baggies to bricks, dens, garages and vehicles.
 
 [Game and Android design](https://github.com/HamzaAnjum96/Miami-Sweet/blob/1e861ee53af80125d6043fe950051936ff588127/docs/street-game-design.md) · [Three phone visual targets](https://github.com/HamzaAnjum96/Miami-Sweet/blob/1e861ee53af80125d6043fe950051936ff588127/docs/visual-targets/README.md)
 
@@ -70,4 +70,4 @@ godot --headless --script res://tests/live_ops.gd
 
 ## Credits
 
-The city map is drawn in code from `data/city/miami.tres`. Place, street and water names are real Miami geography; every business and person is invented. The earlier coastal illustration, `assets/bay.webp`, was generated for Miami Sweet and is shared with its visual targets; the game no longer shows it. The marker and stock icons were drawn for the game. Godot uses the MIT licence. The in-game credits include its licence and bundled third-party notices. Barlow Condensed and DM Sans are supplied under the SIL Open Font License. Their notices are included in `assets/fonts/`.
+Everything draws on one pixel canvas about 270 wide, scaled up by a whole number on each phone so pixels stay square. The map is hand-tiled pixel art: `tools/pixel_map.py` lays out hand-drawn tiles and sprites (water, shore, streets, bridges, a building set for each kind of neighbourhood, parks, beaches, the port, boats) on the real geography from `data/city/miami.tres`, and writes `assets/map/`. Run `godot --headless --script res://tools/export_city.gd` first. Small icons are drawn by `tools/pixel_art.py`. Place, street and water names are real Miami geography; every business and person is invented. Godot uses the MIT licence. The in-game credits include its licence and bundled third-party notices. The pixel fonts Silkscreen, VT323, Jersey 10 and Jersey 15 are supplied under the SIL Open Font License; their notices are in `assets/fonts/`.

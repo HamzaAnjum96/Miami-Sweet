@@ -38,7 +38,7 @@ func _run() -> void:
 	var run := JobRunner.new(mid, jobs, GameEvents.new(), func(_s: GameState) -> bool: return true)
 	run.start("split_flat", 1000)
 	run.start("club_supply", 1200)
-	await _shot(mid, 1500, Vector2(1000, 2000), Vector2(500, 1000), 1.0, "", OUT + "/map-overview.png", 1)
+	await _shot(mid, 1500, Vector2(500, 1000), Vector2(500, 1000), 0.5, "", OUT + "/map-overview.png", 2)
 
 	# Just after the tutorial: Tide Pier selected, at three zooms.
 	var fresh := GameState.new()
@@ -46,10 +46,10 @@ func _run() -> void:
 	for id in ["tut_meet", "tut_pickup", "tut_sale"]:
 		run2.start(id, 10)
 		run2.settle(fresh.contracts[0].uid, 10)
-	await _shot(fresh, 20, Vector2(390, 780), Vector2(400, 1080), 0.84, "tide_pier", OUT + "/map-phone.png")
-	await _shot(fresh, 20, Vector2(390, 780), Vector2(380, 1060), 1.6, "tide_pier", OUT + "/map-phone-close.png")
-	await _shot(mid, 1500, Vector2(390, 780), Vector2(700, 1000), 0.45, "club_azul", OUT + "/map-phone-far.png")
-	await _shot(mid, 1500, Vector2(390, 780), Vector2(830, 1060), 2.6, "club_azul", OUT + "/map-phone-beach.png")
+	await _shot(fresh, 20, Vector2(270, 600), Vector2(400, 1080), 1.0, "tide_pier", OUT + "/map-phone.png", 3)
+	await _shot(fresh, 20, Vector2(270, 600), Vector2(380, 1060), 2.0, "tide_pier", OUT + "/map-phone-close.png", 3)
+	await _shot(mid, 1500, Vector2(270, 600), Vector2(700, 1000), 0.5, "club_azul", OUT + "/map-phone-far.png", 3)
+	await _shot(mid, 1500, Vector2(270, 600), Vector2(830, 1060), 3.0, "club_azul", OUT + "/map-phone-beach.png", 3)
 	quit()
 
 
@@ -65,7 +65,6 @@ func _shot(state: GameState, now: int, extent: Vector2, center: Vector2, zoom: f
 	board.size = extent
 	vp.add_child(board)
 	await process_frame
-	board.camera.min_zoom = 0.2
 	board.camera.zoom_level = zoom
 	board.camera.center = center
 	var states := {}
