@@ -82,12 +82,18 @@ func _run() -> void:
 	ui.set_setting("reduce_motion", true)
 	await frames()
 	check(ui.current == "home" and ui.home.icons.size() == 6, "the phone opens on the home screen with six apps")
+	check(not ui.wallpaper.is_processing(), "Reduce motion stills the wallpaper")
+	ui.set_setting("reduce_motion", false)
+	check(ui.wallpaper.is_processing(), "the wallpaper animates on the launcher")
 	check(ui.home.icons["messages"].badge == 1 and ui.home.next_label.text == "Meet Lio at the Night Window",
 		"one text waits, and the widget names the first stop")
 	check(not ui.banner_text.is_empty(), "the first text arrives as a banner")
 	ui.home.icons["maps"].pressed.emit()
 	await frames()
 	var maps = ui.apps["maps"]
+	check(not ui.wallpaper.is_processing(), "the wallpaper stops while an app covers it")
+	ui.set_setting("reduce_motion", true)
+	check(maps.board.view.reduce_motion and maps.board.view.local_hour == 21, "the map uses local light with motion off")
 	check(ui.current == "maps" and maps.selected == "night_window" and maps.action_button.text == "Meet Lio",
 		"Maps opens on the first job at the Night Window")
 	check(maps.board.markers["night_window"].visible and not maps.board.markers["tide_pier"].visible,
@@ -279,6 +285,7 @@ func _run() -> void:
 	await frames(2)
 	check(maps.board.markers["palm_arcade"].boosted and ui.wallpaper.season == "halloween",
 		"during Halloween, boosted places get a gold ring and the wallpaper changes")
+	check(maps.board.view.local_hour == 12, "map lighting follows a change to noon")
 
 	# A running deal must survive the end of the promotion. A new offer
 	# must update even if the player never navigates away or taps early.

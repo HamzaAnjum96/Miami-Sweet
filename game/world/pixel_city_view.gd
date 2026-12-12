@@ -15,6 +15,7 @@ const WHITE := Color("#f4efe8")
 const GOLD := Color("#ffd59d")
 const CORAL := Color("#ff9f89")
 const WATER := Color("#0f3a58")
+const TRAFFIC_ROADS := ["I-95", "Biscayne Blvd", "Ocean Dr"]
 ## Boats under way: a path, a speed in map pixels per second and a length.
 const ROUTES := [
 	[[Vector2(470, 1140), Vector2(620, 1170), Vector2(760, 1232), Vector2(880, 1262), Vector2(990, 1290)], 7.0, 9],
@@ -35,6 +36,11 @@ var has_car := false:
 			has_car = value
 			if is_instance_valid(_veil):
 				_veil.queue_redraw()
+var local_hour := 12:
+	set(value):
+		if value != local_hour:
+			local_hour = value
+			_apply_light()
 ## Stills the water and the boats (Settings > Reduce motion).
 var reduce_motion := false:
 	set(value):
@@ -52,6 +58,7 @@ var _veil: Layer
 var _life: Layer
 var _hatch: ImageTexture
 var _time := 0.0
+var _traffic: Array[Dictionary] = []
 
 static var _districts: Dictionary = {}
 
@@ -69,6 +76,12 @@ func _ready() -> void:
 	if not _districts.has(city):
 		_districts[city] = CityGenerator.district_areas(city)
 	areas = _districts[city]
+	for road in city.roads:
+		if road.title in TRAFFIC_ROADS and road.path.size() > 1:
+			var length := 0.0
+			for k in range(1, road.path.size()):
+				length += road.path[k - 1].distance_to(road.path[k])
+			_traffic.append({"path": Array(road.path), "length": length})
 	var sea := Layer.new()
 	sea.paint = func(ci: CanvasItem) -> void: ci.draw_rect(Rect2(-400, -400, city.size.x + 800, city.size.y + 800), WATER)
 	add_child(sea)
@@ -86,6 +99,7 @@ func _ready() -> void:
 	mat.set_shader_parameter("strength", 0.0 if reduce_motion else 1.0)
 	_full.material = mat
 	add_child(_full)
+	_apply_light()
 	var img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
 	for k in 4:
 		img.set_pixel(k, 3 - k, Color.WHITE)
@@ -100,11 +114,24 @@ func _ready() -> void:
 	show_zoom(1.0)
 
 
+func _apply_light() -> void:
+	if not is_instance_valid(_full):
+		return
+	var tint := Color.WHITE
+	if local_hour < 6 or local_hour >= 21:
+		tint = Color("#b9c1e2")
+	elif local_hour < 8 or local_hour >= 18:
+		tint = Color("#f4ddc4")
+	(_full.material as ShaderMaterial).set_shader_parameter("light", Vector3(tint.r, tint.g, tint.b))
+	_overview.self_modulate = tint
+
+
 ## Picks the art drawn for this zoom: the overview below 1x.
 func show_zoom(zoom: float) -> void:
 	var far := zoom < 1.0
 	_overview.visible = far
 	_full.visible = not far
+	_life.queue_redraw()
 
 
 func is_open(district_index: int) -> bool:
@@ -165,6 +192,8 @@ func _paint_life(ci: CanvasItem) -> void:
 			ci.draw_rect(Rect2(wake.round(), Vector2.ONE), Color(WHITE, 0.6 - k * 0.15))
 		ci.draw_rect(Rect2(at - hull * 0.5 + Vector2(1, 1), hull), Color(0, 0, 0, 0.35))
 		ci.draw_rect(Rect2((at - hull * 0.5).round(), hull), WHITE)
+	if not _overview.visible:
+		_paint_traffic(ci)
 	if reduce_motion:
 		return
 	for light in city.lighthouses:
@@ -172,6 +201,18 @@ func _paint_life(ci: CanvasItem) -> void:
 		var beam := PackedVector2Array([light + Vector2(0, -9), light + Vector2(0, -9) + Vector2.from_angle(turn - 0.12) * 40.0,
 			light + Vector2(0, -9) + Vector2.from_angle(turn + 0.12) * 40.0])
 		ci.draw_colored_polygon(beam, Color(GOLD, 0.16))
+
+
+func _paint_traffic(ci: CanvasItem) -> void:
+	for k in _traffic.size():
+		var route := _traffic[k]
+		var distance := fposmod(_time * (22.0 + k * 4.0) + 80.0 * (k + 1), float(route.length))
+		var at := _along(route.path, distance)
+		var ahead := _along(route.path, minf(distance + 3.0, route.length))
+		var vertical := absf(ahead.y - at.y) > absf(ahead.x - at.x)
+		var body := Vector2(2, 4) if vertical else Vector2(4, 2)
+		ci.draw_rect(Rect2((at - body * 0.5 + (ahead - at).normalized().orthogonal() * 2.0).round(), body),
+			GOLD if k % 2 == 0 else CORAL)
 
 
 func _along(path: Array, distance: float) -> Vector2:

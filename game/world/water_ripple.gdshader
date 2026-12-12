@@ -6,6 +6,7 @@ shader_type canvas_item;
 uniform sampler2D ripples : filter_nearest;
 uniform float strength = 1.0;
 uniform float step_seconds = 0.5;
+uniform vec3 light = vec3(1.0);
 
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
@@ -18,5 +19,5 @@ void fragment() {
 			c.rgb = max(c.rgb - vec3(0.07, 0.08, 0.08), vec3(0.0));
 		}
 	}
-	COLOR = c;
+	COLOR = vec4(c.rgb * light, c.a);
 }

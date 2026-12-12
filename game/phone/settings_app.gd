@@ -10,7 +10,7 @@ var reset_button: Button
 
 func build() -> void:
 	var content: VBoxContainer = scroll_page()[1]
-	for item in [["reduce_motion", "Reduce motion", "Stills the water, boats and screen animations."],
+	for item in [["reduce_motion", "Reduce motion", "Stills the wallpaper, map activity and screen transitions."],
 			["haptics", "Haptics", "A short buzz when you start or collect a job."],
 			["banners", "Notifications", "Banners for new texts and jobs ready to collect."]]:
 		var row := StreetStyle.row(12)

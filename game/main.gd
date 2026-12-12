@@ -133,6 +133,7 @@ func refresh() -> void:
 	var t := now()
 	state.clock = t
 	_status_time.text = _clock_text(t)
+	_update_map_light(t)
 	if not (_wallet_tween and _wallet_tween.is_running()):
 		_shown_cash = state.cash
 		_status_wallet.text = StreetStyle.money(state.cash)
@@ -258,6 +259,7 @@ func _screen(id: String) -> Control:
 
 func _update_chrome() -> void:
 	_status_bar.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.INK if current != "home" else Color.TRANSPARENT))
+	wallpaper.animated = current == "home" and not settings.reduce_motion
 
 
 ## What to do next, for the home widget and the map: {text, link, place}.
@@ -354,7 +356,9 @@ func _process(_delta: float) -> void:
 	_last_second = t
 	state.clock = t
 	_status_time.text = _clock_text(t)
+	_update_map_light(t)
 	var newly_ready := false
+	var just_finished := false
 	for deal in state.contracts:
 		if t < int(deal.due):
 			_announced.erase(deal.uid)
@@ -362,10 +366,13 @@ func _process(_delta: float) -> void:
 			_announced[deal.uid] = true
 			newly_ready = true
 			events.job_ready.emit(deal)
+			just_finished = just_finished or int(deal.due) > t - 3
 			var job: Job = catalog.get(deal.job)
 			var place: PlaceDef = apps["maps"].board.city.place(deal.place)
 			if job and place and int(deal.due) > t - 3:
 				banner("MAPS", "%s is ready to collect at %s." % [job.title, place.title], "maps:%s:%s" % [deal.place, deal.job])
+	if just_finished:
+		buzz(15)
 	if calendar_changed or t >= _next_tick:
 		_next_tick = t + 20
 		runner.tick(t)
@@ -425,6 +432,10 @@ func _build_indicator(column: VBoxContainer) -> void:
 func _clock_text(t: int) -> String:
 	var d := Time.get_datetime_dict_from_unix_time(t + calendar.utc_offset)
 	return "%02d:%02d" % [d.hour, d.minute]
+
+
+func _update_map_light(t: int) -> void:
+	apps["maps"].board.view.local_hour = floori(posmod(t + calendar.utc_offset, EventCalendar.DAY) / 3600.0)
 
 
 func _safe_area() -> void:
@@ -624,6 +635,7 @@ func _load_settings() -> void:
 
 
 func _apply_settings() -> void:
+	wallpaper.animated = current == "home" and not settings.reduce_motion
 	if apps.has("maps"):
 		apps["maps"].board.view.reduce_motion = settings.reduce_motion
 		apps["maps"].board.camera.reduce_motion = settings.reduce_motion
