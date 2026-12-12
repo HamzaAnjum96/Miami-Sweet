@@ -5,7 +5,7 @@ extends Button
 ## spoken name.
 
 ## Where the marker's centre sits inside the button.
-const ANCHOR := Vector2(20, 12)
+const ANCHOR := Vector2(22, 15)
 const SPOKEN := ["ready to collect", "job available", "job running", "busy", "locked"]
 
 var place: PlaceDef
@@ -34,7 +34,7 @@ func setup(p: PlaceDef) -> void:
 	name = p.id
 	flat = true
 	text = ""
-	custom_minimum_size = Vector2(40, 34)
+	custom_minimum_size = Vector2(44, 40)
 	size = custom_minimum_size
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	for look in ["normal", "hover", "pressed", "disabled", "focus"]:

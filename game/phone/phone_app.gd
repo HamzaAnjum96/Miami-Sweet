@@ -23,7 +23,7 @@ func setup(p_phone, id: String, p_title: String) -> void:
 	title = p_title
 	name = id.capitalize() + "App"
 	var background := ColorRect.new()
-	background.color = StreetStyle.INK
+	background.color = StreetStyle.NIGHT
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -32,21 +32,23 @@ func setup(p_phone, id: String, p_title: String) -> void:
 	add_child(column)
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if wants_header():
-		header = StreetStyle.row(4)
-		column.add_child(StreetStyle.margin(header, 2, 2, 8, 2))
-		back_button = StreetStyle.button("", StreetStyle.INK, StreetStyle.PAPER, 30)
+		header = StreetStyle.row(10)
+		column.add_child(StreetStyle.margin(header, 8, 6, 14, 8))
+		back_button = StreetStyle.button("", StreetStyle.INK, StreetStyle.PAPER)
 		back_button.name = "Back"
-		back_button.custom_minimum_size = Vector2(32, 32)
+		back_button.custom_minimum_size = Vector2(48, 44)
 		var chevron := Painted.new(func(ci: Control) -> void:
-			var c := ci.size * 0.5
-			ci.draw_polyline(PackedVector2Array([c + Vector2(3, -6), c + Vector2(-3, 0), c + Vector2(3, 6)]),
-				StreetStyle.PAPER, 2.0, false))
+			var c := (ci.size * 0.5).floor() + Vector2(0, -2 if not back_button.is_pressed() else 2)
+			for k in 7:
+				ci.draw_rect(Rect2(c.x - 1 + absf(k - 3.0) * 2 - 3, c.y - 7 + k * 2, 4, 3), StreetStyle.PAPER))
 		back_button.add_child(chevron)
 		chevron.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		back_button.accessibility_name = "Back"
 		back_button.pressed.connect(func() -> void: phone.back())
+		back_button.button_down.connect(chevron.queue_redraw)
+		back_button.button_up.connect(chevron.queue_redraw)
 		header.add_child(back_button)
-		title_label = StreetStyle.label(p_title, 20, StreetStyle.PAPER, StreetStyle.DISPLAY)
+		title_label = StreetStyle.label(p_title, 22, StreetStyle.PAPER, StreetStyle.DISPLAY)
 		title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		header.add_child(title_label)
@@ -96,20 +98,20 @@ func scroll_page() -> Array:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(scroll)
-	var content := StreetStyle.column(6)
-	var pad := StreetStyle.margin(content, 8, 2, 8, 12)
+	var content := StreetStyle.column(12)
+	var pad := StreetStyle.margin(content, 16, 2, 16, 16)
 	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(pad)
 	return [scroll, content]
 
 
 ## Width available to wrapped text on a padded page.
-func text_width(padding := 16.0) -> float:
-	return maxf(size.x - padding, 150.0)
+func text_width(padding := 32.0) -> float:
+	return maxf(size.x - padding, 200.0)
 
 
 func panel(content: Control, fill: Color = StreetStyle.PANEL, border: Color = StreetStyle.LINE) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", StreetStyle.box(fill, 8, border, 1))
-	p.add_child(StreetStyle.margin(content, 6, 4, 6, 5))
+	p.add_child(StreetStyle.margin(content, 12, 10, 12, 12))
 	return p

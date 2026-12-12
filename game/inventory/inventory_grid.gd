@@ -78,7 +78,6 @@ static func paint_key(ci: CanvasItem, rect: Rect2, state: String) -> void:
 	match state:
 		"held":
 			var held := StreetStyle.box(StreetStyle.PANEL, mini(9, int(rect.size.x * 0.22)), Color(StreetStyle.PAPER, 0.55), 2)
-			held.anti_aliasing = true
 			ci.draw_style_box(held, rect)
 		"incoming":
 			var corners := [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]
@@ -92,5 +91,4 @@ static func paint_key(ci: CanvasItem, rect: Rect2, state: String) -> void:
 		_:
 			var free := StreetStyle.box(Color.TRANSPARENT, mini(9, int(rect.size.x * 0.22)), Color(StreetStyle.PAPER, 0.3), 1)
 			free.draw_center = false
-			free.anti_aliasing = true
 			ci.draw_style_box(free, rect)

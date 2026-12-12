@@ -16,6 +16,9 @@ SCREEN_DIR = Path("build/screens")
 CORAL = (255, 159, 137)
 MINT = (133, 230, 205)
 PINK = (251, 125, 163)
+# The main fill of the Maps and Messages tiles in assets/pixel/app_*.png.
+MAPS_TILE = (79, 209, 181)
+MESSAGES_TILE = (242, 122, 160)
 
 
 def adb(*args, check=True):
@@ -62,7 +65,7 @@ def report(img):
     screenshots only reach the artifacts."""
     common = Counter(img.resize((img.width // 6, img.height // 6)).getdata()).most_common(5)
     print("Screen", img.size, "most common colours", common)
-    for name, colour in (("mint", MINT), ("pink", PINK), ("coral", CORAL)):
+    for name, colour in (("maps tile", MAPS_TILE), ("messages tile", MESSAGES_TILE), ("mint", MINT), ("coral", CORAL)):
         print(" ", name, "fills (area, box):", sorted(colour_boxes(img, colour), reverse=True)[:5])
     print("App process:", adb("shell", "pidof", PACKAGE, check=False).decode().strip() or "not running")
     for line in adb("shell", "dumpsys", "window", check=False).decode(errors="replace").splitlines():
@@ -132,12 +135,13 @@ def locate_control(kind, colour=CORAL):
 
 
 def app_tile(colour):
-    """The centre of a home-screen app tile in this colour: a solid, roughly
-    square block, unlike text or a wide button."""
+    """The centre of a home-screen app tile whose fill is this colour: a
+    roughly square region around the tile's picture, unlike text or a wide
+    button. Tiles are 64 units, 128 px on the 2x emulator screen."""
     img = screenshot()
     for area, x1, y1, x2, y2 in sorted(colour_boxes(img, colour), reverse=True):
         w, h = x2 - x1, y2 - y1
-        if 40 <= w <= 100 and 0.75 <= w / h <= 1.33 and area * 4 > 0.55 * w * h:
+        if 80 <= w <= 150 and 0.75 <= w / h <= 1.4 and area * 4 > 0.3 * w * h:
             return (x1+x2)//2, (y1+y2)//2
     return None
 
@@ -170,9 +174,9 @@ def main():
     dismiss_fullscreen_hint()
     # The phone opens on its home screen; Maps is the mint tile.
     # A cold first start compiles shaders on a software GPU, so allow it time.
-    wait_for(lambda: app_tile(MINT), 90)
+    wait_for(lambda: app_tile(MAPS_TILE), 90)
     screenshot().save(SCREEN_DIR / "01-home.png")
-    open_app(MINT)
+    open_app(MAPS_TILE)
     wait_for(lambda: locate_control("button"), 30)
     screenshot().save(SCREEN_DIR / "02-maps.png")
     # The tutorial: each step's sheet has one coral button, and the map glides to the next stop.
@@ -192,7 +196,7 @@ def main():
     time.sleep(max(0, remaining)+1)
     launch()
     # Back on the home screen after a restart; Maps opens on the job that is ready.
-    open_app(MINT)
+    open_app(MAPS_TILE)
     wait_for(lambda: locate_control("button", MINT), 45)
     screenshot().save(SCREEN_DIR / "04-ready-to-collect.png")
     tap_control("button", MINT)
@@ -225,13 +229,13 @@ def main():
 
     # Android Back closes Maps and returns to the home screen, without quitting.
     adb("shell", "input", "keyevent", "4")
-    wait_for(lambda: app_tile(MINT), 20)
+    wait_for(lambda: app_tile(MAPS_TILE), 20)
     screenshot().save(SCREEN_DIR / "06-home.png")
-    open_app(PINK)
+    open_app(MESSAGES_TILE)
     time.sleep(1)
     screenshot().save(SCREEN_DIR / "07-messages.png")
     adb("shell", "input", "keyevent", "4")
-    wait_for(lambda: app_tile(MINT), 20)
+    wait_for(lambda: app_tile(MAPS_TILE), 20)
     print("Android API", adb("shell", "getprop", "ro.build.version.sdk").decode().strip(),
           "passed the home screen, the tutorial, a paid pickup across process death, a pin tap, a sale,",
           "a map drag and Back to the home screen. Wallet $15, two baggies after the sale started.")

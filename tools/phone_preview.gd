@@ -21,7 +21,7 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
 	EventCalendar.shared().utc_offset = 0
 	var now := Time.get_unix_time_from_datetime_string("2026-12-11T21:00:00")
-	await _open(folder, now, Vector2i(270, 600))
+	await _open(folder, now, Vector2i(360, 800))
 	await _shot("phone-01-home")
 	ui.open_app("maps")
 	await _shot("phone-02-maps-first")
@@ -70,10 +70,10 @@ func _run() -> void:
 	vp.queue_free()
 	await process_frame
 	# The compact phone from the review, on the same progressed save.
-	await _open(folder, now, Vector2i(240, 427))
+	await _open(folder, now, Vector2i(360, 640))
 	ui.follow("maps:violet_yard")
 	await _settle(30)
-	await _shot("phone-13-violet-320")
+	await _shot("phone-13-violet-short")
 	quit()
 
 

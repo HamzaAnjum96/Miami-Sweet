@@ -21,7 +21,7 @@ func build() -> void:
 	_header_avatar = Painted.new(func(ci: Control) -> void:
 		var who: ContactDef = Messenger.shared().contacts.get(thread)
 		if who:
-			_disc(ci, who.color, who.title.left(1), 20.0), Vector2(22, 22))
+			_disc(ci, who.color, who.title.left(1), 30.0), Vector2(32, 32))
 	_header_avatar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(_header_avatar)
 	header.move_child(_header_avatar, 1)
@@ -74,20 +74,20 @@ func _list(now: int) -> void:
 		var unread := Messenger.unread(state, id)
 		var row := Button.new()
 		row.name = "Chat_" + id
-		row.custom_minimum_size.y = 40
+		row.custom_minimum_size.y = 64
 		for key in ["normal", "hover", "pressed", "focus"]:
 			var look := StreetStyle.box(StreetStyle.PANEL if key != "pressed" else StreetStyle.SURFACE, 8,
 				StreetStyle.MINT if key == "focus" else StreetStyle.LINE, 2 if key == "focus" else 1)
 			row.add_theme_stylebox_override(key, look)
-		var line := StreetStyle.row(6)
+		var line := StreetStyle.row(12)
 		line.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.add_child(StreetStyle.margin(line, 5, 0, 5, 0))
+		row.add_child(StreetStyle.margin(line, 10, 0, 12, 0))
 		line.get_parent().set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		line.add_child(avatar(who, 44))
 		var words := StreetStyle.column(0)
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		words.alignment = BoxContainer.ALIGNMENT_CENTER
-		words.add_child(StreetStyle.label(who.title if who else id, 16, StreetStyle.PAPER))
+		words.add_child(StreetStyle.label(who.title if who else id, 17, StreetStyle.PAPER, StreetStyle.BODY_MEDIUM))
 		var preview := StreetStyle.label(str(last[id].text), 16, StreetStyle.PAPER if unread > 0 else StreetStyle.MUTED)
 		preview.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		preview.clip_text = true
@@ -125,8 +125,7 @@ func _chat(now: int) -> void:
 			_content.add_child(when)
 		previous = int(text.at)
 		var bubble := PanelContainer.new()
-		var look := StreetStyle.box(StreetStyle.SURFACE, 8)
-		look.corner_radius_top_left = 0
+		var look := StreetStyle.box(StreetStyle.SURFACE, 8, Color.TRANSPARENT, 0, 0, Color.TRANSPARENT, 14)
 		bubble.add_theme_stylebox_override("panel", look)
 		bubble.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		var words := StreetStyle.label(str(text.text), 16, StreetStyle.PAPER)
@@ -172,6 +171,7 @@ static func avatar(who: ContactDef, side: float) -> Control:
 static func _disc(ci: Control, tint: Color, initial: String, side: float) -> void:
 	var c := (ci.size * 0.5).floor()
 	PinLayer.disc(ci, c, int(side * 0.5), tint)
-	var font: Font = StreetStyle.SMALL
-	var w := font.get_string_size(initial, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-	ci.draw_string(font, Vector2(floorf(c.x - w * 0.5) + 1, c.y + 4), initial, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, StreetStyle.INK)
+	var font: Font = StreetStyle.PIXEL
+	var px := 16 if side >= 28.0 else 8
+	var w := font.get_string_size(initial, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	ci.draw_string(font, Vector2(floorf(c.x - w * 0.5) + px / 8, c.y + px / 2), initial, HORIZONTAL_ALIGNMENT_LEFT, -1, px, StreetStyle.INK)

@@ -46,6 +46,7 @@ var banner_text := ""
 var _safe := MarginContainer.new()
 var _screens := Control.new()
 var _status_bar := PanelContainer.new()
+var _indicator: Button
 var _status_time: Label
 var _status_wallet: Label
 var _overlay := Control.new()
@@ -65,17 +66,13 @@ var _next_tick := 0
 
 
 func _enter_tree() -> void:
-	# Everything, dialogs and previews included, uses the pixel body font
-	# unless it says otherwise. Set here so it applies before any child is built.
-	var base := ThemeDB.get_default_theme()
-	base.default_font = StreetStyle.BODY
-	base.default_font_size = StreetStyle.BODY_SIZE
+	# Everything, dialogs and previews included, uses the kit's body font,
+	# scroll bars and dialog look. Set here so it applies before any child is built.
+	StreetStyle.dress(ThemeDB.get_default_theme())
 
 
 func _ready() -> void:
 	get_tree().quit_on_go_back = false
-	get_window().size_changed.connect(_fit_canvas)
-	_fit_canvas()
 	catalog = Catalog.load_jobs()
 	calendar = EventCalendar.shared()
 	store = SaveStore.new(save_dir)
@@ -125,19 +122,6 @@ func _ready() -> void:
 	state.clock = now()
 	runner.tick(now())
 	refresh()
-
-
-## Keeps the pixel canvas 240 to 300 wide by picking a whole-number scale
-## for this screen: 3x on a 720 px-wide phone, 4x at 1080, 5x at 1440.
-func _fit_canvas() -> void:
-	var window := get_window()
-	if window.content_scale_mode != Window.CONTENT_SCALE_MODE_VIEWPORT:
-		return
-	var real := DisplayServer.window_get_size()
-	if real.x <= 0 or real.y <= 0:
-		return
-	var factor := maxi(1, roundi(real.x / 270.0))
-	window.content_scale_size = Vector2i(real.x / factor, real.y / factor)
 
 
 func now() -> int:
@@ -273,7 +257,10 @@ func _screen(id: String) -> Control:
 
 
 func _update_chrome() -> void:
-	_status_bar.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.INK if current != "home" else Color.TRANSPARENT))
+	_status_bar.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.NIGHT if current != "home" else Color.TRANSPARENT))
+	# Inside an app the strip under it is plain, so the wallpaper's rail never shows.
+	for look in ["normal", "hover", "pressed"]:
+		_indicator.add_theme_stylebox_override(look, StreetStyle.box(StreetStyle.NIGHT) if current != "home" else StyleBoxEmpty.new())
 
 
 ## What to do next, for the home widget and the map: {text, link, place}.
@@ -384,30 +371,35 @@ func _process(_delta: float) -> void:
 func _build_status(column: VBoxContainer) -> void:
 	_status_bar.name = "StatusBar"
 	column.add_child(_status_bar)
-	var row := StreetStyle.row(5)
-	_status_bar.add_child(StreetStyle.margin(row, 8, 3, 7, 3))
-	_status_time = StreetStyle.label("", 8, StreetStyle.PAPER, StreetStyle.SMALL)
+	var row := StreetStyle.row(8)
+	_status_bar.add_child(StreetStyle.margin(row, 16, 6, 14, 4))
+	_status_time = StreetStyle.label("", 13, StreetStyle.PAPER, StreetStyle.BODY_MEDIUM)
 	_status_time.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_status_time)
-	_status_wallet = StreetStyle.label("", 8, StreetStyle.MINT, StreetStyle.SMALL)
+	_status_wallet = StreetStyle.label("", 18, StreetStyle.MINT, StreetStyle.DISPLAY)
+	_status_wallet.add_theme_font_size_override("font_size", 17)
 	_status_wallet.name = "Wallet"
 	row.add_child(_status_wallet)
-	row.add_child(Painted.new(func(ci: Control) -> void:
+	var signal_bars := Painted.new(func(ci: Control) -> void:
+		var base := floorf(ci.size.y * 0.5) + 5
 		for k in 4:
-			var h := 2 + k * 2
-			ci.draw_rect(Rect2(k * 3, 8 - h, 2, h), StreetStyle.PAPER), Vector2(11, 8)))
-	row.add_child(Painted.new(func(ci: Control) -> void:
-		ci.draw_rect(Rect2(0, 1, 12, 7), StreetStyle.PAPER)
-		ci.draw_rect(Rect2(1, 2, 10, 5), StreetStyle.INK)
-		ci.draw_rect(Rect2(2, 3, 6, 3), StreetStyle.MINT)
-		ci.draw_rect(Rect2(12, 3, 1, 3), StreetStyle.PAPER), Vector2(13, 8)))
+			var h := 4 + k * 2
+			ci.draw_rect(Rect2(k * 4, base - h, 3, h), StreetStyle.PAPER), Vector2(15, 18))
+	row.add_child(signal_bars)
+	var battery := Painted.new(func(ci: Control) -> void:
+		var top := floorf(ci.size.y * 0.5) - 5
+		ci.draw_rect(Rect2(0, top, 20, 10), StreetStyle.PAPER)
+		ci.draw_rect(Rect2(1, top + 1, 18, 8), StreetStyle.INK)
+		ci.draw_rect(Rect2(2, top + 2, 15, 6), StreetStyle.PAPER)
+		ci.draw_rect(Rect2(20, top + 3, 2, 4), StreetStyle.PAPER), Vector2(22, 18))
+	row.add_child(battery)
 
 
 func _build_indicator(column: VBoxContainer) -> void:
 	var bar := Button.new()
+	_indicator = bar
 	bar.name = "HomeIndicator"
-	bar.flat = true
-	bar.custom_minimum_size.y = 14
+	bar.custom_minimum_size.y = 20
 	bar.accessibility_name = "Home"
 	bar.focus_mode = Control.FOCUS_NONE
 	for look in ["normal", "hover", "pressed"]:
@@ -418,8 +410,10 @@ func _build_indicator(column: VBoxContainer) -> void:
 			go_home())
 	column.add_child(bar)
 	var line := Painted.new(func(ci: Control) -> void:
-		var w := 60.0
-		ci.draw_rect(Rect2(floorf((ci.size.x - w) * 0.5), floorf(ci.size.y * 0.5) - 1, w, 3), Color(StreetStyle.PAPER, 0.8)))
+		var w := 120.0
+		var r := Rect2(floorf((ci.size.x - w) * 0.5), floorf(ci.size.y * 0.5) - 2, w, 4)
+		ci.draw_rect(r.grow_individual(-1, 0, -1, 0), StreetStyle.HOME_BAR)
+		ci.draw_rect(Rect2(r.position.x, r.position.y + 1, w, 2), StreetStyle.HOME_BAR))
 	bar.add_child(line)
 	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
@@ -446,30 +440,30 @@ func _safe_area() -> void:
 func _build_banner() -> void:
 	_banner = PanelContainer.new()
 	_banner.name = "Banner"
-	_banner.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.SURFACE, 8, StreetStyle.LINE, 1))
+	_banner.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.SURFACE, 8, StreetStyle.FRAME, 1))
 	_banner.mouse_filter = Control.MOUSE_FILTER_STOP
 	_banner.visible = false
 	_overlay.add_child(_banner)
-	var row := StreetStyle.row(6)
-	_banner.add_child(StreetStyle.margin(row, 5, 4, 6, 4))
+	var row := StreetStyle.row(10)
+	_banner.add_child(StreetStyle.margin(row, 10, 8, 12, 8))
 	_banner_badge = Painted.new(func(ci: Control) -> void:
 		var c := (ci.size * 0.5).floor()
-		PinLayer.disc(ci, c, 8, _banner_tint)
+		PinLayer.disc(ci, c, 15, _banner_tint)
 		if _banner_initial.is_empty():
-			ci.draw_texture(StreetStyle.ICONS["check"], c - Vector2(3, 3), StreetStyle.INK)
+			ci.draw_texture_rect(StreetStyle.ICONS["check"], Rect2(c - Vector2(7, 6), Vector2(14, 12)), false, StreetStyle.INK)
 		else:
-			var f: Font = StreetStyle.SMALL
-			var w := f.get_string_size(_banner_initial, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-			ci.draw_string(f, Vector2(floorf(c.x - w * 0.5) + 1, c.y + 4), _banner_initial, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, StreetStyle.INK),
-		Vector2(18, 18))
+			var f: Font = StreetStyle.PIXEL
+			var w := f.get_string_size(_banner_initial, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+			ci.draw_string(f, Vector2(floorf(c.x - w * 0.5) + 2, c.y + 8), _banner_initial, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, StreetStyle.INK),
+		Vector2(32, 32))
 	_banner_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_banner_badge)
-	var text := StreetStyle.column(2)
+	var text := StreetStyle.column(3)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(text)
 	_banner_title = StreetStyle.kicker("", StreetStyle.CORAL)
 	text.add_child(_banner_title)
-	_banner_body = StreetStyle.label("", 16, StreetStyle.PAPER)
+	_banner_body = StreetStyle.label("", 14, StreetStyle.PAPER)
 	_banner_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_banner_body.max_lines_visible = 2
 	text.add_child(_banner_body)
@@ -511,10 +505,10 @@ func banner(title: String, body: String, link := "", tint: Color = StreetStyle.M
 
 ## Sizes the banner to the screen, when it shows and whenever the screen changes.
 func _fit_banner() -> void:
-	var width := minf(size.x - 10.0, 280.0)
+	var width := minf(size.x - 16.0, 380.0)
 	_banner.custom_minimum_size.x = width
-	_banner_body.custom_minimum_size.x = width - 37.0
-	_banner_body.size.x = width - 37.0
+	_banner_body.custom_minimum_size.x = width - 64.0
+	_banner_body.size.x = width - 64.0
 	_banner.reset_size()
 	_banner.position.x = floorf((size.x - width) * 0.5)
 

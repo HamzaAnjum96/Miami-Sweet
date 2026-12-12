@@ -13,17 +13,17 @@ func build() -> void:
 	for item in [["reduce_motion", "Reduce motion", "Stills the water, boats and screen animations."],
 			["haptics", "Haptics", "A short buzz when you start or collect a job."],
 			["banners", "Notifications", "Banners for new texts and jobs ready to collect."]]:
-		var row := StreetStyle.row(6)
-		var words := StreetStyle.column(2)
+		var row := StreetStyle.row(12)
+		var words := StreetStyle.column(3)
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		words.add_child(StreetStyle.label(item[1], 17))
-		words.add_child(StreetStyle.wrap(StreetStyle.label(item[2], 8, StreetStyle.MUTED, StreetStyle.SMALL), 170.0))
+		words.add_child(StreetStyle.wrap(StreetStyle.label(item[2], 13, StreetStyle.MUTED), text_width() - 110.0))
 		row.add_child(words)
 		var toggle := CheckButton.new()
 		toggle.name = item[0].to_pascal_case()
 		toggle.accessibility_name = item[1]
 		toggle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		toggle.custom_minimum_size = Vector2(32, 32)
+		toggle.custom_minimum_size = Vector2(52, 44)
 		_pixel_switch(toggle)
 		var key: String = item[0]
 		toggle.toggled.connect(func(on: bool) -> void: phone.set_setting(key, on))
@@ -34,7 +34,7 @@ func build() -> void:
 	licence.pressed.connect(show_credits)
 	content.add_child(licence)
 	reset_button = StreetStyle.pill("Reset progress", StreetStyle.CORAL, StreetStyle.CORAL, 15, true)
-	reset_button.custom_minimum_size.y = 32
+	reset_button.custom_minimum_size.y = 44
 	reset_button.pressed.connect(_ask_reset)
 	content.add_child(reset_button)
 	var version := StreetStyle.label("Miami Sweet " + str(ProjectSettings.get_setting("application/config/version", "")), 12, StreetStyle.MUTED)
@@ -59,6 +59,7 @@ static func _pixel_switch(toggle: CheckButton) -> void:
 		var knob := 9 if on else 1
 		img.fill_rect(Rect2i(knob + 1, 1, 6, 8), StreetStyle.PAPER)
 		img.fill_rect(Rect2i(knob, 2, 8, 6), StreetStyle.PAPER)
+		img.resize(36, 20, Image.INTERPOLATE_NEAREST)
 		toggle.add_theme_icon_override(state[0], ImageTexture.create_from_image(img))
 
 
@@ -79,12 +80,12 @@ func _ask_reset() -> void:
 		confirm.dialog_autowrap = true
 		confirm.confirmed.connect(func() -> void: phone.reset_progress())
 		add_child(confirm)
-	confirm.popup_centered(Vector2i(240, 170))
+	confirm.popup_centered(Vector2i(320, 200))
 
 
 func show_credits() -> void:
 	if is_instance_valid(credits):
-		credits.popup_centered(Vector2i(250, 400))
+		credits.popup_centered(Vector2i(330, 520))
 		return
 	credits = AcceptDialog.new()
 	credits.title = "Credits and licences"
@@ -92,7 +93,7 @@ func show_credits() -> void:
 	var copy := TextEdit.new()
 	copy.editable = false
 	copy.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	copy.custom_minimum_size = Vector2(220, 300)
+	copy.custom_minimum_size = Vector2(300, 420)
 	copy.text = "Miami Sweet\nAll businesses and people in this game are invented.\n\nGodot Engine\n" + Engine.get_license_text()
 	for part in Engine.get_copyright_info():
 		copy.text += "\n\n" + str(part["name"])
@@ -103,8 +104,7 @@ func show_credits() -> void:
 	var licences := Engine.get_license_info()
 	for key in licences:
 		copy.text += "\n\n" + str(key) + "\n" + str(licences[key])
-	for path in ["res://assets/fonts/Silkscreen-OFL.txt", "res://assets/fonts/VT323-OFL.txt",
-			"res://assets/fonts/Jersey10-OFL.txt", "res://assets/fonts/Jersey15-OFL.txt"]:
+	for path in ["res://assets/fonts/DMSans-OFL.txt", "res://assets/fonts/BarlowCondensed-OFL.txt"]:
 		copy.text += "\n\n" + FileAccess.get_file_as_string(path)
 	credits.add_child(copy)
-	credits.popup_centered(Vector2i(250, 400))
+	credits.popup_centered(Vector2i(330, 520))

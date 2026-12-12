@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://di621ry65iata"
-path="res://.godot/imported/silkscreen.ttf-1032b68835a30237c15ab1ff374333ef.fontdata"
+uid="uid://btb3kfnpogmmg"
+path="res://.godot/imported/miami_pixel.ttf-211a05239d041afd91b942b9d95597d1.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/silkscreen.ttf"
-dest_files=["res://.godot/imported/silkscreen.ttf-1032b68835a30237c15ab1ff374333ef.fontdata"]
+source_file="res://assets/fonts/miami_pixel.ttf"
+dest_files=["res://.godot/imported/miami_pixel.ttf-211a05239d041afd91b942b9d95597d1.fontdata"]
 
 [params]
 
