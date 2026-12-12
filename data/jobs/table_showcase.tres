@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SaleJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/sale_job.gd" id="1"]
+[ext_resource type="Resource" path="res://data/missions/big_table.tres" id="mission"]
+
+[resource]
+script = ExtResource("1")
+mission = ExtResource("mission")
+id = "table_showcase"
+title = "Deliver the showcase order"
+blurb = "Deliver ten sugar baggies and five taffy packs. After collection Rosa can run the assortment as a regular order."
+place = "starling_estate"
+min_level = 10
+seconds = 180
+rep = 45
+once = true
+order_price = 350
+contact = "rosa"
+pitch = "The table at {place} is set. Bring {need} together and the organiser will pay {get}."
+placement_notes = "A vendor drop-off at the showcase venue, either on its service edge or the same pin as the opening briefing."
+order_items = Dictionary[String, int]({"baggie":10,"taffy":5})

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="SaleJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/sale_job.gd" id="1"]
+[ext_resource type="Resource" path="res://data/missions/hotel_round.tres" id="mission"]
+
+[resource]
+script = ExtResource("1")
+mission = ExtResource("mission")
+id = "round_club"
+title = "Deliver the club taffy"
+blurb = "Take three taffy packs to the club before the hotel stop. You need a car for the beach route."
+place = "club_azul"
+min_level = 7
+seconds = 85
+rep = 14
+once = true
+vehicle = "car"
+item = "taffy"
+amount = 3
+price_each = 29
+contact = "nico"
+pitch = "The first stop is {place}. Bring three taffy packs by car. Save any sugar and extra taffy for the hotel."
+placement_notes = "Service entrance at the same venue as the briefing. Use a short road approach on the beach side of a car crossing."

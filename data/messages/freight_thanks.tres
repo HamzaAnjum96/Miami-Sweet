@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="MessageDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/message_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "freight_thanks"
+contact = "marco"
+text = "Both bricks landed, and the wholesaler paid in full. That gives us someone who can handle a big market order."
+trigger = 1
+flag = "done:freight_delivery"

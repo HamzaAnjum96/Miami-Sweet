@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MessageDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/message_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "round_thanks"
+contact = "lio"
+text = "The hotel wants to keep the welcome trays stocked. Bring three baggies and two taffy packs next time. The desk is expecting you."
+trigger = 1
+flag = "done:round_hotel"
+link = "maps:hotel_mirage:hotel_refill"
+link_label = "Open hotel refill"

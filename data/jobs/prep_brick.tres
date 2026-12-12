@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="PickupJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/pickup_job.gd" id="1"]
+[ext_resource type="Resource" path="res://data/missions/prep_room.tres" id="mission"]
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="requirement"]
+[ext_resource type="Resource" path="res://data/gates/met_marco.tres" id="gate_1"]
+
+[resource]
+script = ExtResource("1")
+mission = ExtResource("mission")
+id = "prep_brick"
+title = "Buy the market brick"
+blurb = "A market vendor wants a larger batch. Start with one sugar brick, then use a room at the Stash Flat to prepare it."
+place = "marco_wharf"
+min_level = 4
+seconds = 65
+rep = 8
+once = true
+item = "brick"
+amount = 1
+price = 140
+contact = "marco"
+pitch = "I have one brick set aside at {place} for {pay}. You'll need a room at Dina's Stash Flat to turn it into an order."
+placement_notes = "A wholesale counter or loading alcove on the mainland with a clear supplier sign. It should be easy to find from the first den."
+requirements = Array[ExtResource("requirement")]([ExtResource("gate_1")])

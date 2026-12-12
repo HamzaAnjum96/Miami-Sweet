@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="ProcessJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/process_job.gd" id="1"]
+[ext_resource type="Resource" path="res://data/missions/prep_room.tres" id="mission"]
+[ext_resource type="Resource" path="res://data/assets/stash_flat.tres" id="den"]
+
+[resource]
+script = ExtResource("1")
+mission = ExtResource("mission")
+id = "prep_split"
+title = "Prepare the market batch"
+blurb = "Use one Stash Flat room to turn a brick into 20 baggies. Street work can continue while the batch runs."
+place = "stash_flat"
+min_level = 4
+seconds = 150
+rep = 10
+once = true
+input_item = "brick"
+input_amount = 1
+output_item = "baggie"
+output_amount = 20
+slot = 1
+contact = "dina"
+pitch = "The batch needs a brick and a free room at the Stash Flat. Open {place} to see the job or the listing if you're still looking for the keys."
+placement_notes = "The physical work belongs to the Stash Flat's production room. Its selectable pin can move, but keep the Stash Flat asset assigned so its room is reserved."
+den_asset = ExtResource("den")

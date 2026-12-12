@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="SaleJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/sale_job.gd" id="1"]
+[ext_resource type="Resource" path="res://data/missions/hotel_round.tres" id="mission"]
+
+[resource]
+script = ExtResource("1")
+mission = ExtResource("mission")
+id = "round_hotel"
+title = "Fill the hotel welcome trays"
+blurb = "The hotel needs four sugar baggies and two taffy packs for its welcome trays. Bring both sweets in one delivery."
+place = "hotel_mirage"
+min_level = 7
+seconds = 135
+rep = 22
+once = true
+vehicle = "car"
+order_price = 146
+contact = "lio"
+pitch = "Next stop is the hotel desk at {place}. They need {need} in one order and pay {get}."
+placement_notes = "A Mid-Beach or comparable large hotel on a distinct northern beach block. Mark its porte-cochère or loading entrance. Connect it to the club by a drivable coastal route."
+order_items = Dictionary[String, int]({"baggie":4,"taffy":2})

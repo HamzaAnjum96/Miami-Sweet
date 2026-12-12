@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/mission_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "port_contract"
+title = "Port Contract"
+steps = PackedStringArray("freight_brief", "freight_load", "freight_delivery")

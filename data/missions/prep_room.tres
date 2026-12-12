@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/mission_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "prep_room"
+title = "The Prep Room"
+steps = PackedStringArray("prep_brick", "prep_split", "prep_bulk")

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SaleJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/sale_job.gd" id="1"]
+[ext_resource type="Resource" path="res://data/missions/hotel_round.tres" id="mission"]
+
+[resource]
+script = ExtResource("1")
+mission = ExtResource("mission")
+id = "hotel_refill"
+title = "Refill the welcome trays"
+blurb = "The concierge takes three sugar baggies and two taffy packs each time you restock."
+place = "hotel_mirage"
+min_level = 7
+seconds = 140
+rep = 11
+vehicle = "car"
+order_price = 115
+placement_notes = "Use the same hotel receiving desk and vehicle access as the original welcome tray delivery."
+order_items = Dictionary[String, int]({"baggie":3,"taffy":2})

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="PickupJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/pickup_job.gd" id="1"]
+[ext_resource type="Resource" path="res://data/missions/big_table.tres" id="mission"]
+
+[resource]
+script = ExtResource("1")
+mission = ExtResource("mission")
+id = "table_taffy"
+title = "Buy the showcase taffy"
+blurb = "Collect a five-pack of taffy for the table. You'll also need ten sugar baggies for the order."
+place = "tide_pier"
+min_level = 10
+seconds = 70
+rep = 12
+once = true
+item = "taffy"
+amount = 5
+price = 70
+contact = "lio"
+pitch = "The showcase batch at {place} is {get} for {pay}. Bring it with ten sugar baggies when Rosa opens the table."
+placement_notes = "A bulk confectionery shop or a dispatch kiosk with a clear awning and a road toward the event plaza."

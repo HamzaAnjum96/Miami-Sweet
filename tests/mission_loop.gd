@@ -37,7 +37,8 @@ func _catalogue(catalog: Dictionary) -> void:
 	var missions := Catalog.load_folder("res://data/missions")
 	var city: CityData = load("res://data/city/miami.tres")
 	var all_steps := {}
-	check(missions.size() == 3, "three missions in the catalogue")
+	for id in ["sample_run", "lobby_account", "across_bay", "prep_room", "hotel_round", "port_contract", "big_table"]:
+		check(missions.has(id), id + " is in the mission catalogue")
 	for mission: MissionDef in missions.values():
 		check(not mission.title.is_empty() and mission.steps.size() == 3, mission.id + " has a title and three stages")
 		for step_index in mission.steps.size():

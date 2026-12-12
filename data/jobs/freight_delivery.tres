@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="SaleJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/sale_job.gd" id="1"]
+[ext_resource type="Resource" path="res://data/missions/port_contract.tres" id="mission"]
+
+[resource]
+script = ExtResource("1")
+mission = ExtResource("mission")
+id = "freight_delivery"
+title = "Deliver the wholesale bricks"
+blurb = "Carry both sealed sugar bricks to the wholesale kitchen. Collect the payment there to free the van."
+place = "body_shop"
+min_level = 8
+seconds = 150
+rep = 24
+once = true
+vehicle = "van"
+item = "brick"
+amount = 2
+price_each = 210
+contact = "marco"
+pitch = "The wholesaler at {place} wants both bricks intact. Bring the van and collect {get} at the receiving bay."
+placement_notes = "A mainland wholesale kitchen or warehouse distinct from the pick-up yard. Use a broad service lane and an obvious freight receiver."

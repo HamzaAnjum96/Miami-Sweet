@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/mission_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "big_table"
+title = "The Big Table"
+steps = PackedStringArray("table_brief", "table_taffy", "table_showcase")
+follow_up = "market_assortment"

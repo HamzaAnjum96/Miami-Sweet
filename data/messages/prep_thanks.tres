@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="MessageDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/message_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "prep_thanks"
+contact = "dina"
+text = "The vendor paid for the batch. You have a room that earns its keep now. Keep the spare stock for the next order."
+trigger = 1
+flag = "done:prep_bulk"

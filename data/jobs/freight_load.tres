@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="PickupJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/pickup_job.gd" id="1"]
+[ext_resource type="Resource" path="res://data/missions/port_contract.tres" id="mission"]
+
+[resource]
+script = ExtResource("1")
+mission = ExtResource("mission")
+id = "freight_load"
+title = "Load two wholesale bricks"
+blurb = "Pay for two sugar bricks at the loading bay. Check that your van is free and leave two blocks open in Stash at the base stack limit."
+place = "marco_wharf"
+min_level = 8
+seconds = 180
+rep = 22
+once = true
+vehicle = "van"
+item = "brick"
+amount = 2
+price = 260
+contact = "marco"
+pitch = "Two bricks are waiting at {place} for {pay}. The loading bay needs a van and enough room in Stash."
+placement_notes = "A recognisable loading bay in the same freight complex as the office. Provide van access. Keep pavement and service roads distinct from the quayside."

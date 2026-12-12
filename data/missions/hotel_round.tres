@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/mission_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "hotel_round"
+title = "The Hotel Round"
+steps = PackedStringArray("round_brief", "round_club", "round_hotel")
+follow_up = "hotel_refill"
