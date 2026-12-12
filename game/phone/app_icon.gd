@@ -53,9 +53,18 @@ func _draw() -> void:
 	if app_id == "calendar":
 		var number := str(day)
 		var f: Font = StreetStyle.PIXEL
-		var w := f.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
-		draw_string(f, Vector2(floorf((SIZE - w) * 0.5) + 1, down + 47), number, HORIZONTAL_ALIGNMENT_LEFT, -1, 24,
-			Color("#241a33"))
+		# Dark digits with a grey edge on their right, as on a desk calendar,
+		# set tight by their ink: a 1 is three font pixels wide, others five.
+		var px := 3.0
+		var total := 0.0
+		for ch in number:
+			total += (3.0 if ch == "1" else 5.0) * px + px
+		var x := floorf((SIZE - (total - px)) * 0.5) + 1.0
+		for ch in number:
+			var at := Vector2(x - (px if ch == "1" else 0.0), down + 49.0)
+			draw_string(f, at + Vector2(2, 0), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("#8b837a"))
+			draw_string(f, at, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("#171425"))
+			x += (3.0 if ch == "1" else 5.0) * px + px
 	if badge > 0 or dot:
 		var label := str(mini(badge, 99)) if badge > 0 else ""
 		var f: Font = StreetStyle.BODY_MEDIUM

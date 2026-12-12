@@ -17,8 +17,8 @@ CORAL = (255, 159, 137)
 MINT = (133, 230, 205)
 PINK = (251, 125, 163)
 # The main fill of the Maps and Messages tiles in assets/pixel/app_*.png.
-MAPS_TILE = (79, 209, 181)
-MESSAGES_TILE = (242, 122, 160)
+MAPS_TILE = (76, 214, 195)
+MESSAGES_TILE = (253, 119, 159)
 
 
 def adb(*args, check=True):

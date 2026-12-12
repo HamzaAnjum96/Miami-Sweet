@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pixel_kit import Art, bezier, mix, rgba, seeded  # noqa: E402
+from app_icons import TILES  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "pixel"
@@ -328,232 +329,20 @@ def foreground(width=216, height=260, seed=11) -> Art:
 
 
 # --------------------------------------------------------------- app icons
-TILE = 30
 ICON = 32
 
 
-def tile(colour: str, light: str, dark: str, outline="#2a1840") -> Art:
-    """A rounded pixel tile with a lit top edge, a darker base and a drop
-    shadow, 32 x 32 with the shadow."""
-    art = Art(ICON, ICON)
-    shape = Art(ICON, ICON)
-    steps = [3, 2, 1]
-    for y in range(TILE):
-        inset = steps[y] if y < 3 else (steps[TILE - 1 - y] if y >= TILE - 3 else 0)
-        shape.hline(1 + inset, 1 + y, TILE - 2 * inset, colour)
-    mask = shape.mask_of()
-    # Shadow first, offset down by two.
-    shadow = np.zeros_like(mask)
-    shadow[2:, :] = mask[:-2, :]
-    art.apply(shadow & ~mask, (14, 8, 30, 150))
-    art.apply(mask, colour)
-    # Base: the bottom three rows darker, for thickness.
-    rows = np.where(mask.any(axis=1))[0]
-    bottom = rows.max()
-    base = mask.copy()
-    base[: bottom - 2, :] = False
-    art.apply(base, dark)
-    # Highlight along the top and left inside edge.
-    top = rows.min()
-    hi = np.zeros_like(mask)
-    hi[top + 1, :] = mask[top + 1, :] & mask[top, :]
-    art.apply(hi, light)
-    col = np.where(mask.any(axis=0))[0].min()
-    left = np.zeros_like(mask)
-    left[top + 2: bottom - 3, col + 1] = True
-    art.apply(left & mask, light)
-    art.outline(mask, outline)
-    return art
+def traced(name):
+    """An app tile from tools/app_icons.py."""
+    def draw() -> Art:
+        data = TILES[name]
+        art = Art(ICON, ICON)
+        art.sprite(0, 0, data["rows"], data["palette"])
+        return art
+    return draw
 
 
-def glyph_mask(rows, x0, y0):
-    mask = np.zeros((ICON, ICON), bool)
-    for j, row in enumerate(rows):
-        for i, ch in enumerate(row):
-            if ch != ".":
-                mask[y0 + j, x0 + i] = True
-    return mask
-
-
-def icon_maps() -> Art:
-    art = tile("#4fd1b5", "#9df0dc", "#2b9f8a")
-    # A folded map: three panels in a zigzag, crossed by a river and a road.
-    folded = Art(ICON, ICON)
-    folded.poly([(5, 12), (12, 10), (19, 12), (26, 10), (26, 25), (19, 27), (12, 25), (5, 27)], "#fff4d6")
-    fm = folded.mask_of()
-    art.apply(fm, "#fff4d6")
-    middle = fm.copy()
-    middle[:, :12] = False
-    middle[:, 19:] = False
-    art.apply(middle, "#ffe2b0")
-    river = Art(ICON, ICON)
-    river.line(5, 22, 26, 15, "#ffffff", width=3)
-    art.apply(river.mask_of() & fm, "#5ec8e8")
-    road = Art(ICON, ICON)
-    road.line(8, 12, 22, 27, "#ffffff", width=2)
-    art.apply(road.mask_of() & fm, "#ffb36b")
-    park = Art(ICON, ICON)
-    park.rect(20, 19, 5, 4, "#ffffff")
-    art.apply(park.mask_of() & fm, "#8fe0a0")
-    art.outline(fm, "#1f5a55")
-    pin = ["..ppppp..", ".ppppppp.", "pppwwwppp", "ppwwwwwpp", "pppwwwppp", ".ppppppp.", "..ppppp..", "...ppp...", "....p...."]
-    pm = glyph_mask(pin, 13, 2)
-    art.sprite(13, 2, pin, {"p": "#ff5a7a", "w": CREAM})
-    art.px(15, 3, "#ffa3b8")
-    art.px(14, 4, "#ffa3b8")
-    art.outline(pm, "#6a1a3a")
-    sparkle_px(art, 5, 5)
-    return art
-
-
-def sparkle_px(art: Art, x: int, y: int) -> None:
-    art.px(x, y, CREAM)
-    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        art.px(x + dx, y + dy, "#fff9d8")
-
-
-def icon_messages() -> Art:
-    art = tile("#f27aa0", "#ffb0c8", "#c4507a")
-    bubble = [
-        "..wwwwwwwwwwwwwwwwww..",
-        ".wwwwwwwwwwwwwwwwwwww.",
-        "wwwwwwwwwwwwwwwwwwwwww",
-        "wwwwwwwwwwwwwwwwwwwwww",
-        "wwwwwwwwwwwwwwwwwwwwww",
-        "wwwwwwwwwwwwwwwwwwwwww",
-        "wwwwwwwwwwwwwwwwwwwwww",
-        "wwwwwwwwwwwwwwwwwwwwww",
-        "wwwwwwwwwwwwwwwwwwwwww",
-        "wwwwwwwwwwwwwwwwwwwwww",
-        ".wwwwwwwwwwwwwwwwwwww.",
-        "..wwwwwwwwwwwwwwwwww..",
-        "..wwww................",
-        "..www.................",
-        "..ww..................",
-    ]
-    mask = glyph_mask(bubble, 5, 6)
-    art.apply(mask, CREAM)
-    shade = mask.copy()
-    shade[: 6 + 9, :] = False
-    art.apply(shade, "#f3dccf")
-    art.outline(mask, "#4a1838")
-    for k in range(3):
-        art.rect(10 + k * 5, 12, 3, 3, "#3a1a33")
-    return art
-
-
-def icon_estate() -> Art:
-    art = tile("#f6b25a", "#ffd994", "#c4823a")
-    walls = Art(ICON, ICON)
-    walls.rect(8, 14, 16, 12, "#fff1d6")
-    wm = walls.mask_of()
-    art.apply(wm, "#fff1d6")
-    low = wm.copy()
-    low[:23, :] = False
-    art.apply(low, "#f0d4b0")
-    art.rect(13, 17, 6, 9, "#5a2a2e")
-    art.rect(14, 18, 4, 8, "#3fd0c0")
-    art.vline(16, 18, 8, "#2a9a90")
-    art.px(17, 22, "#ffd36e")
-    art.outline(wm, "#6a2238")
-    roof = Art(ICON, ICON)
-    roof.poly([(16, 3), (28, 15), (24, 15), (16, 7), (8, 15), (4, 15)], "#ff6f7f")
-    roof.rect(22, 5, 3, 5, "#ff6f7f")
-    rm = roof.mask_of()
-    art.apply(rm, "#ff6f7f")
-    top = rm.copy()
-    top[8:, :] = False
-    art.apply(top & rm, "#ff9aa4")
-    art.outline(rm, "#6a2238")
-    sparkle_px(art, 6, 5)
-    return art
-
-
-def icon_stash() -> Art:
-    art = tile("#a99be8", "#d4ccff", "#7867c0")
-    chest = Art(ICON, ICON)
-    chest.rect(5, 9, 22, 17, "#3a2a5c")
-    chest.rect(6, 8, 20, 1, "#3a2a5c")
-    cm = chest.mask_of()
-    art.apply(cm, "#3a2a5c")
-    art.rect(6, 9, 20, 6, "#4a3878")
-    art.rect(8, 10, 6, 4, "#5fe8d8")
-    art.rect(18, 10, 6, 4, "#5fe8d8")
-    art.hline(8, 10, 6, "#c8fff6")
-    art.hline(18, 10, 6, "#c8fff6")
-    art.hline(5, 15, 22, "#22163c")
-    art.rect(6, 16, 20, 9, "#4a3878")
-    art.rect(6, 23, 20, 2, "#3a2a5c")
-    art.rect(14, 14, 4, 6, "#ffcf5a")
-    art.rect(15, 16, 2, 2, "#3a2a5c")
-    art.px(14, 14, "#fff0b0")
-    art.outline(cm, "#1e1338")
-    sparkle_px(art, 26, 5)
-    return art
-
-
-def icon_calendar() -> Art:
-    art = Art(ICON, ICON)
-    page = Art(ICON, ICON)
-    steps = [3, 2, 1]
-    for y in range(TILE):
-        inset = steps[y] if y < 3 else (steps[TILE - 1 - y] if y >= TILE - 3 else 0)
-        page.hline(1 + inset, 1 + y, TILE - 2 * inset, "#fff3d9")
-    mask = page.mask_of()
-    shadow = np.zeros_like(mask)
-    shadow[2:, :] = mask[:-2, :]
-    art.apply(shadow & ~mask, (14, 8, 30, 150))
-    art.apply(mask, "#fff3d9")
-    band = mask.copy()
-    band[10:, :] = False
-    art.apply(band, "#ff6f7f")
-    hi = mask.copy()
-    hi[:2, :] = False
-    hi[3:, :] = False
-    art.apply(hi, "#ffa0a8")
-    line = mask.copy()
-    line[:10, :] = False
-    line[11:, :] = False
-    art.apply(line, "#c9475a")
-    base = mask.copy()
-    rows = np.where(mask.any(axis=1))[0]
-    base[: rows.max() - 2, :] = False
-    art.apply(base, "#e9d8b8")
-    art.outline(mask, "#2a1840")
-    for x in (9, 21):
-        art.rect(x, 0, 2, 5, "#5a4a6e")
-        art.px(x, 0, "#8a7aa0")
-    # The day number is drawn by the game, so the page stays blank here.
-    return art
-
-
-def icon_settings() -> Art:
-    art = tile("#b8b4d8", "#e2deff", "#8a86b0")
-    gear = Art(ICON, ICON)
-    gear.disc(16, 15, 9, "#ecE9f8".lower())
-    for k in range(8):
-        a = math.radians(k * 45 + 22.5)
-        x = 16 + math.cos(a) * 10
-        y = 15 + math.sin(a) * 10
-        gear.rect(int(round(x)) - 2, int(round(y)) - 2, 4, 4, "#ece9f8")
-    gm = gear.mask_of()
-    art.apply(gm, "#e4e0f4")
-    lower = gm.copy()
-    lower[:17, :] = False
-    art.apply(lower, "#bdb8d8")
-    art.outline(gm, "#3a3060")
-    art.disc(16, 15, 5, "#3a3060")
-    art.disc(16, 15, 4, "#2f6f78")
-    art.disc(16, 15, 3, "#4fe3d0")
-    art.px(15, 14, "#d8fff8")
-    art.px(14, 15, "#a8fff0")
-    return art
-
-
-ICONS = {
-    "app_maps": icon_maps, "app_messages": icon_messages, "app_estate": icon_estate,
-    "app_stash": icon_stash, "app_calendar": icon_calendar, "app_settings": icon_settings,
-}
+ICONS = {"app_" + name: traced(name) for name in ("maps", "messages", "estate", "stash", "calendar", "settings")}
 
 
 # ---------------------------------------------------------- property scenes
