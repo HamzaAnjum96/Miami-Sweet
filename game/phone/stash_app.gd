@@ -6,6 +6,7 @@ var grid: InventoryGrid
 ## Perk id -> its Learn button.
 var perk_buttons: Dictionary = {}
 var _content: VBoxContainer
+var job_buttons: Dictionary = {}
 
 
 func build() -> void:
@@ -15,15 +16,26 @@ func build() -> void:
 func refresh(now: int) -> void:
 	StreetStyle.clear(_content)
 	perk_buttons.clear()
+	job_buttons.clear()
 	var state: GameState = phone.state
 	var inv := state.inventory
 	var width := text_width()
-	var summary := "%s  ·  %s\n%d of %d blocks used" % [Ledger.label("baggie", state.count("baggie")),
-		Ledger.label("brick", state.count("brick")), inv.used(state), inv.capacity(state)]
+	var items := PackedStringArray(["baggie", "brick"])
+	for item in inv.items:
+		if not items.has(item) and state.count(item) > 0:
+			items.append(item)
+	var stock := PackedStringArray()
+	var limits := PackedStringArray()
+	for item in items:
+		stock.append(Ledger.label(item, state.count(item)))
+		limits.append(_per_block(item))
+	var summary := "%s\n%d of %d blocks used" % ["  ·  ".join(stock), inv.used(state), inv.capacity(state)]
 	if inv.reserved(state) > 0:
 		summary += "  ·  %d held for jobs on the way" % inv.reserved(state)
-	summary += "\n%s  ·  %s" % [_per_block("baggie"), _per_block("brick")]
-	_content.add_child(StreetStyle.wrap(StreetStyle.label(summary, 14, StreetStyle.MUTED), width))
+	summary += "\n" + "  ·  ".join(limits)
+	var stock_summary := StreetStyle.wrap(StreetStyle.label(summary, 14, StreetStyle.MUTED), width)
+	stock_summary.name = "StockSummary"
+	_content.add_child(stock_summary)
 	grid = InventoryGrid.new()
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_content.add_child(grid)
@@ -79,16 +91,24 @@ func refresh(now: int) -> void:
 	if not state.contracts.is_empty():
 		_content.add_child(StreetStyle.kicker("ON THE JOB", StreetStyle.CORAL, 14))
 		for deal in state.contracts:
-			var job: Job = phone.catalog.get(deal.job)
-			var left := int(deal.due) - now
-			var b := StreetStyle.button("%s  ·  %s" % [job.title if job else str(deal.job),
-				"ready" if left <= 0 else Ledger.duration(left)], StreetStyle.SURFACE, StreetStyle.PAPER)
-			var place: String = deal.place
-			b.pressed.connect(func() -> void: phone.follow("maps:" + place))
+			var b := StreetStyle.button("", StreetStyle.SURFACE, StreetStyle.PAPER)
+			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			var link := "maps:%s:%s" % [deal.place, deal.job]
+			b.pressed.connect(func() -> void: phone.follow(link))
+			job_buttons[deal.uid] = b
 			_content.add_child(b)
+		tick(now)
 	_content.add_child(StreetStyle.kicker("LAST RECEIPT", StreetStyle.CORAL, 14))
 	var receipt := "Your first job starts at the Night Window." if state.receipt.is_empty() else state.receipt
 	_content.add_child(StreetStyle.wrap(StreetStyle.label(receipt, 15), width))
+
+
+func tick(now: int) -> void:
+	for deal in phone.state.contracts:
+		var job: Job = phone.catalog.get(deal.job)
+		var left := int(deal.due) - now
+		job_buttons[deal.uid].text = "%s  ·  %s" % [job.title if job else str(deal.job),
+			"ready" if left <= 0 else Ledger.duration(left)]
 
 
 ## Shapes as well as colour: a filled block, a dashed block on its way, an

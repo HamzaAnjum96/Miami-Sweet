@@ -37,18 +37,13 @@ static func bake(city: CityData, seed_value := 1) -> Dictionary:
 		barriers.append([_bounds(city.airfield), city.airfield])
 	for yard in city.yards:
 		barriers.append([yard, _rect_polygon(yard)])
-	var areas: Array = []
+	var areas := district_areas(city, land)
 	var blocks: Array = []
 	var avenues: Array = []
-	for index in city.districts.size():
-		var d := city.districts[index]
-		for piece in land:
-			for area in Geometry2D.intersect_polygons(d.outline, piece):
-				if Geometry2D.is_polygon_clockwise(area):
-					continue
-				areas.append([index, area])
-				if d.block.x > 0.0 and d.block.y > 0.0:
-					_fill(d, index, area, barriers, rng, blocks, avenues)
+	for area in areas:
+		var d := city.districts[area[0]]
+		if d.block.x > 0.0 and d.block.y > 0.0:
+			_fill(d, area[0], area[1], barriers, rng, blocks, avenues)
 	# Painter's order: blocks further down the screen are drawn later.
 	blocks.sort_custom(func(a: Array, b: Array) -> bool: return _bounds(a[3]).end.y < _bounds(b[3]).end.y)
 	var hatch: Array = []
@@ -59,6 +54,20 @@ static func bake(city: CityData, seed_value := 1) -> Dictionary:
 		"blocks": blocks, "windows": _windows(blocks, rng), "avenues": avenues,
 		"trees": _trees(city, rng), "palms": _palms(city), "containers": _containers(city, rng),
 		"boats": _boats(city, land, rng), "hatch": hatch}
+
+
+## The pixel map only needs the clipped land for district names and locks.
+## Avoid generating the vector buildings, props and individual street blocks.
+static func district_areas(city: CityData, land: Array = []) -> Array:
+	if land.is_empty():
+		land = _cut_waterways(city)
+	var areas: Array = []
+	for index in city.districts.size():
+		for piece in land:
+			for polygon in Geometry2D.intersect_polygons(city.districts[index].outline, piece):
+				if not Geometry2D.is_polygon_clockwise(polygon):
+					areas.append([index, polygon])
+	return areas
 
 
 ## Diagonal lines across a district, for the veil over places not open yet.

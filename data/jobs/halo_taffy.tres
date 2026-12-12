@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SaleJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/sale_job.gd" id="1"]
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="2"]
+[ext_resource type="Resource" path="res://data/gates/done_tut_sale.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+id = "halo_taffy"
+title = "Lobby taffy sale"
+place = "halo_lobby"
+min_level = 3
+seconds = 18
+rep = 4
+item = "taffy"
+price_each = 24
+requirements = Array[ExtResource("2")]([ExtResource("3")])

@@ -68,16 +68,13 @@ func _initialize() -> void:
 	state.clock = at("2026-11-10T12:00:00")
 	check(not catalog["arcade_sale"].quote(state).has("events"), "no event, no boost")
 
-	# A started job keeps its deal after the event ends.
+	# A started job keeps its deal after the event ends and the game restarts.
 	var saves := func(_s: GameState) -> bool: return true
 	var events := GameEvents.new()
-	var run := JobRunner.new(state, catalog, events, saves)
-	state.cash = 0
-	run.start("arcade_sale", at("2026-11-01T23:59:50"))
-	var deal: Dictionary = state.contracts[0]
-	check(int(deal.reward.cash) == 25, "a sale started during Halloween is quoted at $25")
-	run.settle(deal.uid, at("2026-11-02T10:00:00"))
-	check(state.cash == 25, "and pays $25 after Halloween is over")
+	var sale_folder := "user://event-sale-%d" % Time.get_ticks_usec()
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(sale_folder))
+	_check_sale_restart(sale_folder, catalog, events)
+	_remove_save(sale_folder)
 
 	# The bake sale only boosts its own neighbourhood.
 	var saturday := 0
@@ -157,9 +154,57 @@ func _initialize() -> void:
 	var catch_up_texts := catch_up.filter(func(m: Dictionary) -> bool: return m.contact != "rosa")
 	check(catch_up_texts.size() == 1 and str(catch_up_texts[0].text).begins_with("New phone"),
 		"an older save gets one catch-up text (plus any event news)")
-	for file in DirAccess.get_files_at(folder):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(folder.path_join(file)))
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(folder))
+	_remove_save(folder)
 	events.free()
 	print("%d checks, %d failed" % [checks, failed])
 	quit(1 if failed else 0)
+
+
+func _check_sale_restart(folder: String, catalog: Dictionary, events: GameEvents) -> void:
+	var expiry := at("2026-11-02T00:00:00")
+	var started := expiry - 1
+	var original := GameState.new()
+	original.flags["done:tut_sale"] = true
+	original.stock["baggie"] = 2
+	var store := SaveStore.new(folder)
+	var runner := JobRunner.new(original, catalog, events, store.save)
+	var error := runner.start("arcade_sale", started)
+	check(error.is_empty() and original.contracts.size() == 1, "the Halloween sale starts and saves: " + error)
+	if original.contracts.size() != 1:
+		return
+	var uid: String = original.contracts[0].uid
+	check(int(original.contracts[0].reward.cash) == 25, "the started sale promises a boosted $25")
+
+	var reopened := SaveStore.new(folder)
+	var loaded := reopened.load_state()
+	check(loaded.contracts.size() == 1, "the sale is present on restart after expiry")
+	if loaded.contracts.size() != 1:
+		return
+	var deal: Dictionary = loaded.contracts[0]
+	check(deal.uid == uid and int(deal.started) == started, "restart preserves the original contract")
+	check(int(deal.reward.cash) == 25 and int(deal.seconds) == 11 and int(deal.due) == started + 11,
+		"restart preserves the event payout, duration and due time")
+	var resumed := JobRunner.new(loaded, catalog, events, reopened.save)
+	check(resumed.settle(uid, expiry).is_empty() and loaded.cash == 0,
+		"the event ending does not finish the original contract early")
+	var outcome := resumed.settle(uid, started + 11)
+	check(not outcome.is_empty() and loaded.cash == 25, "collection at the saved due time pays the promised $25")
+
+	var collected_store := SaveStore.new(folder)
+	var collected := collected_store.load_state()
+	var next_run := JobRunner.new(collected, catalog, events, collected_store.save)
+	check(collected.contracts.is_empty() and collected.cash == 25, "the payout survives another restart")
+	check(next_run.settle(uid, started + 12).is_empty() and collected.cash == 25,
+		"the original contract cannot be collected twice")
+	error = next_run.start("arcade_sale", started + 12)
+	check(error.is_empty() and collected.contracts.size() == 1, "a new sale starts after expiry: " + error)
+	if collected.contracts.size() == 1:
+		var regular: Dictionary = collected.contracts[0]
+		check(int(regular.reward.cash) == 20 and int(regular.seconds) == 15 and not regular.has("events"),
+			"the next sale uses the regular $20 and 15 seconds")
+
+
+func _remove_save(folder: String) -> void:
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(folder.path_join(file)))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(folder))

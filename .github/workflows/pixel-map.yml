@@ -1,0 +1,58 @@
+name: Pixel map
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'assets/map/**'
+      - 'data/city/**'
+      - 'game/world/*_def.gd'
+      - 'game/world/city_data.gd'
+      - 'tools/miami_city.gd'
+      - 'tools/export_city.gd'
+      - 'tools/pixel_map.py'
+      - 'tools/check_pixel_map.py'
+      - 'project.godot'
+      - '.github/workflows/pixel-map.yml'
+  push:
+    branches: [dev, main]
+    paths:
+      - 'assets/map/**'
+      - 'data/city/**'
+      - 'game/world/*_def.gd'
+      - 'game/world/city_data.gd'
+      - 'tools/miami_city.gd'
+      - 'tools/export_city.gd'
+      - 'tools/pixel_map.py'
+      - 'tools/check_pixel_map.py'
+      - 'project.godot'
+      - '.github/workflows/pixel-map.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check-map:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Godot and map generator dependencies
+        run: |
+          set -euo pipefail
+          tag=4.7.2-stable
+          editor="Godot_v${tag}_linux.x86_64"
+          base="https://github.com/godotengine/godot-builds/releases/download/$tag"
+          curl -fsSL --retry 3 "$base/$editor.zip" -o "$RUNNER_TEMP/editor.zip"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/editor.zip" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          unzip -p "$RUNNER_TEMP/editor.zip" "$editor" > "$RUNNER_TEMP/bin/godot"
+          chmod +x "$RUNNER_TEMP/bin/godot"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          python -m pip install numpy==2.3.5 Pillow==13.0.0
+      - name: Check generated map pixels
+        run: |
+          godot --headless --editor --import
+          python tools/check_pixel_map.py

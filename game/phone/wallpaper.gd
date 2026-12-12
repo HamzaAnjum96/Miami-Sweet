@@ -51,6 +51,15 @@ var horizon := -1.0:
 			horizon = value
 			queue_redraw()
 var reduce_motion := false
+## Runs the stars, palms and car while the home screen is up and motion is
+## allowed. Off, the wallpaper stops processing on its current frame.
+var animated := false:
+	set(value):
+		if value == animated:
+			return
+		animated = value
+		set_process(value)
+		queue_redraw()
 var _back: Texture2D
 var _fronts: Array
 var _sky := Color()
@@ -67,6 +76,10 @@ static var _car: ImageTexture
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pick()
+
+
+func _ready() -> void:
+	set_process(animated)
 
 
 func _pick() -> void:

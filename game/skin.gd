@@ -57,7 +57,7 @@ const ICONS := {
 	"map": preload("res://assets/pixel/map.png"), "inventory": preload("res://assets/pixel/inventory.png"),
 	"lock": preload("res://assets/pixel/lock.png"), "check": preload("res://assets/pixel/check.png"),
 	"chat": preload("res://assets/pixel/chat.png"), "house": preload("res://assets/pixel/house.png"),
-	"gear": preload("res://assets/pixel/gear.png"),
+	"gear": preload("res://assets/pixel/gear.png"), "taffy": preload("res://assets/pixel/taffy.png"),
 }
 ## App tiles and property pictures, drawn in tools/pixel_scenes.py.
 const APP_TILES := {
@@ -65,23 +65,16 @@ const APP_TILES := {
 	"estate": preload("res://assets/pixel/app_estate.png"), "stash": preload("res://assets/pixel/app_stash.png"),
 	"calendar": preload("res://assets/pixel/app_calendar.png"), "settings": preload("res://assets/pixel/app_settings.png"),
 }
-const PROPERTY_PICTURES := {
-	"stash_flat": preload("res://assets/pixel/property_stash_flat.png"),
-	"safe_house": preload("res://assets/pixel/property_safe_house.png"),
-	"lockup": preload("res://assets/pixel/property_lockup.png"),
-	"body_shop": preload("res://assets/pixel/property_body_shop.png"),
-	"warehouse": preload("res://assets/pixel/property_warehouse.png"),
-}
-## Contact portraits, 16 x 16, drawn in tools/portraits.py.
-const PORTRAITS := {
-	"lio": preload("res://assets/pixel/portrait_lio.png"), "dina": preload("res://assets/pixel/portrait_dina.png"),
-	"marco": preload("res://assets/pixel/portrait_marco.png"), "nico": preload("res://assets/pixel/portrait_nico.png"),
-	"rosa": preload("res://assets/pixel/portrait_rosa.png"), "sunset": preload("res://assets/pixel/portrait_sunset.png"),
-}
 ## Art pixels are drawn this many screen units wide.
 const ART_SCALE := 2
 
 static var _boxes := {}
+
+
+## A small icon drawn at 2x, centred on a point.
+static func pixel_rect(texture: Texture2D, center: Vector2) -> Rect2:
+	var half := texture.get_size()
+	return Rect2(center.round() - half, half * 2.0)
 
 
 static func _pixel(f: FontFile) -> FontFile:

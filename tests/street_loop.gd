@@ -83,12 +83,18 @@ func _run() -> void:
 	ui.set_setting("reduce_motion", true)
 	await frames()
 	check(ui.current == "home" and ui.home.icons.size() == 6, "the phone opens on the home screen with six apps")
+	check(not ui.wallpaper.is_processing(), "Reduce motion stills the wallpaper")
+	ui.set_setting("reduce_motion", false)
+	check(ui.wallpaper.is_processing(), "the wallpaper animates on the launcher")
 	check(ui.home.icons["messages"].badge == 1 and ui.home.next_label.text == "Meet Lio at the Night Window",
 		"one text waits, and the widget names the first stop")
 	check(not ui.banner_text.is_empty(), "the first text arrives as a banner")
 	ui.home.icons["maps"].pressed.emit()
 	await frames()
 	var maps = ui.apps["maps"]
+	check(not ui.wallpaper.is_processing(), "the wallpaper stops while an app covers it")
+	ui.set_setting("reduce_motion", true)
+	check(maps.board.view.reduce_motion and maps.board.view.local_hour == 21, "the map uses local light with motion off")
 	check(ui.current == "maps" and maps.selected == "night_window" and maps.action_button.text == "Meet Lio",
 		"Maps opens on the first job at the Night Window")
 	check(maps.board.markers["night_window"].visible and not maps.board.markers["tide_pier"].visible,
@@ -103,6 +109,28 @@ func _run() -> void:
 	await frames(1)
 	check(ui.state.cash == 15 and ui.state.contracts.size() == 1 and maps.clock_labels.size() == 1,
 		"the pickup takes $30 up front and shows its countdown")
+	maps.fold(true)
+	ui.now_override = friday + 1
+	await frames()
+	var timer: Button = maps.action_box.get_child(0)
+	check(timer.disabled and timer.text.ends_with("19 sec") and maps.clock_labels.values()[0].text.ends_with("19 sec"),
+		"the visible folded action and the hidden detail count down together")
+	ui.go_home()
+	ui.now_override = friday + 2
+	await frames()
+	check(ui.home.next_label.text.ends_with("18 sec"), "Home counts down in place")
+	ui.home.icons["stash"].pressed.emit()
+	ui.now_override = friday + 3
+	await frames()
+	var pending: Button = ui.apps["stash"].job_buttons.values()[0]
+	check(pending.text.ends_with("17 sec"), "Stash counts down without reopening")
+	pending.pressed.emit()
+	await frames()
+	check(maps.focus_job == "pier_pickup" and ui.state.contracts.size() == 1, "Stash opens the exact contract")
+	ui.go_home()
+	ui.home.next_button.pressed.emit()
+	await frames()
+	check(maps.focus_job == "pier_pickup", "Home opens the exact contract")
 	maps.board.markers["palm_arcade"].pressed.emit()
 	await frames(1)
 	check(maps.selected == "palm_arcade" and maps.action_button == null, "a pin opens its place; the sale waits for stock")
@@ -110,10 +138,10 @@ func _run() -> void:
 	maps.route_button.pressed.emit()
 	await frames(1)
 	check(maps.selected == "tide_pier" and ui.state.contracts.size() == 1, "following it opens the pier without starting anything")
+	maps.fold(true)
 	ui.now_override = friday + 20
-	ui.refresh()
-	maps.board.markers["tide_pier"].pressed.emit()
-	await frames(1)
+	await frames()
+	check(maps.collapsed and ui.home.icons["maps"].badge == 1, "a due job updates the badge and stays folded")
 	check(maps.action_button != null and maps.action_button.text == "Collect", "the pickup is ready to collect")
 	maps.action_button.pressed.emit()
 	await frames(1)
@@ -181,6 +209,26 @@ func _run() -> void:
 	estate.buy_buttons["buy_stash_flat"].pressed.emit()
 	await frames()
 	check(ui.state.owns_def("stash_flat"), "collecting the keys gives you the flat")
+	ui.follow("maps:stash_flat:split_flat")
+	await frames()
+	var slots = maps.sheet_content.get_node_or_null("DenSlots")
+	check(slots != null and slots.text == "Den slots  ·  0 busy  ·  1 free", "owned den shows its free slot")
+	ui.state.stock["brick"] = 1
+	check(ui.start_job("split_flat").is_empty(), "den work starts in the flat")
+	await frames()
+	slots = maps.sheet_content.get_node_or_null("DenSlots")
+	check(slots != null and slots.text == "Den slots  ·  1 busy  ·  0 free", "running job occupies the den slot")
+	ui.now_override += int(ui.catalog["split_flat"].seconds)
+	check(not ui.collect(ui.state.contracts[0].uid).is_empty(), "collect the split to release the den slot")
+	ui.state.stock["baggie"] = 0
+	ui.state.rep = GameState.LEVELS[4]
+	ui.follow("maps:sunset_motors:buy_car")
+	await frames()
+	check(maps.route_button != null, "the car offers a route when you need a garage")
+	if maps.route_button:
+		maps.route_button.pressed.emit()
+		await frames()
+		check(ui.current == "estate" and estate.highlight == "buy_lockup", "car route opens the garage listing")
 
 	# Calendar and settings.
 	ui.follow("calendar")
@@ -211,6 +259,12 @@ func _run() -> void:
 			check(indicator.end.y <= dimensions.y + 1, "home bar on screen at %s" % [dimensions])
 			check(sheet.size.y <= maps.board.size.y * 0.5 + 2, "%s sheet covers at most half the map at %s" % [place, dimensions])
 			check(maps.board.is_visible_on_map(place), "%s pin and name visible above the sheet at %s" % [place, dimensions])
+		ui.follow("estate:buy_warehouse")
+		await frames(3)
+		var listing: Control = estate.cards["buy_warehouse"]
+		var buying: Control = estate.buy_buttons["buy_warehouse"]
+		check(listing.get_global_rect().end.x <= dimensions.x and buying.get_global_rect().end.x <= dimensions.x,
+			"the longest property title and its actions fit at %s" % dimensions)
 	root.size = Vector2i(360, 800)
 	ui.size = Vector2(360, 800)
 	await frames(3)
@@ -238,6 +292,106 @@ func _run() -> void:
 	await frames(2)
 	check(maps.board.markers["palm_arcade"].boosted and ui.wallpaper.season == "halloween",
 		"during Halloween, boosted places get a gold ring and the wallpaper changes")
+	check(maps.board.view.local_hour == 12, "map lighting follows a change to noon")
+
+	# A running deal must survive the end of the promotion. A new offer
+	# must update even if the player never navigates away or taps early.
+	var end := Time.get_unix_time_from_datetime_string("2026-11-02T00:00:00")
+	ui.now_override = end - 1
+	ui.follow("maps:tide_pier:pier_pickup")
+	await frames()
+	check(maps.sheet_content.find_child("EventChip", true, false) != null, "the live offer has its event")
+	var old_cash: int = ui.state.cash
+	ui.now_override = end
+	maps.action_button.pressed.emit()
+	check(ui.state.cash == old_cash and ui.state.contracts.is_empty() and maps.notice.contains("Offer changed"),
+		"a tap across the cutoff cannot spend against changed terms")
+	await frames()
+	check(not maps.board.markers["tide_pier"].boosted and maps.sheet_content.find_child("EventChip", true, false) == null,
+		"the ring and on-screen offer expire together")
+	ui.now_override = end - 1
+	await frames()
+	maps.action_button.pressed.emit()
+	var contract: Dictionary = ui.state.contracts[0]
+	ui.now_override = end
+	await frames()
+	check(int(contract.seconds) == 15 and maps.sheet_content.find_child("EventChip", true, false) != null
+		and not maps.board.markers["tide_pier"].boosted, "only the started job retains its Halloween terms")
+	check(ui.home.icons["calendar"].day == 2 and ui.wallpaper.season.is_empty(), "midnight updates date and wallpaper")
+
+	# The next Saturday event starts while its contact's chat is open.
+	ui.now_override = Time.get_unix_time_from_datetime_string("2026-12-12T09:59:59")
+	ui.follow("messages:rosa")
+	await frames()
+	var links_before: int = messages.link_buttons.size()
+	ui.now_override += 1
+	await frames()
+	check(messages.link_buttons.size() == links_before + 1 and Messenger.unread(ui.state, "rosa") == 0,
+		"a timed text appears and is read in the open chat")
+	check(ui.home.icons["messages"].badge == Messenger.unread(ui.state), "the unread badge agrees with the chat")
+	ui.open_app("calendar")
+	await frames()
+	var first_card: String = ui.apps["calendar"].cards[0].name
+	ui.now_override += 10 * 3600
+	await frames()
+	check(first_card != ui.apps["calendar"].cards[0].name and not ui.home.icons["calendar"].dot,
+		"Calendar drops the expired event while open")
+
+	# Reopen a progressed save. The very first deep link arrives before
+	# Maps has laid out its sheet or computed the camera's zoom.
+	ui.state.cash = 25000
+	ui.state.rep = 3600
+	ui.state.revision += 1
+	check(ui.store.save(ui.state), "the progressed phone fixture saves")
+	ui.queue_free()
+	await frames()
+	for dimensions: Vector2i in SIZES:
+		root.size = dimensions
+		ui = Scene.instantiate()
+		ui.save_dir = folders[3]
+		ui.now_override = Time.get_unix_time_from_datetime_string("2026-10-30T12:00:00")
+		root.add_child(ui)
+		await frames(4)
+		check(ui.home.event_button.visible and ui.home.icons["calendar"].dot and ui.state.cash == 25000,
+			"the saved launcher shows the live event at %s" % dimensions)
+		for icon: AppIcon in ui.home.icons.values():
+			check(ui.home.get_global_rect().encloses(icon.get_global_rect()) and icon.size.x >= 48 and icon.size.y >= 48,
+				"%s remains reachable at %s" % [icon.title, dimensions])
+		ui.follow("maps:violet_yard")
+		await frames(4)
+		maps = ui.apps["maps"]
+		var marker: Rect2 = maps.board.markers["violet_yard"].get_global_rect()
+		check(maps.board.is_visible_on_map("violet_yard") and marker.end.y <= maps.sheet.get_global_rect().position.y,
+			"first open keeps the entire Violet Yard pin above the sheet at %s" % dimensions)
+		ui.go_home()
+		for id: String in ui.home.icons:
+			ui.home.icons[id].pressed.emit()
+			await frames()
+			check(ui.current == id and ui.apps[id].visible, "%s opens from the saved launcher at %s" % [id, dimensions])
+			ui.go_home()
+		if dimensions != SIZES[-1]:
+			ui.queue_free()
+			await frames()
+
+	# A post-tutorial sweet routes to its own pickup and appears in Stash.
+	ui.state.contracts.clear()
+	ui.follow("maps:halo_lobby:halo_taffy")
+	await frames()
+	check(maps.route_button != null and maps.route_button.text == "Get taffy packs at Tide Pier",
+		"the taffy sale points to the missing stock")
+	if maps.route_button:
+		var wallet: int = ui.state.cash
+		maps.route_button.pressed.emit()
+		await frames()
+		check(maps.selected == "tide_pier" and maps.focus_job == "pier_taffy" and ui.state.cash == wallet,
+			"following the route previews the exact pickup without buying it")
+	check(ui.start_job("pier_taffy").is_empty(), "taffy pickup starts")
+	ui.now_override += 25
+	check(not ui.collect(ui.state.contracts[0].uid).is_empty(), "taffy pickup collects")
+	ui.open_app("stash")
+	await frames()
+	var taffy_summary: Label = ui.apps["stash"].find_child("StockSummary", true, false)
+	check(taffy_summary != null and taffy_summary.text.contains("3 taffy packs"), "Stash identifies the taffy")
 
 	# Every screen fits the width at each size, for a player well into the game.
 	ui.now_override = friday

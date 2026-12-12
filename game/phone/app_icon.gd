@@ -29,6 +29,7 @@ func setup(id: String, p_title: String, p_fill: Color) -> void:
 	title = p_title
 	fill = p_fill
 	name = id.capitalize() + "Icon"
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	flat = true
 	text = ""
 	custom_minimum_size = Vector2(SIZE, SIZE)

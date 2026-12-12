@@ -5,7 +5,7 @@ extends Button
 ## spoken name.
 
 ## Where the marker's centre sits inside the button.
-const ANCHOR := Vector2(22, 15)
+const ANCHOR := Vector2(28, 22)
 const SPOKEN := ["ready to collect", "job available", "job running", "busy", "locked"]
 
 var place: PlaceDef
@@ -22,11 +22,18 @@ var boosted := false:
 var motion := true
 var _phase := 0.0
 ## Far out, only the marker shows; its name tag waits until you zoom in.
-var compact := false:
+## A tap where two targets overlap belongs to the nearer marker.
+var pick_at: Callable
+## Which side of the marker the name sits on: 1 under, -1 over, 0 hidden.
+var tag_side := 1:
 	set(value):
-		if value != compact:
-			compact = value
+		if tag_side != value:
+			tag_side = value
 			queue_redraw()
+
+
+func _has_point(point: Vector2) -> bool:
+	return Rect2(Vector2.ZERO, size).has_point(point) and (not pick_at.is_valid() or pick_at.call(position + point) == self)
 
 
 func setup(p: PlaceDef) -> void:
@@ -34,7 +41,7 @@ func setup(p: PlaceDef) -> void:
 	name = p.id
 	flat = true
 	text = ""
-	custom_minimum_size = Vector2(44, 40)
+	custom_minimum_size = Vector2(56, 48)
 	size = custom_minimum_size
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	for look in ["normal", "hover", "pressed", "disabled", "focus"]:
@@ -76,4 +83,4 @@ func _draw() -> void:
 		PinLayer.ring(self, Vector2.ZERO, PinLayer.RADIUS + 3 + frame * 2, Color(tone, 0.8 - frame * 0.18))
 	if boosted:
 		PinLayer.ring(self, Vector2.ZERO, PinLayer.RADIUS + 4, PinLayer.GOLD, 1.0, true)
-	PinLayer.paint(self, place, status, done, chosen, not compact)
+	PinLayer.paint(self, place, status, done, chosen, tag_side)

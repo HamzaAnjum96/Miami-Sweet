@@ -80,18 +80,20 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 	card.add_child(StreetStyle.margin(content, 12, 12, 12, 12))
 	content.add_child(_art(asset, chosen))
 	var title_row := StreetStyle.row(8)
+	var width := text_width() - 24.0
+	var affordable := state.cash >= job.price
+	var price := StreetStyle.label(StreetStyle.money(job.price), 20, StreetStyle.MINT if affordable else StreetStyle.PAPER, StreetStyle.DISPLAY)
+	price.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var name_label := StreetStyle.label(asset.title, 20, StreetStyle.PAPER, StreetStyle.DISPLAY)
+	StreetStyle.wrap(name_label, width - price.get_combined_minimum_size().x - 8.0)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# Long names wrap so the price keeps its place on a narrow phone.
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_row.add_child(name_label)
-	var affordable := state.cash >= job.price
-	var price := StreetStyle.label(StreetStyle.money(job.price), 20, StreetStyle.MINT if affordable else StreetStyle.PAPER, StreetStyle.DISPLAY)
-	price.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	title_row.add_child(price)
 	content.add_child(title_row)
-	content.add_child(StreetStyle.wrap(StreetStyle.label("%s  ·  %s" % [district.title if district else "", place.title if place else ""],
-		13, StreetStyle.MUTED), text_width() - 24.0))
+	content.add_child(StreetStyle.wrap(StreetStyle.label("%s  ·  %s" % [district.title if district else "",
+		place.title if place else ""], 13, StreetStyle.MUTED), width))
 	var features := PackedStringArray()
 	if asset.kind == AssetDef.Kind.DEN:
 		features.append("%d room%s for den work" % [asset.capacity, "" if asset.capacity == 1 else "s"])
@@ -100,7 +102,7 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 	if not asset.inventory_effect().is_empty():
 		features.append(asset.inventory_effect())
 	features.append("closing takes " + Ledger.duration(job.seconds))
-	content.add_child(StreetStyle.wrap(StreetStyle.label("  ·  ".join(features), 14, StreetStyle.PAPER), text_width() - 24.0))
+	content.add_child(StreetStyle.wrap(StreetStyle.label("  ·  ".join(features), 14, StreetStyle.PAPER), width))
 
 	var deal := {}
 	for c in state.contracts:
@@ -156,8 +158,7 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 ## The property's picture: a sunset scene drawn in pixels, with a FROM MAPS
 ## tag when Maps sent you here.
 func _art(asset: AssetDef, chosen: bool) -> Control:
-	var tex: Texture2D = StreetStyle.PROPERTY_PICTURES.get(asset.id,
-		StreetStyle.PROPERTY_PICTURES["stash_flat" if asset.kind == AssetDef.Kind.DEN else "lockup"])
+	var tex: Texture2D = asset.listing_art if asset.listing_art else preload("res://assets/pixel/property_stash_flat.png")
 	var art := StreetStyle.picture(tex, 100)
 	art.name = "Picture"
 	if chosen:

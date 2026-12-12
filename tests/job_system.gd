@@ -115,12 +115,17 @@ func _initialize() -> void:
 
 	# Level 5-6: garages hold vehicles; vehicles open jobs and are busy while used.
 	state.rep = 700
+	var city: CityData = load("res://data/city/miami.tres")
+	var bridge: CausewayDef = city.causeways.filter(func(b: CausewayDef) -> bool: return b.id == "macarthur")[0]
+	check(not bridge.is_open(state.level(), state.owns_vehicle("car")), "MacArthur stays barred without a car")
+	check(run.start("club_supply", 3000) == "Needs a car", "South Beach supply requires a car")
 	check(JobBoard.at("sunset_motors", state, catalog, 3000).any(
 		func(r: Dictionary) -> bool: return r.reason == "Needs a garage"), "car dealer teases until you have a garage")
 	run.start("buy_lockup", 3000)
 	run.settle(_uid(state, "buy_lockup"), 3090)
 	check(run.start("buy_car", 3090) == "", "buy a car with a free bay")
 	run.settle(_uid(state, "buy_car"), 3150)
+	check(bridge.is_open(state.level(), state.owns_vehicle("car")), "collecting the car opens MacArthur")
 	check(run.start("buy_car", 3150) == "Needs a free garage bay", "one bay, one vehicle")
 	run.settle(_uid(state, "arcade_sale"), 3150)
 	state.street_slots = 2
@@ -133,6 +138,22 @@ func _initialize() -> void:
 	var reloaded := GameState.from_dict(JSON.parse_string(JSON.stringify(state.to_dict())))
 	var run2 := JobRunner.new(reloaded, catalog, events, _store)
 	check(not run2.settle(club, 3680).is_empty() and reloaded.cash > state.cash, "settles after reload")
+	check(not reloaded.free_vehicle("car").is_empty(), "collecting the job releases its car")
+
+	var fleet := GameState.from_dict(reloaded.to_dict())
+	fleet.rep = GameState.LEVELS[7]
+	fleet.cash = 15000
+	var fleet_run := JobRunner.new(fleet, catalog, events, _store)
+	check(fleet_run.start("van_haul", 3700) == "Needs a van", "Marco's bulk haul needs a van")
+	check(fleet_run.start("buy_van", 3700) == "Needs a free garage bay", "the car occupies the only bay")
+	check(fleet_run.start("buy_body_shop", 3700) == "", "buy a garage with room for a van")
+	fleet_run.settle(_uid(fleet, "buy_body_shop"), 3880)
+	check(fleet_run.start("buy_van", 3880) == "", "buy a van with a free garage bay")
+	fleet_run.settle(_uid(fleet, "buy_van"), 3970)
+	check(fleet_run.start("van_haul", 3970) == "", "the van opens Marco's bulk haul")
+	var bricks := fleet.count("brick")
+	fleet_run.settle(_uid(fleet, "van_haul"), 4570)
+	check(fleet.count("brick") == bricks + 3, "Marco's bulk haul delivers three bricks")
 
 	# A failed save changes nothing.
 	save_ok = false
@@ -194,6 +215,27 @@ func _initialize() -> void:
 	var saved := GameState.from_dict(JSON.parse_string(JSON.stringify(bag.to_dict())))
 	check(saved.rank("deep_pockets") == 1 and saved.perk_points() == bag.perk_points() and inv.capacity(saved) == 45,
 		"perks survive a save")
+
+	# Taffy joins the catalogue at level 3, after the sugar tutorial.
+	var sweets := GameState.new()
+	sweets.cash = 100
+	sweets.rep = GameState.LEVELS[2]
+	var sweets_run := JobRunner.new(sweets, catalog, events, _store)
+	check(not sweets_run.start("pier_taffy", 10000).is_empty(), "taffy waits for the sugar tutorial")
+	sweets.flags["done:tut_sale"] = true
+	sweets.rep = GameState.LEVELS[1]
+	check(sweets_run.start("pier_taffy", 10000) == "Reach level 3", "taffy waits for level 3")
+	sweets.rep = GameState.LEVELS[2]
+	sweets.stock["baggie"] = 2
+	check(sweets_run.start("halo_taffy", 10000) == "Needs 1 taffy pack", "sugar cannot fill a taffy order")
+	check(sweets_run.start("pier_taffy", 10000) == "" and sweets.cash == 52 and inv.reserved(sweets) == 1,
+		"taffy costs $48 and reserves one separate block")
+	sweets_run.settle(_uid(sweets, "pier_taffy"), 10025)
+	check(sweets.count("taffy") == 3 and inv.stack_limit(sweets, "taffy") == 4, "taffy collection fills the reserved block")
+	check(sweets_run.start("halo_taffy", 10025) == "", "Halo Lobby buys taffy")
+	sweets_run.settle(_uid(sweets, "halo_taffy"), 10043)
+	check(sweets.cash == 76 and sweets.count("taffy") == 2 and sweets.count("baggie") == 2,
+		"the sale pays $24 and consumes one taffy pack")
 
 	print("%d checks, %d failed, %d saves" % [checks, failed, saves])
 	events.free()

@@ -38,7 +38,7 @@ static func ring(ci: CanvasItem, c: Vector2, r: int, color: Color, share := 1.0,
 			ci.draw_rect(Rect2(p, Vector2.ONE), color)
 
 
-static func paint(ci: CanvasItem, p: PlaceDef, status: int, done: float, chosen: bool, with_tag := true) -> void:
+static func paint(ci: CanvasItem, p: PlaceDef, status: int, done: float, chosen: bool, tag_side := 1) -> void:
 	if status < 0:
 		return
 	var fill := SURFACE
@@ -74,13 +74,21 @@ static func paint(ci: CanvasItem, p: PlaceDef, status: int, done: float, chosen:
 		disc(ci, c + Vector2(7, -7), 4, NIGHT)
 		disc(ci, c + Vector2(7, -7), 3, PAPER)
 		ci.draw_texture(StreetStyle.ICONS["check"], c + Vector2(4, -10), INK)
-	if not with_tag:
+	if tag_side == 0:
 		return
 	var font: Font = StreetStyle.SMALL
 	var text := p.title.to_upper()
-	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, StreetStyle.SMALL_SIZE).x
-	var tag := Rect2(Vector2(floorf(-width * 0.5) - 3, RADIUS + 3), Vector2(ceilf(width) + 6, 11))
+	var tag := tag_rect(p.title, tag_side)
 	ci.draw_rect(tag, NIGHT)
 	ci.draw_rect(Rect2(tag.position, Vector2(tag.size.x, 1)), CORAL if chosen else Color(PAPER, 0.25))
 	ci.draw_string(font, Vector2(tag.position.x + 3, tag.position.y + 9), text, HORIZONTAL_ALIGNMENT_LEFT, -1,
 		StreetStyle.SMALL_SIZE, PAPER if status != JobBoard.Status.LOCKED else MUTED)
+
+
+## Where a place's name sits, relative to the marker: under it, or over it
+## when side is -1. The map reserves these boxes so names never overlap.
+static func tag_rect(title: String, side: int) -> Rect2:
+	var font: Font = StreetStyle.SMALL
+	var width := font.get_string_size(title.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, StreetStyle.SMALL_SIZE).x
+	var top := RADIUS + 3.0 if side > 0 else -(RADIUS + 3.0) - 11.0
+	return Rect2(Vector2(floorf(-width * 0.5) - 3.0, top), Vector2(ceilf(width) + 6.0, 11.0))

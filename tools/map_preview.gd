@@ -1,7 +1,7 @@
 extends SceneTree
 ## Renders previews of the map with the real job board, using the same
 ## MapBoard the Maps app uses: the whole city mid-game, and phone-sized views
-## at three zoom levels. Needs a display (not --headless); on a server:
+## at all four zoom levels. Needs a display (not --headless); on a server:
 ##   xvfb-run godot --rendering-driver opengl3 --script res://tools/map_preview.gd
 ## Writes build/previews/map-*.png.
 
@@ -18,12 +18,7 @@ func _initialize() -> void:
 func _run() -> void:
 	EventCalendar.shared().enabled = false
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
-	var city: CityData = load("res://data/city/miami.tres")
 	jobs = Catalog.load_jobs()
-	var started := Time.get_ticks_usec()
-	var baked := CityGenerator.bake(city)
-	print("Baked %d blocks, %d windows, %d trees, %d boats in %d ms" % [baked.blocks.size(), baked.windows.size(),
-		baked.trees.size(), baked.boats.size(), (Time.get_ticks_usec() - started) / 1000])
 
 	# Mid-game, level 5: a car runs club supply, the den's split is running.
 	var mid := GameState.new()
@@ -40,7 +35,7 @@ func _run() -> void:
 	run.start("club_supply", 1200)
 	await _shot(mid, 1500, Vector2(500, 1000), Vector2(500, 1000), 0.5, "", OUT + "/map-overview.png", 2)
 
-	# Just after the tutorial: Tide Pier selected, at three zooms.
+	# Tide Pier after the tutorial, and Club Azul in the progressed game.
 	var fresh := GameState.new()
 	var run2 := JobRunner.new(fresh, jobs, GameEvents.new(), func(_s: GameState) -> bool: return true)
 	for id in ["tut_meet", "tut_pickup", "tut_sale"]:
@@ -50,6 +45,9 @@ func _run() -> void:
 	await _shot(fresh, 20, Vector2(360, 800), Vector2(380, 1060), 2.0, "tide_pier", OUT + "/map-phone-close.png", 3)
 	await _shot(mid, 1500, Vector2(360, 800), Vector2(700, 1000), 0.5, "club_azul", OUT + "/map-phone-far.png", 3)
 	await _shot(mid, 1500, Vector2(360, 800), Vector2(830, 1060), 3.0, "club_azul", OUT + "/map-phone-beach.png", 3)
+	run.events.free()
+	run2.events.free()
+	await process_frame
 	quit()
 
 

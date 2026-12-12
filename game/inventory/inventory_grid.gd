@@ -9,13 +9,14 @@ extends Control
 
 const StreetStyle = preload("res://game/skin.gd")
 const GAP := 3.0
-const TINT := {"baggie": StreetStyle.MINT, "brick": StreetStyle.GOLD}
+const TINT := {"baggie": StreetStyle.MINT, "brick": StreetStyle.GOLD, "taffy": StreetStyle.PINK}
 
 var cells: Array[Dictionary] = []
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	resized.connect(update_minimum_size)
 
 
@@ -52,7 +53,7 @@ func _draw() -> void:
 			continue
 		var tint: Color = TINT.get(item, StreetStyle.PAPER)
 		var def: ItemDef = items.get(item)
-		var icon: Texture2D = StreetStyle.ICONS.get(def.icon if def else "bag")
+		var icon: Texture2D = StreetStyle.ICONS.get(def.icon if def else "bag", StreetStyle.ICONS["bag"])
 		# Icons drawn at a whole-number scale so their pixels stay square.
 		var scale := 2.0 if s >= 30.0 else 1.0
 		var art := Rect2((rect.position + (rect.size - Vector2(12, 12) * scale) * 0.5 - Vector2(0, 2)).floor(), Vector2(12, 12) * scale)

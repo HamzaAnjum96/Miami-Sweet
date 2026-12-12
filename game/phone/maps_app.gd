@@ -30,6 +30,7 @@ var route_button: Button
 ## Contract uid -> its countdown label.
 var clock_labels: Dictionary = {}
 var _progress: Dictionary = {}
+var _running_button: Button
 ## Folded down to its title and button, to give the map more room.
 var collapsed := false
 var _stage := Control.new()
@@ -105,7 +106,16 @@ func build() -> void:
 	_stage.resized.connect(func() -> void:
 		if not selected.is_empty() or is_visible_in_tree():
 			_build_sheet(phone.now())
-			_fit_sheet())
+			_fit_sheet()
+			# A deep link can arrive before the hidden board has a size.
+			# Wait for its camera and the sheet to finish the new layout.
+			call_deferred("_focus_after_resize"))
+
+
+func _focus_after_resize() -> void:
+	if not selected.is_empty():
+		_fit_sheet()
+		board.focus(selected, true)
 
 
 func _floating_button(id: String, at: Vector2, glyph: Callable, action: Callable, spoken: String) -> Button:
@@ -170,7 +180,9 @@ func tick(now: int) -> void:
 		var clock: Label = clock_labels[uid]
 		if deal.is_empty() or not is_instance_valid(clock):
 			continue
-		clock.text = "Ready in " + Ledger.duration(maxi(0, int(deal.due) - now))
+		var remaining := Ledger.duration(maxi(0, int(deal.due) - now))
+		clock.text = "Ready in " + remaining
+		_running_button.text = "In progress  ·  " + remaining
 		var bar: Painted = _progress.get(uid)
 		if is_instance_valid(bar):
 			bar.queue_redraw()
@@ -203,6 +215,7 @@ func _show_pins(now: int) -> void:
 			if not boosted.has(job.place) and job.lock(state).is_empty() and not cal.boost(job, state).is_empty():
 				boosted[job.place] = true
 	board.suggested = phone.next_step(now).place
+	board.view.has_car = state.owns_vehicle("car")
 	board.show_state(states, progress, selected, state.level(), related, boosted)
 
 
@@ -220,6 +233,7 @@ func _build_sheet(now: int) -> void:
 	StreetStyle.clear(sheet_content)
 	StreetStyle.clear(action_box)
 	clock_labels.clear()
+	_running_button = null
 	_progress.clear()
 	action_button = null
 	route_button = null
@@ -280,13 +294,19 @@ func _lead(row: Dictionary, place: PlaceDef, count: int, now: int, width: float)
 	var district: DistrictDef = board.city.district(place.district)
 	where.add_child(StreetStyle.label("%s  ·  %s" % [place.title, district.title if district else ""], 16, StreetStyle.PAPER))
 	sheet_content.add_child(where)
+	var den_slots := state.capacity(Job.Slot.DEN, place.id)
+	if den_slots > 0:
+		var busy := state.used(Job.Slot.DEN, place.id)
+		var slots := StreetStyle.label("Den slots  ·  %d busy  ·  %d free" % [busy, maxi(0, den_slots - busy)], 13, StreetStyle.MUTED)
+		slots.name = "DenSlots"
+		sheet_content.add_child(slots)
 	if status == JobBoard.Status.LOCKED:
 		sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(_locked_line(str(row.reason)), 13, StreetStyle.MUTED), width))
 		_actions(row, now)
 		return
 	if status == JobBoard.Status.AVAILABLE and not job.blurb.is_empty():
 		sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(job.blurb, 13, StreetStyle.MUTED), width))
-	var deal: Dictionary = row.get("contract", job.quote(state))
+	var deal: Dictionary = row.contract if row.has("contract") else job.quote(state)
 	sheet_content.add_child(_facts(deal, job, width))
 	if deal.has("events"):
 		sheet_content.add_child(_event_chip(deal))
@@ -299,7 +319,7 @@ func _lead(row: Dictionary, place: PlaceDef, count: int, now: int, width: float)
 		_running(deal, now)
 	elif status == JobBoard.Status.BLOCKED:
 		sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(_why(str(row.reason)), 13, StreetStyle.CORAL), width))
-	_actions(row, now)
+	_actions(row, now, deal)
 
 
 ## You pay / You get / Takes, always in that order.
@@ -346,7 +366,15 @@ func _event_chip(deal: Dictionary) -> Control:
 	var chip := PanelContainer.new()
 	chip.name = "EventChip"
 	chip.add_theme_stylebox_override("panel", StreetStyle.box(Color(tint, 0.18), 4, Color(tint, 0.7), 1))
-	var line := StreetStyle.label("%s  ·  better price, shorter wait" % " + ".join(names), 12, tint)
+	var effects := PackedStringArray()
+	if int(deal.reward.get("cash", 0)) > int(deal.usual.cash):
+		effects.append("better price")
+	if int(deal.seconds) < int(deal.usual.seconds):
+		effects.append("shorter wait")
+	var caption := " + ".join(names)
+	if not effects.is_empty():
+		caption += "  ·  " + ", ".join(effects)
+	var line := StreetStyle.wrap(StreetStyle.label(caption, 12, tint), text_width(52))
 	chip.add_child(StreetStyle.margin(line, 8, 5, 8, 5))
 	chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	return chip
@@ -367,7 +395,7 @@ func _running(deal: Dictionary, now: int) -> void:
 
 
 ## The button in reach at the bottom of the sheet.
-func _actions(row: Dictionary, now: int) -> void:
+func _actions(row: Dictionary, now: int, offer: Dictionary = {}) -> void:
 	var job: Job = row.job
 	var status: int = row.status
 	var property := job is AcquireJob and (job as AcquireJob).asset.kind != AssetDef.Kind.VEHICLE
@@ -380,18 +408,19 @@ func _actions(row: Dictionary, now: int) -> void:
 			if property:
 				_primary("View listing", StreetStyle.GOLD, func() -> void: phone.follow("estate:" + job.id))
 			else:
-				_primary(job.action(), StreetStyle.CORAL, func() -> void: _start(job.id))
+				_primary(job.action(), StreetStyle.CORAL, func() -> void: _start(job.id, offer))
 		JobBoard.Status.RUNNING:
 			var deal: Dictionary = row.contract
-			var b := _button("In progress  ·  " + Ledger.duration(maxi(0, int(deal.due) - now)), StreetStyle.SURFACE, StreetStyle.MUTED)
-			b.disabled = true
+			_running_button = _button("In progress  ·  " + Ledger.duration(maxi(0, int(deal.due) - now)),
+				StreetStyle.SURFACE, StreetStyle.MUTED)
+			_running_button.disabled = true
 		JobBoard.Status.BLOCKED, JobBoard.Status.LOCKED:
 			var route := _route(job, str(row.reason))
 			if not route.is_empty():
 				route_button = _button(route.label, StreetStyle.SURFACE, StreetStyle.PAPER)
 				route_button.name = "Route"
 				var link: String = route.link
-				route_button.pressed.connect(func() -> void: _follow_route(link))
+				route_button.pressed.connect(func() -> void: phone.follow(link))
 			else:
 				var b := _button(_why(str(row.reason)), StreetStyle.SURFACE, StreetStyle.MUTED)
 				b.disabled = true
@@ -512,10 +541,10 @@ func _route(job: Job, reason: String) -> Dictionary:
 	var state: GameState = phone.state
 	var catalog: Dictionary = phone.catalog
 	var city: CityData = board.city
-	if reason == "Own this den first" or reason == "Needs a free garage bay" or reason.begins_with("Needs a garage"):
-		for other: Job in catalog.values():
-			if other is AcquireJob and (other.place == job.place or reason != "Own this den first") \
-					and (other as AcquireJob).asset.kind != AssetDef.Kind.VEHICLE and other.lock(state).is_empty():
+	if reason == "Own this den first" or reason == "Needs a free garage bay" or reason == "Needs a garage":
+		for other: AcquireJob in phone.apps["estate"].listings():
+			var matches := other.place == job.place if reason == "Own this den first" else other.asset.kind == AssetDef.Kind.GARAGE
+			if matches and other.lock(state).is_empty():
 				return {"label": "View listing in Real Estate", "link": "estate:" + other.id}
 		return {}
 	if reason.begins_with("Needs a ") or reason.begins_with("Your "):
@@ -545,24 +574,17 @@ func _route(job: Job, reason: String) -> Dictionary:
 			for other: Job in catalog.values():
 				if other.place != job.place and other.lock(state).is_empty() and not other.once \
 						and other.reward(state).get("items", {}).has(item) and not other is StreetJob:
-					return {"label": "Get %s at %s" % [Ledger.label(item, 2).get_slice(" ", 1), city.place(other.place).title],
-						"link": "maps:" + other.place}
+					return {"label": "Get %s at %s" % [Ledger.item_name(item, 2), city.place(other.place).title],
+						"link": "maps:%s:%s" % [other.place, other.id]}
 	return {}
-
-
-func _follow_route(link: String) -> void:
-	if link.begins_with("maps:"):
-		select(link.get_slice(":", 1))
-	else:
-		phone.follow(link)
 
 
 # ------------------------------------------------------------------ playing
 
-func _start(id: String) -> void:
+func _start(id: String, offer: Dictionary) -> void:
 	var level_before: int = phone.state.level()
 	notice = ""
-	var why: String = phone.start_job(id)
+	var why: String = phone.start_job(id, offer)
 	if not why.is_empty():
 		notice = why
 		refresh(phone.now())

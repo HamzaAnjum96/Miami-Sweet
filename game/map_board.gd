@@ -1,7 +1,7 @@
 extends Control
-## The Maps app's map: the hand-tiled pixel city moved and zoomed in steps by
-## a MapCamera, names drawn by MapLabels, a PinButton for every place with
-## something to show, and arrows at the edge for jobs that are off screen. Drag to pan, pinch to
+## The Maps app's map: the tiled pixel city moved and zoomed by a MapCamera, names
+## drawn by MapLabels, a PinButton for every place with something to show,
+## and arrows at the edge for jobs that are off screen. Drag to pan, pinch to
 ## zoom, tap a pin to open its jobs. When the camera crosses into another
 ## neighbourhood, its name fades in at the top.
 
@@ -11,6 +11,9 @@ const StreetStyle = preload("res://game/skin.gd")
 const CITY: CityData = preload("res://data/city/miami.tres")
 ## Downtown, where the first jobs are.
 const START := Vector2(360, 1080)
+const PAPER := Color("#fff5e9")
+const MUTED := Color("#c6bbd1")
+const CORAL := Color("#ff9f89")
 
 var city: CityData = CITY
 var camera: MapCamera
@@ -25,6 +28,8 @@ var arrows: Dictionary = {}
 var inset_bottom := 0.0:
 	set(value):
 		inset_bottom = value
+		if is_instance_valid(camera):
+			camera.inset_bottom = value
 		if is_instance_valid(labels):
 			labels.inset_bottom = value
 		_place_pins()
@@ -57,6 +62,7 @@ func _ready() -> void:
 	for p in city.places:
 		var pin := PinButton.new()
 		pin.setup(p)
+		pin.pick_at = _pick_pin
 		pin.visible = false
 		pin.pressed.connect(func() -> void: place_pressed.emit(p.id))
 		add_child(pin)
@@ -103,8 +109,8 @@ func focus(id: String, instant := false) -> void:
 	if p == null:
 		return
 	var target := p.position + Vector2(0, inset_bottom * 0.5 / camera.zoom_level)
-	if instant:
-		camera.center = target
+	if instant or view.reduce_motion:
+		camera.snap_to(target)
 	else:
 		camera.focus(target)
 
@@ -124,7 +130,7 @@ func _fit() -> void:
 		return
 	camera.min_zoom = MapCamera.STEPS[0]
 	camera.view_size = size
-	_callout.position = Vector2(0, 44)
+	_callout.position = Vector2(0, 58)
 	_callout.size.x = size.x
 
 
@@ -132,6 +138,7 @@ func _place_pins() -> void:
 	if not is_instance_valid(labels):
 		return
 	var obstacles: Array[Rect2] = []
+	var named: Array[PinButton] = []
 	var visible_rect := Rect2(Vector2.ZERO, (size - Vector2(0, inset_bottom)).max(Vector2.ZERO))
 	var inner := visible_rect.grow(-6.0) if visible_rect.size.x > 80.0 and visible_rect.size.y > 80.0 else Rect2()
 	var middle := visible_rect.get_center()
@@ -143,20 +150,62 @@ func _place_pins() -> void:
 		var wants_arrow := pin.visible and (status == JobBoard.Status.READY or id == suggested)
 		var on_screen := inner.has_area() and inner.has_point(anchor)
 		if pin.visible:
-			pin.compact = camera.zoom_level < 0.75 and not pin.chosen and status != JobBoard.Status.READY \
-				and id != suggested
 			pin.position = (anchor - PinButton.ANCHOR).round()
 			if on_screen:
-				obstacles.append(Rect2(pin.position, pin.size))
+				obstacles.append(_mark(anchor))
+			if on_screen and (camera.zoom_level >= 1.0 or pin.chosen or wants_arrow):
+				if pin.chosen:
+					named.push_front(pin)
+				else:
+					named.append(pin)
+			else:
+				pin.tag_side = 0
 		arrow.visible = wants_arrow and not on_screen and visible_rect.size.y > 120.0 and visible_rect.size.x > 120.0
 		if arrow.visible:
-			var edge := _edge_point(middle, anchor, visible_rect.grow(-18.0))
+			var edge := _edge_point(middle, anchor, visible_rect.grow(-30.0))
 			arrow.point(edge, (anchor - middle).angle(), status == JobBoard.Status.READY)
 			obstacles.append(Rect2(arrow.position, arrow.size))
+	# Reserve every glyph before placing labels, selected place first.
+	for pin in named:
+		var side := 0
+		for direction in [1, -1]:
+			var tag := PinLayer.tag_rect(pin.place.title, direction)
+			tag.position += pin.position + PinButton.ANCHOR
+			if visible_rect.encloses(tag) and not _overlaps(tag, obstacles, _mark(pin.position + PinButton.ANCHOR)):
+				side = direction
+				obstacles.append(tag)
+				break
+		pin.tag_side = side
 	labels.obstacles = obstacles
 	labels.queue_redraw()
 	view.show_zoom(camera.zoom_level)
 	_update_area()
+
+
+## The space a marker covers: its disc, ring and shadow.
+static func _mark(anchor: Vector2) -> Rect2:
+	return Rect2(anchor - Vector2(10, 10), Vector2(20, 20))
+
+
+## Whether a name would cover anything but its own marker.
+static func _overlaps(tag: Rect2, obstacles: Array[Rect2], own := Rect2()) -> bool:
+	for obstacle in obstacles:
+		if obstacle != own and tag.intersects(obstacle):
+			return true
+	return false
+
+
+func _pick_pin(point: Vector2) -> PinButton:
+	var best: PinButton
+	var nearest := INF
+	for pin: PinButton in markers.values():
+		if not pin.visible or not pin.get_rect().has_point(point):
+			continue
+		var distance := point.distance_squared_to(pin.position + PinButton.ANCHOR)
+		if distance < nearest:
+			nearest = distance
+			best = pin
+	return best
 
 
 ## Where the line from the middle of the map to a point leaves the rectangle.
@@ -196,7 +245,7 @@ func _update_area() -> void:
 	var point := camera.to_world(Vector2(size.x * 0.5, (size.y - inset_bottom) * 0.5))
 	var found := ""
 	var sub := ""
-	for area: Array in view.baked.areas:
+	for area: Array in view.areas:
 		if Geometry2D.is_point_in_polygon(point, area[1]):
 			var d := city.districts[area[0]]
 			found = d.title

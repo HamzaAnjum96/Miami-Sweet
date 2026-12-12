@@ -22,6 +22,7 @@ func build() -> void:
 		var who: ContactDef = Messenger.shared().contacts.get(thread)
 		if who:
 			_face(ci, who, 32.0), Vector2(32, 32))
+	_header_avatar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_header_avatar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(_header_avatar)
 	header.move_child(_header_avatar, 1)
@@ -168,7 +169,7 @@ static func avatar(who: ContactDef, side: float) -> Control:
 ## A contact's portrait at a whole-number scale, or their colour and initial
 ## when there is no portrait.
 static func _face(ci: Control, who: ContactDef, side: float) -> void:
-	var tex: Texture2D = StreetStyle.PORTRAITS.get(who.id) if who else null
+	var tex: Texture2D = who.portrait if who else null
 	if tex == null:
 		_disc(ci, who.color if who else StreetStyle.MUTED, who.title.left(1) if who else "?", side)
 		return
