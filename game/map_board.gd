@@ -1,5 +1,5 @@
 extends Control
-## The Maps app's map: the vector city moved and zoomed by a MapCamera, names
+## The Maps app's map: the tiled pixel city moved and zoomed by a MapCamera, names
 ## drawn by MapLabels, a PinButton for every place with something to show,
 ## and arrows at the edge for jobs that are off screen. Drag to pan, pinch to
 ## zoom, tap a pin to open its jobs. When the camera crosses into another
@@ -10,15 +10,13 @@ signal place_pressed(id: String)
 const CITY: CityData = preload("res://data/city/miami.tres")
 ## Downtown, where the first jobs are.
 const START := Vector2(360, 1080)
-## About this many city units fit across the map at the default zoom.
-const ACROSS := 430.0
 const PAPER := Color("#fff5e9")
 const MUTED := Color("#c6bbd1")
 const CORAL := Color("#ff9f89")
 
 var city: CityData = CITY
 var camera: MapCamera
-var view: CityMapView
+var view: PixelCityView
 var labels: MapLabels
 ## Place id -> PinButton.
 var markers: Dictionary = {}
@@ -29,6 +27,8 @@ var arrows: Dictionary = {}
 var inset_bottom := 0.0:
 	set(value):
 		inset_bottom = value
+		if is_instance_valid(camera):
+			camera.inset_bottom = value
 		if is_instance_valid(labels):
 			labels.inset_bottom = value
 		_place_pins()
@@ -49,9 +49,9 @@ func _ready() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	camera = MapCamera.new()
-	camera.bounds = Rect2(Vector2(-40, -40), city.size + Vector2(80, 80))
+	camera.bounds = Rect2(Vector2.ZERO, city.size)
 	add_child(camera)
-	view = CityMapView.new()
+	view = PixelCityView.new()
 	view.city = city
 	camera.add_child(view)
 	labels = MapLabels.new()
@@ -126,8 +126,7 @@ func is_visible_on_map(id: String) -> bool:
 func _fit() -> void:
 	if size.x <= 0.0 or size.y <= 0.0:
 		return
-	camera.min_zoom = minf(size.x / city.size.x, size.y / city.size.y)
-	camera.zoom_level = size.x / ACROSS
+	camera.min_zoom = MapCamera.STEPS[0]
 	camera.view_size = size
 	_callout.position = Vector2(0, 58)
 	_callout.size.x = size.x
@@ -160,6 +159,7 @@ func _place_pins() -> void:
 			obstacles.append(Rect2(arrow.position, arrow.size))
 	labels.obstacles = obstacles
 	labels.queue_redraw()
+	view.show_zoom(camera.zoom_level)
 	_update_area()
 
 
@@ -210,7 +210,7 @@ func _update_area() -> void:
 	var point := camera.to_world(Vector2(size.x * 0.5, (size.y - inset_bottom) * 0.5))
 	var found := ""
 	var sub := ""
-	for area: Array in view.baked.areas:
+	for area: Array in view.areas:
 		if Geometry2D.is_point_in_polygon(point, area[1]):
 			var d := city.districts[area[0]]
 			found = d.title

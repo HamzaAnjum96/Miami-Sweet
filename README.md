@@ -8,7 +8,7 @@ A portrait Android game about the street trade in outlawed sugar in Miami, playe
 
 Open `project.godot` in **Godot 4.7.2 Standard** and press F6 on the main scene or F5 on the project. It runs offline. The phone opens on its home screen: a widget with your cash, level and next step, and six apps.
 
-- **Maps** is the city. Drag to move, pinch (or use the mouse wheel) to zoom, and tap a pin to open its jobs on the sheet at the bottom. The sheet shows what you pay, what you get and how long it takes, keeps its button in reach and scrolls anything longer. A job that can't start says why and offers a way to sort it out, without starting anything. Arrows at the edge point to jobs that are ready or suggested.
+- **Maps** is the city. Drag to move, pinch or use the mouse wheel to step between ½×, 1×, 2× and 3×, and tap a pin to open its jobs on the sheet at the bottom. The sheet shows what you pay, what you get and how long it takes, keeps its button in reach and scrolls anything longer. A job that can't start says why and offers a way to sort it out, without starting anything. Arrows at the edge point to jobs that are ready or suggested.
 - **Messages** carries the tutorial, tips and new work: when a job opens up, the contact who offers it texts you, and the chip under the text opens that pin.
 - **Real Estate** sells dens and garages. Tapping a den or garage you don't own on the map opens its listing; Back returns to the map.
 - **Stash** shows the block grid, perks, tools, running jobs and the last receipt.
@@ -37,6 +37,20 @@ godot --headless --editor --import
 godot --headless --export-debug Android build/Miami-Sweet.apk
 ```
 
+## Rebuilding the pixel map
+
+The game reads the full map, overview and water mask from `assets/map/`. To regenerate them after editing city data, use Godot 4.7.2 and Python 3 with NumPy and Pillow. Run the following from the project root.
+
+```sh
+godot --headless --editor --import
+godot --headless --script res://tools/export_city.gd
+python3 tools/pixel_map.py
+godot --headless --editor --import
+godot --headless --script res://tests/pixel_camera.gd
+```
+
+With a display, run `godot --rendering-driver opengl3 --script res://tools/map_preview.gd` for the city and all four zoom levels. Compare pins and labels against streets after every map edit.
+
 ## Project structure
 
 | File | Responsibility |
@@ -48,7 +62,7 @@ godot --headless --export-debug Android build/Miami-Sweet.apk
 | `game/jobs/` | The job system: an abstract `Job` with one subclass per kind (meeting, pickup, sale, steal, attack, den work, buy), plus `Requirement` gates and `AssetDef` tools. |
 | `game/inventory/` | `ItemDef` and `PerkDef` data types, `Inventory` (blocks, stack limits, reservations, perk and den bonuses) and `InventoryGrid`, which draws the grid. |
 | `game/core/` | `GameState` (save version 2 and the version 1 migration), `SaveStore` (two checksummed slots), `JobRunner`, `JobBoard`, `Catalog`, `Ledger` and the `GameEvents` signals. |
-| `game/world/` | The vector city: `CityData` with its districts, roads, waterways, causeways, places and landmarks; `CityGenerator`, which bakes blocks and set dressing; `CityMapView`, which draws it in layers; `MapLabels`, which places names by zoom without overlaps; `MapCamera`, `PinButton` and `EdgeArrow`. |
+| `game/world/` | `PixelCityView` draws the city, water, boats and locked districts. `CityGenerator` clips district outlines to land. `MapCamera` keeps pins and labels aligned to the zoom grid. |
 | `game/events/`, `game/messages/` | `EventDef` and `EventCalendar` for time-limited events; `ContactDef`, `MessageDef` and `Messenger` for texts. |
 | `data/` | Jobs, gates, tools, items, perks, contacts, texts and events as `.tres` files, and `city/miami.tres`, the hand-placed outline of the city. |
 | `tools/` | `starter_content.gd` and `miami_city.gd` rewrite the data files; `map_preview.gd` and `phone_preview.gd` render previews to `build/previews/`. |

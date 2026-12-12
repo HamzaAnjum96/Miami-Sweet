@@ -41,6 +41,7 @@ jobs:
         run: |
           godot --headless --editor --import
           godot --headless --script res://tests/street_loop.gd
+          godot --headless --script res://tests/pixel_camera.gd
           godot --headless --script res://tests/job_system.gd
           godot --headless --script res://tests/live_ops.gd
       - name: Export and verify debug APK

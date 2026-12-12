@@ -626,6 +626,7 @@ func _load_settings() -> void:
 func _apply_settings() -> void:
 	if apps.has("maps"):
 		apps["maps"].board.view.reduce_motion = settings.reduce_motion
+		apps["maps"].board.camera.reduce_motion = settings.reduce_motion
 
 
 ## Deletes both save slots and starts a new game. Settings are kept.

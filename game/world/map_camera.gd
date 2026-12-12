@@ -1,51 +1,70 @@
 class_name MapCamera
 extends Node2D
-## The map's view: which part of the city is centred and how far it's zoomed.
-## The city drawing is a child, so moving this node moves the map; pins ask
-## to_screen() where to sit. It draws in the main viewport, so the vector map
-## stays sharp at the phone's full resolution.
-## One finger pans with a little inertia, two fingers pinch, the mouse wheel
-## zooms on desktop, and focus() glides to a place. On Android, pinch needs
-## Project Settings > input_devices/pointing/android/enable_pan_and_scale_gestures.
+## The city is drawn beneath this node. Keep the translation pixel-aligned and
+## project pins through that same transform, even during an inertial drag.
 
 signal moved
 
-@export var min_zoom := 0.36
+const STEPS := [0.5, 1.0, 2.0, 3.0]
+const PINCH_STEP := 1.3
+
+@export var min_zoom := 0.5
 @export var max_zoom := 3.0
 @export var bounds := Rect2(0, 0, 1000, 2000)
 
-## Size of the area the map is shown in, in screen pixels.
 var view_size := Vector2(360, 400):
 	set(value):
 		view_size = value
 		center = center
-## The city point at the middle of the view. Always kept inside the city.
+## Bottom pixels hidden behind the job sheet don't constrain the visible map.
+var inset_bottom := 0.0:
+	set(value):
+		if value != inset_bottom:
+			inset_bottom = value
+			center = center
 var center := Vector2(500, 1000):
 	set(value):
 		center = _clamped(value)
 		_apply()
-## Screen pixels per city unit.
-var zoom_level := 1.0:
+var _zoom := 1.0
+var zoom_level: float:
+	get:
+		return _zoom
 	set(value):
-		zoom_level = clampf(value, min_zoom, max_zoom)
+		_zoom = _nearest_step(value)
 		center = center
+var reduce_motion := false:
+	set(value):
+		reduce_motion = value
+		if value:
+			if _glide and _glide.is_running():
+				snap_to(_destination)
+			_velocity = Vector2.ZERO
 
 var _velocity := Vector2.ZERO
 var _touches: Dictionary = {}
 var _glide: Tween
+var _destination: Vector2
+var _pinch := 1.0
+
+
+func _init() -> void:
+	_apply()
 
 
 func to_screen(point: Vector2) -> Vector2:
-	return (point - center) * zoom_level + view_size * 0.5
+	return transform * point
 
 
 func to_world(screen_point: Vector2) -> Vector2:
-	return (screen_point - view_size * 0.5) / zoom_level + center
+	return (screen_point - transform.origin) / zoom_level
 
 
-## Feeds an input event from the map's Control. Returns true if it was used.
+## Android sends incremental scale factors. Only commit whole steps, so
+## another gesture sample can never cancel a partially animated zoom.
 func handle(event: InputEvent) -> bool:
 	if event is InputEventScreenTouch:
+		_pinch = 1.0
 		if event.pressed:
 			_touches[event.index] = true
 			_stop()
@@ -56,7 +75,8 @@ func handle(event: InputEvent) -> bool:
 		if _touches.size() > 1:
 			return true
 		pan(event.relative)
-		_velocity = event.velocity
+		if not reduce_motion:
+			_velocity = event.velocity
 		return true
 	if event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION \
 			and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
@@ -64,52 +84,63 @@ func handle(event: InputEvent) -> bool:
 		pan(event.relative)
 		return true
 	if event is InputEventMagnifyGesture:
-		_stop()
 		zoom_at(event.factor, event.position)
 		return true
 	if event is InputEventPanGesture:
+		_stop()
 		pan(-event.delta * 8.0)
 		return true
 	if event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			zoom_at(1.1, event.position)
-			return true
-		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			zoom_at(1.0 / 1.1, event.position)
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			step(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1, event.position)
 			return true
 	return false
 
 
-## Moves the map with a finger: positive x drags the city to the right.
 func pan(screen_delta: Vector2) -> void:
 	center -= screen_delta / zoom_level
 
 
-## Zooms while keeping the city point under the fingers in place.
 func zoom_at(factor: float, screen_point: Vector2) -> void:
-	var before := to_world(screen_point)
-	zoom_level *= factor
-	center += before - to_world(screen_point)
+	_stop()
+	_pinch *= factor
+	if _pinch >= PINCH_STEP or _pinch <= 1.0 / PINCH_STEP:
+		step(1 if _pinch > 1.0 else -1, screen_point)
+		_pinch = 1.0
 
 
-## Glides to a city point, e.g. when a pin is tapped.
+## Keep the world point under the cursor or pinch centre, subject to bounds.
+func step(direction: int, screen_point := Vector2(-1, -1)) -> void:
+	_stop()
+	var index := clampi(STEPS.find(zoom_level) + direction, 0, STEPS.size() - 1)
+	var target := _nearest_step(STEPS[index])
+	if target == zoom_level:
+		return
+	var anchor := screen_point if screen_point.x >= 0.0 else (view_size - Vector2(0, inset_bottom)) * 0.5
+	var point := to_world(anchor)
+	_zoom = target
+	center = point - (anchor - view_size * 0.5) / zoom_level
+
+
 func focus(point: Vector2, to_zoom := -1.0, seconds := 0.45) -> void:
 	_stop()
-	_glide = create_tween().set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT).set_parallel()
-	_glide.tween_property(self, "center", point, seconds)
 	if to_zoom > 0.0:
-		_glide.tween_property(self, "zoom_level", to_zoom, seconds)
+		zoom_level = to_zoom
+	if reduce_motion or seconds <= 0.0:
+		center = point
+		return
+	_destination = point
+	_glide = create_tween().set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	_glide.tween_property(self, "center", point, seconds)
 
 
 func _process(delta: float) -> void:
 	if not _touches.is_empty() or _velocity.length() < 20.0:
 		return
 	pan(_velocity * delta)
-	_velocity = _velocity.lerp(Vector2.ZERO, 1.0 - exp(-5.0 * delta))
+	_velocity *= exp(-5.0 * delta)
 
 
-## First layout and reduced motion skip the glide. Cancel any previous
-## tween and drag inertia so they cannot pull the pin back under the sheet.
 func snap_to(point: Vector2) -> void:
 	_stop()
 	center = point
@@ -121,14 +152,27 @@ func _stop() -> void:
 	_velocity = Vector2.ZERO
 
 
+func _nearest_step(value: float) -> float:
+	var target := clampf(value, min_zoom, max_zoom)
+	var best: float = STEPS[0]
+	for candidate: float in STEPS:
+		if absf(candidate - target) < absf(best - target):
+			best = candidate
+	return best
+
+
 func _clamped(point: Vector2) -> Vector2:
 	var half := view_size / zoom_level * 0.5
-	var lo := bounds.position + half
-	var hi := bounds.end - half
+	# Outer pin centres can lie just 30 canvas pixels inland at overview.
+	var margin := Vector2(16.0 / zoom_level, 0) if zoom_level == 0.5 else Vector2.ZERO
+	var covered := clampf(inset_bottom, 0.0, view_size.y) / zoom_level
+	var lo := bounds.position + half - margin
+	var hi := bounds.end - half + margin + Vector2(0, covered)
 	return Vector2(clampf(point.x, lo.x, hi.x) if lo.x <= hi.x else bounds.get_center().x,
-		clampf(point.y, lo.y, hi.y) if lo.y <= hi.y else bounds.get_center().y)
+		clampf(point.y, lo.y, hi.y) if lo.y <= hi.y else bounds.get_center().y + covered * 0.5)
 
 
 func _apply() -> void:
-	transform = Transform2D(0.0, Vector2.ONE * zoom_level, 0.0, view_size * 0.5 - center * zoom_level)
+	var offset := (view_size * 0.5 - center * zoom_level).round()
+	transform = Transform2D(0.0, Vector2.ONE * zoom_level, 0.0, offset)
 	moved.emit()
