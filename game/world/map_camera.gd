@@ -108,6 +108,13 @@ func _process(delta: float) -> void:
 	_velocity = _velocity.lerp(Vector2.ZERO, 1.0 - exp(-5.0 * delta))
 
 
+## First layout and reduced motion skip the glide. Cancel any previous
+## tween and drag inertia so they cannot pull the pin back under the sheet.
+func snap_to(point: Vector2) -> void:
+	_stop()
+	center = point
+
+
 func _stop() -> void:
 	if _glide and _glide.is_valid():
 		_glide.kill()

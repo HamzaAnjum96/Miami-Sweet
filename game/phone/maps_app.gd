@@ -106,7 +106,16 @@ func build() -> void:
 	_stage.resized.connect(func() -> void:
 		if not selected.is_empty() or is_visible_in_tree():
 			_build_sheet(phone.now())
-			_fit_sheet())
+			_fit_sheet()
+			# A deep link can arrive before the hidden board has a size.
+			# Wait for its camera and the sheet to finish the new layout.
+			call_deferred("_focus_after_resize"))
+
+
+func _focus_after_resize() -> void:
+	if not selected.is_empty():
+		_fit_sheet()
+		board.focus(selected, true)
 
 
 func _floating_button(id: String, at: Vector2, glyph: Callable, action: Callable, spoken: String) -> Button:

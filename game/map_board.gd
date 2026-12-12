@@ -107,8 +107,8 @@ func focus(id: String, instant := false) -> void:
 	if p == null:
 		return
 	var target := p.position + Vector2(0, inset_bottom * 0.5 / camera.zoom_level)
-	if instant:
-		camera.center = target
+	if instant or view.reduce_motion:
+		camera.snap_to(target)
 	else:
 		camera.focus(target)
 

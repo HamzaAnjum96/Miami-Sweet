@@ -303,6 +303,41 @@ func _run() -> void:
 	check(first_card != ui.apps["calendar"].cards[0].name and not ui.home.icons["calendar"].dot,
 		"Calendar drops the expired event while open")
 
+	# Reopen a progressed save. The very first deep link arrives before
+	# Maps has laid out its sheet or computed the camera's zoom.
+	ui.state.cash = 25000
+	ui.state.rep = 3600
+	check(ui.store.save(ui.state), "the progressed phone fixture saves")
+	ui.queue_free()
+	await frames()
+	for dimensions: Vector2i in SIZES:
+		root.size = dimensions
+		ui = Scene.instantiate()
+		ui.save_dir = folders[3]
+		ui.now_override = Time.get_unix_time_from_datetime_string("2026-10-30T12:00:00")
+		root.add_child(ui)
+		await frames(4)
+		check(ui.home.event_button.visible and ui.home.icons["calendar"].dot and ui.state.cash == 25000,
+			"the saved launcher shows the live event at %s" % dimensions)
+		for icon: AppIcon in ui.home.icons.values():
+			check(ui.home.get_global_rect().encloses(icon.get_global_rect()) and icon.size.x >= 48 and icon.size.y >= 48,
+				"%s remains reachable at %s" % [icon.title, dimensions])
+		ui.follow("maps:violet_yard")
+		await frames(4)
+		maps = ui.apps["maps"]
+		var marker: Rect2 = maps.board.markers["violet_yard"].get_global_rect()
+		check(maps.board.is_visible_on_map("violet_yard") and marker.end.y <= maps.sheet.get_global_rect().position.y,
+			"first open keeps the entire Violet Yard pin above the sheet at %s" % dimensions)
+		ui.go_home()
+		for id: String in ui.home.icons:
+			ui.home.icons[id].pressed.emit()
+			await frames()
+			check(ui.current == id and ui.apps[id].visible, "%s opens from the saved launcher at %s" % [id, dimensions])
+			ui.go_home()
+		if dimensions != SIZES[-1]:
+			ui.queue_free()
+			await frames()
+
 	# Starting over.
 	ui.reset_progress()
 	await frames()
