@@ -64,6 +64,14 @@ var _announced: Dictionary = {}
 var _next_tick := 0
 
 
+func _enter_tree() -> void:
+	# Everything, dialogs and previews included, uses the pixel body font
+	# unless it says otherwise. Set here so it applies before any child is built.
+	var base := ThemeDB.get_default_theme()
+	base.default_font = StreetStyle.BODY
+	base.default_font_size = StreetStyle.BODY_SIZE
+
+
 func _ready() -> void:
 	get_tree().quit_on_go_back = false
 	get_window().size_changed.connect(_fit_canvas)

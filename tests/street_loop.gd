@@ -150,7 +150,7 @@ func _run() -> void:
 	var chip: Button = messages.link_buttons[-1]
 	var running: int = ui.state.contracts.size()
 	chip.pressed.emit()
-	await frames()
+	await create_timer(0.6).timeout
 	check(ui.current == "maps" and maps.selected == "tide_pier" and ui.state.contracts.size() == running,
 		"Lio's recommendation opens the pier pin without starting the job")
 	check(maps.board.is_visible_on_map("tide_pier"), "with the pin fully in view above the sheet")
