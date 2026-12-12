@@ -4,6 +4,7 @@ extends Control
 ## step, a strip for an event that's on or coming, and the apps.
 
 const StreetStyle = preload("res://game/skin.gd")
+const PREVIEW := 2 * EventCalendar.DAY
 const APPS := [["maps", "Maps", StreetStyle.MINT], ["messages", "Messages", StreetStyle.PINK],
 	["estate", "Real Estate", StreetStyle.GOLD], ["stash", "Stash", StreetStyle.VIOLET],
 	["calendar", "Calendar", StreetStyle.PAPER], ["settings", "Settings", StreetStyle.MUTED]]
@@ -123,9 +124,7 @@ func refresh(now: int) -> void:
 		rep_label.text = "%d REP" % state.rep
 	rep_bar.queue_redraw()
 	cash_label.text = StreetStyle.money(state.cash)
-	var step: Dictionary = phone.next_step(now)
-	next_label.text = step.text
-	_next_link = step.link
+	update_step(now)
 	var ready := 0
 	for deal in state.contracts:
 		if now >= int(deal.due):
@@ -150,6 +149,13 @@ func catalog_kind(job_id: String) -> String:
 	return job.kind() if job else ""
 
 
+func update_step(now: int) -> void:
+	var step: Dictionary = phone.next_step(now)
+	next_label.text = step.text
+	next_button.accessibility_name = "Next: " + str(step.text)
+	_next_link = step.link
+
+
 ## The strip under the widget: the event that's on, or the next one soon.
 func _show_event(now: int, on: Array[Dictionary]) -> void:
 	var occ: Dictionary = {}
@@ -158,7 +164,7 @@ func _show_event(now: int, on: Array[Dictionary]) -> void:
 		occ = on[0]
 		live = true
 	else:
-		var soon: Array[Dictionary] = phone.calendar.occurrences(now, 2 * EventCalendar.DAY)
+		var soon: Array[Dictionary] = phone.calendar.occurrences(now, PREVIEW)
 		if not soon.is_empty():
 			occ = soon[0]
 	var tutorial_done: bool = phone.state.flags.get("done:tut_sale", false)

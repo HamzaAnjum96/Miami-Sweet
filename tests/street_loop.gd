@@ -102,6 +102,28 @@ func _run() -> void:
 	await frames(1)
 	check(ui.state.cash == 15 and ui.state.contracts.size() == 1 and maps.clock_labels.size() == 1,
 		"the pickup takes $30 up front and shows its countdown")
+	maps.fold(true)
+	ui.now_override = friday + 1
+	await frames()
+	var timer: Button = maps.action_box.get_child(0)
+	check(timer.disabled and timer.text.ends_with("19 sec") and maps.clock_labels.values()[0].text.ends_with("19 sec"),
+		"the visible folded action and the hidden detail count down together")
+	ui.go_home()
+	ui.now_override = friday + 2
+	await frames()
+	check(ui.home.next_label.text.ends_with("18 sec"), "Home counts down in place")
+	ui.home.icons["stash"].pressed.emit()
+	ui.now_override = friday + 3
+	await frames()
+	var pending: Button = ui.apps["stash"].job_buttons.values()[0]
+	check(pending.text.ends_with("17 sec"), "Stash counts down without reopening")
+	pending.pressed.emit()
+	await frames()
+	check(maps.focus_job == "pier_pickup" and ui.state.contracts.size() == 1, "Stash opens the exact contract")
+	ui.go_home()
+	ui.home.next_button.pressed.emit()
+	await frames()
+	check(maps.focus_job == "pier_pickup", "Home opens the exact contract")
 	maps.board.markers["palm_arcade"].pressed.emit()
 	await frames(1)
 	check(maps.selected == "palm_arcade" and maps.action_button == null, "a pin opens its place; the sale waits for stock")
@@ -109,10 +131,10 @@ func _run() -> void:
 	maps.route_button.pressed.emit()
 	await frames(1)
 	check(maps.selected == "tide_pier" and ui.state.contracts.size() == 1, "following it opens the pier without starting anything")
+	maps.fold(true)
 	ui.now_override = friday + 20
-	ui.refresh()
-	maps.board.markers["tide_pier"].pressed.emit()
-	await frames(1)
+	await frames()
+	check(maps.collapsed and ui.home.icons["maps"].badge == 1, "a due job updates the badge and stays folded")
 	check(maps.action_button != null and maps.action_button.text == "Collect", "the pickup is ready to collect")
 	maps.action_button.pressed.emit()
 	await frames(1)
@@ -237,6 +259,49 @@ func _run() -> void:
 	await frames(2)
 	check(maps.board.markers["palm_arcade"].boosted and ui.wallpaper.season == "halloween",
 		"during Halloween, boosted places get a gold ring and the wallpaper changes")
+
+	# A running deal must survive the end of the promotion. A new offer
+	# must update even if the player never navigates away or taps early.
+	var end := Time.get_unix_time_from_datetime_string("2026-11-02T00:00:00")
+	ui.now_override = end - 1
+	ui.follow("maps:tide_pier:pier_pickup")
+	await frames()
+	check(maps.sheet_content.find_child("EventChip", true, false) != null, "the live offer has its event")
+	var old_cash: int = ui.state.cash
+	ui.now_override = end
+	maps.action_button.pressed.emit()
+	check(ui.state.cash == old_cash and ui.state.contracts.is_empty() and maps.notice.contains("Offer changed"),
+		"a tap across the cutoff cannot spend against changed terms")
+	await frames()
+	check(not maps.board.markers["tide_pier"].boosted and maps.sheet_content.find_child("EventChip", true, false) == null,
+		"the ring and on-screen offer expire together")
+	ui.now_override = end - 1
+	await frames()
+	maps.action_button.pressed.emit()
+	var contract: Dictionary = ui.state.contracts[0]
+	ui.now_override = end
+	await frames()
+	check(int(contract.seconds) == 15 and maps.sheet_content.find_child("EventChip", true, false) != null
+		and not maps.board.markers["tide_pier"].boosted, "only the started job retains its Halloween terms")
+	check(ui.home.icons["calendar"].day == 2 and ui.wallpaper.season.is_empty(), "midnight updates date and wallpaper")
+
+	# The next Saturday event starts while its contact's chat is open.
+	ui.now_override = Time.get_unix_time_from_datetime_string("2026-12-12T09:59:59")
+	ui.follow("messages:rosa")
+	await frames()
+	var links_before: int = messages.link_buttons.size()
+	ui.now_override += 1
+	await frames()
+	check(messages.link_buttons.size() == links_before + 1 and Messenger.unread(ui.state, "rosa") == 0,
+		"a timed text appears and is read in the open chat")
+	check(ui.home.icons["messages"].badge == Messenger.unread(ui.state), "the unread badge agrees with the chat")
+	ui.open_app("calendar")
+	await frames()
+	var first_card: String = ui.apps["calendar"].cards[0].name
+	ui.now_override += 10 * 3600
+	await frames()
+	check(first_card != ui.apps["calendar"].cards[0].name and not ui.home.icons["calendar"].dot,
+		"Calendar drops the expired event while open")
 
 	# Starting over.
 	ui.reset_progress()

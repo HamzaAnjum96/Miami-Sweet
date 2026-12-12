@@ -62,6 +62,7 @@ var _wallet_tween: Tween
 var _last_second := -1
 var _announced: Dictionary = {}
 var _next_tick := 0
+var _next_calendar_change := 0
 
 
 func _ready() -> void:
@@ -135,6 +136,13 @@ func refresh() -> void:
 	if not (_wallet_tween and _wallet_tween.is_running()):
 		_shown_cash = state.cash
 		_status_wallet.text = StreetStyle.money(state.cash)
+	# Refresh offers and the launcher at boundaries, without rebuilding controls
+	# every second. Also wake at local midnight and when the preview strip opens.
+	_next_calendar_change = t + EventCalendar.DAY - posmod(t + calendar.utc_offset, EventCalendar.DAY)
+	for occ in calendar.occurrences(t, HomeScreen.PREVIEW + EventCalendar.DAY):
+		for boundary: int in [int(occ.start) - HomeScreen.PREVIEW, int(occ.start), int(occ.end)]:
+			if boundary > t:
+				_next_calendar_change = mini(_next_calendar_change, boundary)
 	var on := calendar.active(t)
 	wallpaper.season = str(on[0].event.id) if not on.is_empty() and state.flags.get("done:tut_sale", false) else ""
 	home.refresh(t)
@@ -257,7 +265,7 @@ func next_step(t: int) -> Dictionary:
 	for deal in state.contracts:
 		if t >= int(deal.due):
 			var job: Job = catalog.get(deal.job)
-			return {"text": "Collect %s" % (job.title if job else "your job"), "link": "maps:" + str(deal.place),
+			return {"text": "Collect %s" % (job.title if job else "your job"), "link": "maps:%s:%s" % [deal.place, deal.job],
 				"place": str(deal.place)}
 	var step := tutorial_step()
 	if step >= 0:
@@ -270,7 +278,7 @@ func next_step(t: int) -> Dictionary:
 		var deal: Dictionary = state.contracts[0]
 		var job: Job = catalog.get(deal.job)
 		return {"text": "%s · ready in %s" % [job.title if job else "Job", Ledger.duration(maxi(0, int(deal.due) - t))],
-			"link": "maps:" + str(deal.place), "place": str(deal.place)}
+			"link": "maps:%s:%s" % [deal.place, deal.job], "place": str(deal.place)}
 	var best_sale := ""
 	var best_pickup := ""
 	for job: Job in catalog.values():
@@ -292,8 +300,16 @@ func next_step(t: int) -> Dictionary:
 # ------------------------------------------------------------------ playing
 
 ## Starts a job from any app. Returns "" or why not.
-func start_job(id: String) -> String:
+func start_job(id: String, offer: Dictionary = {}) -> String:
 	var t := now()
+	# A tap can beat the next process frame when an event ends or the app resumes.
+	if not offer.is_empty():
+		state.clock = t
+		var job: Job = catalog[id]
+		var current_offer := job.quote(state)
+		for field in ["cost", "reward", "seconds", "odds"]:
+			if offer[field] != current_offer[field]:
+				return "Offer changed. Check the new terms and tap again."
 	var why := runner.start(id, t)
 	if not why.is_empty():
 		return why
@@ -334,24 +350,31 @@ func _process(_delta: float) -> void:
 	var t := now()
 	if t == _last_second:
 		return
+	var calendar_changed := t < _last_second or t >= _next_calendar_change
 	_last_second = t
+	state.clock = t
 	_status_time.text = _clock_text(t)
 	var newly_ready := false
 	for deal in state.contracts:
-		if t >= int(deal.due) and not _announced.has(deal.uid):
+		if t < int(deal.due):
+			_announced.erase(deal.uid)
+		elif not _announced.has(deal.uid):
 			_announced[deal.uid] = true
 			newly_ready = true
 			events.job_ready.emit(deal)
 			var job: Job = catalog.get(deal.job)
 			var place: PlaceDef = apps["maps"].board.city.place(deal.place)
 			if job and place and int(deal.due) > t - 3:
-				banner("MAPS", "%s is ready to collect at %s." % [job.title, place.title], "maps:" + str(deal.place))
-	if t >= _next_tick:
+				banner("MAPS", "%s is ready to collect at %s." % [job.title, place.title], "maps:%s:%s" % [deal.place, deal.job])
+	if calendar_changed or t >= _next_tick:
 		_next_tick = t + 20
 		runner.tick(t)
-	if newly_ready:
+	if newly_ready or calendar_changed:
 		refresh()
-	elif current != "home":
+	elif current == "home":
+		if not state.contracts.is_empty():
+			home.update_step(t)
+	else:
 		apps[current].tick(t)
 
 
@@ -572,8 +595,12 @@ func _on_texts(texts: Array) -> void:
 	home.refresh(now())
 	var last: Dictionary = texts[-1]
 	var who: ContactDef = Messenger.shared().contacts.get(last.contact)
-	if current == "messages" and apps["messages"].thread == last.contact:
-		return
+	if current == "messages":
+		var chat: PhoneApp = apps["messages"]
+		if chat.thread.is_empty() or Messenger.unread(state, chat.thread) > 0:
+			chat.refresh(now())
+		if chat.thread == last.contact:
+			return
 	banner(who.title if who else "Messages", last.text, "messages:" + str(last.contact),
 		who.color if who else StreetStyle.PINK, who.title.left(1) if who else "")
 

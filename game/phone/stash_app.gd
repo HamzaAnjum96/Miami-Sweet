@@ -6,6 +6,7 @@ var grid: InventoryGrid
 ## Perk id -> its Learn button.
 var perk_buttons: Dictionary = {}
 var _content: VBoxContainer
+var job_buttons: Dictionary = {}
 
 
 func build() -> void:
@@ -15,6 +16,7 @@ func build() -> void:
 func refresh(now: int) -> void:
 	StreetStyle.clear(_content)
 	perk_buttons.clear()
+	job_buttons.clear()
 	var state: GameState = phone.state
 	var inv := state.inventory
 	var width := text_width()
@@ -79,16 +81,24 @@ func refresh(now: int) -> void:
 	if not state.contracts.is_empty():
 		_content.add_child(StreetStyle.kicker("ON THE JOB", StreetStyle.CORAL, 14))
 		for deal in state.contracts:
-			var job: Job = phone.catalog.get(deal.job)
-			var left := int(deal.due) - now
-			var b := StreetStyle.button("%s  ·  %s" % [job.title if job else str(deal.job),
-				"ready" if left <= 0 else Ledger.duration(left)], StreetStyle.SURFACE, StreetStyle.PAPER)
-			var place: String = deal.place
-			b.pressed.connect(func() -> void: phone.follow("maps:" + place))
+			var b := StreetStyle.button("", StreetStyle.SURFACE, StreetStyle.PAPER)
+			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			var link := "maps:%s:%s" % [deal.place, deal.job]
+			b.pressed.connect(func() -> void: phone.follow(link))
+			job_buttons[deal.uid] = b
 			_content.add_child(b)
+		tick(now)
 	_content.add_child(StreetStyle.kicker("LAST RECEIPT", StreetStyle.CORAL, 14))
 	var receipt := "Your first job starts at the Night Window." if state.receipt.is_empty() else state.receipt
 	_content.add_child(StreetStyle.wrap(StreetStyle.label(receipt, 15), width))
+
+
+func tick(now: int) -> void:
+	for deal in phone.state.contracts:
+		var job: Job = phone.catalog.get(deal.job)
+		var left := int(deal.due) - now
+		job_buttons[deal.uid].text = "%s  ·  %s" % [job.title if job else str(deal.job),
+			"ready" if left <= 0 else Ledger.duration(left)]
 
 
 ## Shapes as well as colour: a filled block, a dashed block on its way, an
