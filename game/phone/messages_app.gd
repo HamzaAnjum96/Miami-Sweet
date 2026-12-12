@@ -21,7 +21,7 @@ func build() -> void:
 	_header_avatar = Painted.new(func(ci: Control) -> void:
 		var who: ContactDef = Messenger.shared().contacts.get(thread)
 		if who:
-			_disc(ci, who.color, who.title.left(1), 30.0), Vector2(32, 32))
+			_face(ci, who, 32.0), Vector2(32, 32))
 	_header_avatar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(_header_avatar)
 	header.move_child(_header_avatar, 1)
@@ -83,7 +83,7 @@ func _list(now: int) -> void:
 		line.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_child(StreetStyle.margin(line, 10, 0, 12, 0))
 		line.get_parent().set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		line.add_child(avatar(who, 44))
+		line.add_child(avatar(who, 48))
 		var words := StreetStyle.column(0)
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		words.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -162,9 +162,18 @@ func stamp(at: int, now: int) -> String:
 
 
 static func avatar(who: ContactDef, side: float) -> Control:
-	var tint := who.color if who else StreetStyle.MUTED
-	var initial := who.title.left(1) if who else "?"
-	return Painted.new(func(ci: Control) -> void: _disc(ci, tint, initial, side), Vector2(side, side))
+	return Painted.new(func(ci: Control) -> void: _face(ci, who, side), Vector2(side, side))
+
+
+## A contact's portrait at a whole-number scale, or their colour and initial
+## when there is no portrait.
+static func _face(ci: Control, who: ContactDef, side: float) -> void:
+	var tex: Texture2D = StreetStyle.PORTRAITS.get(who.id) if who else null
+	if tex == null:
+		_disc(ci, who.color if who else StreetStyle.MUTED, who.title.left(1) if who else "?", side)
+		return
+	var drawn := tex.get_size() * maxf(1.0, floorf(side / tex.get_size().x))
+	ci.draw_texture_rect(tex, Rect2(((ci.size - drawn) * 0.5).floor(), drawn), false)
 
 
 ## A contact's round avatar: their colour and initial.

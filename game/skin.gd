@@ -72,6 +72,12 @@ const PROPERTY_PICTURES := {
 	"body_shop": preload("res://assets/pixel/property_body_shop.png"),
 	"warehouse": preload("res://assets/pixel/property_warehouse.png"),
 }
+## Contact portraits, 16 x 16, drawn in tools/portraits.py.
+const PORTRAITS := {
+	"lio": preload("res://assets/pixel/portrait_lio.png"), "dina": preload("res://assets/pixel/portrait_dina.png"),
+	"marco": preload("res://assets/pixel/portrait_marco.png"), "nico": preload("res://assets/pixel/portrait_nico.png"),
+	"rosa": preload("res://assets/pixel/portrait_rosa.png"), "sunset": preload("res://assets/pixel/portrait_sunset.png"),
+}
 ## Art pixels are drawn this many screen units wide.
 const ART_SCALE := 2
 

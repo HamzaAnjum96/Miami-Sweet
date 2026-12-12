@@ -16,6 +16,7 @@ from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pixel_kit import Art, bezier, mix, rgba, seeded  # noqa: E402
 from app_icons import TILES  # noqa: E402
+from portraits import PORTRAITS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets" / "pixel"
@@ -345,6 +346,30 @@ def traced(name):
 ICONS = {"app_" + name: traced(name) for name in ("maps", "messages", "estate", "stash", "calendar", "settings")}
 
 
+# ---------------------------------------------------------------- portraits
+DISC = [6, 10, 12, 14, 14, 16, 16, 16, 16, 16, 16, 14, 14, 12, 10, 6]
+
+
+def portrait(data) -> Art:
+    """A contact's bust in a round frame with a dark rim, 16 x 16."""
+    mask = np.zeros((16, 16), bool)
+    for y, w in enumerate(DISC):
+        mask[y, (16 - w) // 2:(16 - w) // 2 + w] = True
+    art = Art(16, 16)
+    art.apply(mask, data["background"])
+    shade = mask.copy()
+    shade[:11, :] = False
+    art.apply(shade, mix(data["background"], "#000000", 0.12))
+    bust = Art(16, 16)
+    bust.sprite(0, 0, data["rows"], data["palette"])
+    lit = bust.mask_of() & mask
+    art.a[lit] = bust.a[lit]
+    padded = np.pad(mask, 1)
+    inside = padded[:-2, 1:-1] & padded[2:, 1:-1] & padded[1:-1, :-2] & padded[1:-1, 2:]
+    art.apply(mask & ~inside, "#201632")
+    return art
+
+
 # ---------------------------------------------------------- property scenes
 PICTURE_W = 200
 PICTURE_H = 50
@@ -555,7 +580,9 @@ def main() -> None:
         fn().save(OUT / f"{name}.png")
     for name, (painter, seed) in PROPERTIES.items():
         property_picture(painter, seed).save(OUT / f"{name}.png")
-    print("Wrote wallpaper, %d icons and %d property pictures to %s" % (len(ICONS), len(PROPERTIES), OUT.relative_to(ROOT)))
+    for name, data in PORTRAITS.items():
+        portrait(data).save(OUT / f"portrait_{name}.png")
+    print("Wrote wallpaper, %d icons, %d property pictures and %d portraits to %s" % (len(ICONS), len(PROPERTIES), len(PORTRAITS), OUT.relative_to(ROOT)))
     if "--preview" in sys.argv:
         preview(back, front)
 

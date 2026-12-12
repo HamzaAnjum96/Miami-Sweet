@@ -58,6 +58,7 @@ var _banner_tween: Tween
 var _banner_badge: Painted
 var _banner_tint := Color.WHITE
 var _banner_initial := ""
+var _banner_face: Texture2D
 var _shown_cash := 0
 var _wallet_tween: Tween
 var _last_second := -1
@@ -448,6 +449,9 @@ func _build_banner() -> void:
 	_banner.add_child(StreetStyle.margin(row, 10, 8, 12, 8))
 	_banner_badge = Painted.new(func(ci: Control) -> void:
 		var c := (ci.size * 0.5).floor()
+		if _banner_face:
+			ci.draw_texture_rect(_banner_face, Rect2(c - Vector2(16, 16), Vector2(32, 32)), false)
+			return
 		PinLayer.disc(ci, c, 15, _banner_tint)
 		if _banner_initial.is_empty():
 			ci.draw_texture_rect(StreetStyle.ICONS["check"], Rect2(c - Vector2(7, 6), Vector2(14, 12)), false, StreetStyle.INK)
@@ -475,12 +479,13 @@ func _build_banner() -> void:
 
 
 ## A notification sliding down from the top. Tap it to follow its link.
-func banner(title: String, body: String, link := "", tint: Color = StreetStyle.MINT, initial := "") -> void:
+func banner(title: String, body: String, link := "", tint: Color = StreetStyle.MINT, initial := "", face: Texture2D = null) -> void:
 	banner_text = body
 	if not settings.banners:
 		return
 	_banner_tint = tint
 	_banner_initial = initial
+	_banner_face = face
 	_banner_badge.queue_redraw()
 	_banner_title.text = title.to_upper()
 	_banner_body.text = body
@@ -594,7 +599,8 @@ func _on_texts(texts: Array) -> void:
 	if current == "messages" and apps["messages"].thread == last.contact:
 		return
 	banner(who.title if who else "Messages", last.text, "messages:" + str(last.contact),
-		who.color if who else StreetStyle.PINK, who.title.left(1) if who else "")
+		who.color if who else StreetStyle.PINK, who.title.left(1) if who else "",
+		StreetStyle.PORTRAITS.get(who.id) if who else null)
 
 
 # ---------------------------------------------------------------- settings
