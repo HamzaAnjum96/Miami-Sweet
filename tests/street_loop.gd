@@ -202,6 +202,26 @@ func _run() -> void:
 	estate.buy_buttons["buy_stash_flat"].pressed.emit()
 	await frames()
 	check(ui.state.owns_def("stash_flat"), "collecting the keys gives you the flat")
+	ui.follow("maps:stash_flat:split_flat")
+	await frames()
+	var slots = maps.sheet_content.get_node_or_null("DenSlots")
+	check(slots != null and slots.text == "Den slots  ·  0 busy  ·  1 free", "owned den shows its free slot")
+	ui.state.stock["brick"] = 1
+	check(ui.start_job("split_flat").is_empty(), "den work starts in the flat")
+	await frames()
+	slots = maps.sheet_content.get_node_or_null("DenSlots")
+	check(slots != null and slots.text == "Den slots  ·  1 busy  ·  0 free", "running job occupies the den slot")
+	ui.now_override += int(ui.catalog["split_flat"].seconds)
+	check(not ui.collect(ui.state.contracts[0].uid).is_empty(), "collect the split to release the den slot")
+	ui.state.stock["baggie"] = 0
+	ui.state.rep = GameState.LEVELS[4]
+	ui.follow("maps:sunset_motors:buy_car")
+	await frames()
+	check(maps.route_button != null, "the car offers a route when you need a garage")
+	if maps.route_button:
+		maps.route_button.pressed.emit()
+		await frames()
+		check(ui.current == "estate" and estate.highlight == "buy_lockup", "car route opens the garage listing")
 
 	# Calendar and settings.
 	ui.follow("calendar")
@@ -307,6 +327,7 @@ func _run() -> void:
 	# Maps has laid out its sheet or computed the camera's zoom.
 	ui.state.cash = 25000
 	ui.state.rep = 3600
+	ui.state.revision += 1
 	check(ui.store.save(ui.state), "the progressed phone fixture saves")
 	ui.queue_free()
 	await frames()

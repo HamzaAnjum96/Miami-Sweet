@@ -19,6 +19,7 @@ id = "macarthur"
 title = "MacArthur Causeway"
 path = PackedVector2Array(400, 965, 430, 978, 490, 986, 560, 1018, 640, 1053, 700, 1080, 764, 1112)
 unlock_level = 5
+requires_car = true
 
 [sub_resource type="Resource" id="Resource_mle3u"]
 script = ExtResource("1_pfp3r")

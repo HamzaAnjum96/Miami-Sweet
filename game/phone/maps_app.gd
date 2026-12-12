@@ -215,6 +215,7 @@ func _show_pins(now: int) -> void:
 			if not boosted.has(job.place) and job.lock(state).is_empty() and not cal.boost(job, state).is_empty():
 				boosted[job.place] = true
 	board.suggested = phone.next_step(now).place
+	board.view.has_car = state.owns_vehicle("car")
 	board.show_state(states, progress, selected, state.level(), related, boosted)
 
 
@@ -295,6 +296,12 @@ func _lead(row: Dictionary, place: PlaceDef, count: int, now: int, width: float)
 	var district: DistrictDef = board.city.district(place.district)
 	where.add_child(StreetStyle.label("%s  ·  %s" % [place.title, district.title if district else ""], 13, StreetStyle.PAPER))
 	sheet_content.add_child(where)
+	var den_slots := state.capacity(Job.Slot.DEN, place.id)
+	if den_slots > 0:
+		var busy := state.used(Job.Slot.DEN, place.id)
+		var slots := StreetStyle.label("Den slots  ·  %d busy  ·  %d free" % [busy, maxi(0, den_slots - busy)], 13, StreetStyle.MUTED)
+		slots.name = "DenSlots"
+		sheet_content.add_child(slots)
 	if status == JobBoard.Status.LOCKED:
 		sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(_locked_line(str(row.reason)), 13, StreetStyle.MUTED), width))
 		_actions(row, now)
@@ -535,10 +542,10 @@ func _route(job: Job, reason: String) -> Dictionary:
 	var state: GameState = phone.state
 	var catalog: Dictionary = phone.catalog
 	var city: CityData = board.city
-	if reason == "Own this den first" or reason == "Needs a free garage bay" or reason.begins_with("Needs a garage"):
-		for other: Job in catalog.values():
-			if other is AcquireJob and (other.place == job.place or reason != "Own this den first") \
-					and (other as AcquireJob).asset.kind != AssetDef.Kind.VEHICLE and other.lock(state).is_empty():
+	if reason == "Own this den first" or reason == "Needs a free garage bay" or reason == "Needs a garage":
+		for other: AcquireJob in phone.apps["estate"].listings():
+			var matches := other.place == job.place if reason == "Own this den first" else other.asset.kind == AssetDef.Kind.GARAGE
+			if matches and other.lock(state).is_empty():
 				return {"label": "View listing in Real Estate", "link": "estate:" + other.id}
 		return {}
 	if reason.begins_with("Needs a ") or reason.begins_with("Your "):

@@ -29,6 +29,12 @@ const ROUTES := [
 		level = value
 		if is_instance_valid(_veil):
 			_veil.queue_redraw()
+var has_car := false:
+	set(value):
+		if value != has_car:
+			has_car = value
+			if is_instance_valid(_veil):
+				_veil.queue_redraw()
 ## Stills the water and the boats (Settings > Reduce motion).
 var reduce_motion := false:
 	set(value):
@@ -123,7 +129,7 @@ func _paint_veil(ci: CanvasItem) -> void:
 			uvs.append(p / 4.0)
 		ci.draw_colored_polygon(poly, HATCH, uvs, _hatch)
 	for bridge in city.causeways:
-		if bridge.unlock_level > level and bridge.path.size() > 1:
+		if not bridge.is_open(level, has_car) and bridge.path.size() > 1:
 			_gate(ci, bridge.path[0], bridge.path[1])
 
 
