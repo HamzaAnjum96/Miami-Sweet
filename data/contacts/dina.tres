@@ -2,9 +2,12 @@
 
 [ext_resource type="Script" path="res://game/messages/contact_def.gd" id="1_q2q1f"]
 
+[ext_resource type="Texture2D" path="res://assets/pixel/portraits/dina.png" id="portrait"]
+
 [resource]
 script = ExtResource("1_q2q1f")
 id = "dina"
 title = "Dina Reyes"
 role = "Real estate"
 color = Color(0.52156866, 0.9019608, 0.8039216, 1)
+portrait = ExtResource("portrait")

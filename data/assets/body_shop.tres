@@ -2,9 +2,12 @@
 
 [ext_resource type="Script" path="res://game/jobs/asset_def.gd" id="1_08i2f"]
 
+[ext_resource type="Texture2D" path="res://assets/pixel/listings/body_shop.png" id="listing"]
+
 [resource]
 script = ExtResource("1_08i2f")
 id = "body_shop"
 title = "Body Shop"
 kind = 1
 capacity = 3
+listing_art = ExtResource("listing")

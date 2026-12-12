@@ -2,9 +2,12 @@
 
 [ext_resource type="Script" path="res://game/messages/contact_def.gd" id="1_itae3"]
 
+[ext_resource type="Texture2D" path="res://assets/pixel/portraits/sunset.png" id="portrait"]
+
 [resource]
 script = ExtResource("1_itae3")
 id = "sunset"
 title = "Sunset Motors"
 role = "Cars"
 color = Color(0.9843137, 0.49019608, 0.6392157, 1)
+portrait = ExtResource("portrait")

@@ -2,8 +2,11 @@
 
 [ext_resource type="Script" path="res://game/messages/contact_def.gd" id="1_sby82"]
 
+[ext_resource type="Texture2D" path="res://assets/pixel/portraits/lio.png" id="portrait"]
+
 [resource]
 script = ExtResource("1_sby82")
 id = "lio"
 title = "Lio"
 role = "Fixer"
+portrait = ExtResource("portrait")

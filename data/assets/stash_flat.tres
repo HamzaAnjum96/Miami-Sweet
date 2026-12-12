@@ -2,8 +2,11 @@
 
 [ext_resource type="Script" path="res://game/jobs/asset_def.gd" id="1_7ymqa"]
 
+[ext_resource type="Texture2D" path="res://assets/pixel/listings/stash_flat.png" id="listing"]
+
 [resource]
 script = ExtResource("1_7ymqa")
 id = "stash_flat"
 title = "Stash Flat"
 inventory_rows = 1
+listing_art = ExtResource("listing")

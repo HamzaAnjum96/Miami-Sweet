@@ -2,8 +2,11 @@
 
 [ext_resource type="Script" path="res://game/jobs/asset_def.gd" id="1_h2fy7"]
 
+[ext_resource type="Texture2D" path="res://assets/pixel/listings/lockup.png" id="listing"]
+
 [resource]
 script = ExtResource("1_h2fy7")
 id = "lockup"
 title = "Lock-up"
 kind = 1
+listing_art = ExtResource("listing")

@@ -2,9 +2,12 @@
 
 [ext_resource type="Script" path="res://game/messages/contact_def.gd" id="1_bxok2"]
 
+[ext_resource type="Texture2D" path="res://assets/pixel/portraits/rosa.png" id="portrait"]
+
 [resource]
 script = ExtResource("1_bxok2")
 id = "rosa"
 title = "Tía Rosa"
 role = "Bake sales"
 color = Color(0.9647059, 0.69803923, 0.41960785, 1)
+portrait = ExtResource("portrait")

@@ -6,6 +6,7 @@ enum Kind { DEN, GARAGE, VEHICLE }
 
 @export var id := ""
 @export var title := ""
+@export var listing_art: Texture2D
 @export var kind: Kind = Kind.DEN
 ## Dens: jobs at once. Garages: vehicles stored. Vehicles: unused.
 @export var capacity := 1

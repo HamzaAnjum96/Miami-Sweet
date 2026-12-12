@@ -21,7 +21,8 @@ func build() -> void:
 	_header_avatar = Painted.new(func(ci: Control) -> void:
 		var who: ContactDef = Messenger.shared().contacts.get(thread)
 		if who:
-			_disc(ci, who.color, who.title.left(1), 36.0), Vector2(40, 40))
+			_paint_avatar(ci, who, 36.0), Vector2(40, 40))
+	_header_avatar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_header_avatar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(_header_avatar)
 	header.move_child(_header_avatar, 1)
@@ -163,14 +164,20 @@ func stamp(at: int, now: int) -> String:
 
 
 static func avatar(who: ContactDef, side: float) -> Control:
+	var art := Painted.new(func(ci: Control) -> void: _paint_avatar(ci, who, side), Vector2(side, side))
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	return art
+
+
+static func _paint_avatar(ci: Control, who: ContactDef, side: float) -> void:
+	var c := ci.size * 0.5
+	if who and who.portrait:
+		var native := who.portrait.get_size()
+		var pixels := native * maxf(1.0, floorf(side / maxf(native.x, native.y)))
+		ci.draw_texture_rect(who.portrait, Rect2((c - pixels * 0.5).round(), pixels), false)
+		return
 	var tint := who.color if who else StreetStyle.MUTED
 	var initial := who.title.left(1) if who else "?"
-	return Painted.new(func(ci: Control) -> void: _disc(ci, tint, initial, side), Vector2(side, side))
-
-
-## A contact's round avatar: their colour and initial.
-static func _disc(ci: Control, tint: Color, initial: String, side: float) -> void:
-	var c := ci.size * 0.5
 	ci.draw_circle(c, side * 0.5, tint, true, -1.0, true)
 	var font := StreetStyle.DISPLAY
 	var w := font.get_string_size(initial, HORIZONTAL_ALIGNMENT_LEFT, -1, int(side * 0.5)).x

@@ -2,9 +2,12 @@
 
 [ext_resource type="Script" path="res://game/messages/contact_def.gd" id="1_hw5xw"]
 
+[ext_resource type="Texture2D" path="res://assets/pixel/portraits/marco.png" id="portrait"]
+
 [resource]
 script = ExtResource("1_hw5xw")
 id = "marco"
 title = "Marco"
 role = "Bricks, Dodge Island"
 color = Color(1, 0.8352941, 0.6156863, 1)
+portrait = ExtResource("portrait")

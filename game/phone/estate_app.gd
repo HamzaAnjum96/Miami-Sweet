@@ -148,40 +148,21 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 	return card
 
 
-## A little drawing of the property: a block of flats for a den, a roller
-## door for a garage, against an evening sky.
+## Draws the listing at an integer scale so the artwork stays sharp.
 func _art(asset: AssetDef, chosen: bool) -> Control:
-	var is_den := asset.kind == AssetDef.Kind.DEN
-	var tall := asset.capacity
-	return Painted.new(func(ci: Control) -> void:
-		var w := ci.size.x
-		var h := ci.size.y
-		ci.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, h), Vector2(0, h)]),
-			PackedColorArray([Color("#3a2352"), Color("#3a2352"), Color("#c4567a"), Color("#c4567a")]))
-		ci.draw_circle(Vector2(w * 0.8, h * 0.62), h * 0.22, Color("#ffb07a", 0.85), true, -1.0, true)
-		ci.draw_rect(Rect2(0, h * 0.86, w, h * 0.14), Color("#1b1430"))
-		if is_den:
-			var bw := w * (0.26 + 0.05 * tall)
-			var bh := h * (0.42 + 0.1 * tall)
-			var x := w * 0.14
-			ci.draw_rect(Rect2(x, h * 0.86 - bh, bw, bh), Color("#241c35"))
-			for row in floori(bh / 14.0):
-				for col in floori(bw / 14.0):
-					var lit := (row * 3 + col * 5) % 4 != 0
-					ci.draw_rect(Rect2(x + 6 + col * 14, h * 0.86 - bh + 7 + row * 14, 6, 6),
-						Color("#ffd59d", 0.9) if lit else Color("#3a2d52"))
-		else:
-			var gw := w * 0.42
-			var x := w * 0.12
-			ci.draw_rect(Rect2(x, h * 0.36, gw, h * 0.5), Color("#241c35"))
-			for k in tall:
-				var door := Rect2(x + 8 + k * (gw - 16) / tall, h * 0.5, (gw - 16) / tall - 6, h * 0.36)
-				ci.draw_rect(door, Color("#3a2d52"))
-				for s in 5:
-					ci.draw_line(Vector2(door.position.x, door.position.y + 6 + s * 7), Vector2(door.end.x, door.position.y + 6 + s * 7), Color("#57465f"), 1.0)
+	var art := Painted.new(func(ci: Control) -> void:
+		ci.draw_rect(Rect2(Vector2.ZERO, ci.size), Color("#211932"))
+		if asset.listing_art:
+			var native := asset.listing_art.get_size()
+			var step := maxf(1.0, floorf(minf(ci.size.x / native.x, ci.size.y / native.y)))
+			var extent := native * step
+			ci.draw_texture_rect(asset.listing_art, Rect2(((ci.size - extent) * 0.5).round(), extent), false)
 		if chosen:
 			var tag := "FROM MAPS"
-			var f := StreetStyle.DISPLAY
-			var tw := f.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-			ci.draw_rect(Rect2(w - tw - 22, 10, tw + 14, 22), StreetStyle.CORAL)
-			ci.draw_string(f, Vector2(w - tw - 15, 26), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, StreetStyle.INK), Vector2(0, 104))
+			var font := StreetStyle.DISPLAY
+			var width := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+			ci.draw_rect(Rect2(ci.size.x - width - 22, 10, width + 14, 22), StreetStyle.CORAL)
+			ci.draw_string(font, Vector2(ci.size.x - width - 15, 26), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 13,
+				StreetStyle.INK), Vector2(0, 104))
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	return art
