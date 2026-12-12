@@ -137,11 +137,22 @@ def locate_control(kind, colour=CORAL):
 def app_tile(colour):
     """The centre of a home-screen app tile whose fill is this colour: a
     roughly square region around the tile's picture, unlike text or a wide
-    button. Tiles are 64 units, 128 px on the 2x emulator screen."""
+    button. Tiles are 64 units, 128 px on the 2x emulator screen. A tile's
+    picture can split its fill into pieces, so pieces that touch the same
+    tile are joined first."""
     img = screenshot()
+    groups = []
     for area, x1, y1, x2, y2 in sorted(colour_boxes(img, colour), reverse=True):
+        for g in groups:
+            if x1 < g[3] + 24 and x2 > g[1] - 24 and y1 < g[4] + 24 and y2 > g[2] - 24:
+                g[0] += area
+                g[1], g[2], g[3], g[4] = min(g[1], x1), min(g[2], y1), max(g[3], x2), max(g[4], y2)
+                break
+        else:
+            groups.append([area, x1, y1, x2, y2])
+    for area, x1, y1, x2, y2 in sorted(groups, reverse=True):
         w, h = x2 - x1, y2 - y1
-        if 80 <= w <= 150 and 0.75 <= w / h <= 1.4 and area * 4 > 0.3 * w * h:
+        if 80 <= w <= 150 and 0.75 <= w / h <= 1.4 and area * 4 > 0.15 * w * h:
             return (x1+x2)//2, (y1+y2)//2
     return None
 
