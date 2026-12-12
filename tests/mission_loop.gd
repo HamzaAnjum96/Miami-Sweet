@@ -177,8 +177,13 @@ func _phone_link(folder: String) -> void:
 		var maps = ui.apps["maps"]
 		check(ui.current == "maps" and maps.selected == moved.place and maps.focus_job == moved.id,
 			"tapping a stale text opens the exact moved step")
-		var progress: Label = maps.sheet_content.get_node_or_null("MissionProgress")
+		var progress: Label = maps.sheet_content.find_child("MissionProgress", true, false)
 		check(progress != null and progress.text == "The Sample Run  ·  2/3", "the actual job sheet shows mission progress")
+		var quote: Control = maps.sheet_content.get_node_or_null("JobQuote")
+		var brief: Label = maps.sheet_content.get_node_or_null("MissionBrief")
+		check(quote != null and brief != null and quote.get_index() < brief.get_index()
+			and quote.get_global_rect().end.y <= maps.sheet_scroll.get_global_rect().end.y + 1.0,
+			"the full deal terms fit before the longer description on the compact mission card")
 		var action: Button = maps.action_button
 		check(action != null and action.get_global_rect().end.x <= 320.0 and action.get_global_rect().end.y <= 568.0,
 			"the mission action fits on the compact phone")

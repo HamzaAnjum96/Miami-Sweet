@@ -284,7 +284,15 @@ func _lead(row: Dictionary, place: PlaceDef, count: int, now: int, width: float)
 	top.add_child(kicker)
 	var count_text := "%02d / 03" % (step + 1) if step >= 0 and job.id in TUTORIAL else \
 		("%d JOBS HERE" % count if count > 1 else "")
-	top.add_child(StreetStyle.kicker(count_text, StreetStyle.MUTED, 12))
+	if job.mission:
+		var mission := job.mission
+		var stage_number := mission.step_index(job.id) + 1
+		var status_text := "Repeatable" if job.id == mission.follow_up else "%d/%d" % [stage_number, mission.steps.size()]
+		var progress := StreetStyle.label("%s  ·  %s" % [mission.title, status_text], 12, StreetStyle.GOLD)
+		progress.name = "MissionProgress"
+		top.add_child(progress)
+	else:
+		top.add_child(StreetStyle.kicker(count_text, StreetStyle.MUTED, 12))
 	var title := StreetStyle.label(job.title, 20, StreetStyle.MUTED if status == JobBoard.Status.LOCKED else StreetStyle.PAPER, StreetStyle.DISPLAY)
 	sheet_content.add_child(StreetStyle.wrap(title, width))
 	var where := StreetStyle.row(6)
@@ -294,15 +302,10 @@ func _lead(row: Dictionary, place: PlaceDef, count: int, now: int, width: float)
 	var district: DistrictDef = board.city.district(place.district)
 	where.add_child(StreetStyle.label("%s  ·  %s" % [place.title, district.title if district else ""], 16, StreetStyle.PAPER))
 	sheet_content.add_child(where)
-	if job.mission:
-		var mission := job.mission
-		var stage_number := mission.step_index(job.id) + 1
-		var status_text := "Repeatable" if job.id == mission.follow_up else "%d/%d" % [stage_number, mission.steps.size()]
-		var progress := StreetStyle.label("%s  ·  %s" % [mission.title, status_text], 13, StreetStyle.GOLD)
-		progress.name = "MissionProgress"
-		sheet_content.add_child(StreetStyle.wrap(progress, width))
-		if not job.blurb.is_empty():
-			sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(job.blurb, 13, StreetStyle.MUTED), width))
+	var mission_brief: Label
+	if job.mission and not job.blurb.is_empty():
+		mission_brief = StreetStyle.wrap(StreetStyle.label(job.blurb, 13, StreetStyle.MUTED), width)
+		mission_brief.name = "MissionBrief"
 	var den_slots := state.capacity(Job.Slot.DEN, place.id)
 	if den_slots > 0:
 		var busy := state.used(Job.Slot.DEN, place.id)
@@ -311,12 +314,16 @@ func _lead(row: Dictionary, place: PlaceDef, count: int, now: int, width: float)
 		sheet_content.add_child(slots)
 	if status == JobBoard.Status.LOCKED:
 		sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(_locked_line(str(row.reason)), 13, StreetStyle.MUTED), width))
+		if mission_brief:
+			sheet_content.add_child(mission_brief)
 		_actions(row, now)
 		return
 	if job.mission == null and status == JobBoard.Status.AVAILABLE and not job.blurb.is_empty():
 		sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(job.blurb, 13, StreetStyle.MUTED), width))
 	var deal: Dictionary = row.contract if row.has("contract") else job.quote(state)
-	sheet_content.add_child(_facts(deal, job, width))
+	var quote := _facts(deal, job, width)
+	quote.name = "JobQuote"
+	sheet_content.add_child(quote)
 	if deal.has("events"):
 		sheet_content.add_child(_event_chip(deal))
 	if job is StreetJob:
@@ -328,6 +335,8 @@ func _lead(row: Dictionary, place: PlaceDef, count: int, now: int, width: float)
 		_running(deal, now)
 	elif status == JobBoard.Status.BLOCKED:
 		sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(_why(str(row.reason)), 13, StreetStyle.CORAL), width))
+	if mission_brief:
+		sheet_content.add_child(mission_brief)
 	_actions(row, now, deal)
 
 
