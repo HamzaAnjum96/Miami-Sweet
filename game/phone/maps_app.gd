@@ -556,11 +556,18 @@ func _route(job: Job, reason: String) -> Dictionary:
 			if matches and other.lock(state).is_empty():
 				return {"label": "View listing in Real Estate", "link": "estate:" + other.id}
 		return {}
-	if reason.begins_with("Needs a ") or reason.begins_with("Your "):
-		var vehicle := job.vehicle
+	var vehicle := job.vehicle
+	if not vehicle.is_empty() and reason == "Needs a %s" % vehicle:
 		for other: Job in catalog.values():
-			if other is AcquireJob and (other as AcquireJob).asset.vehicle_type == vehicle and other.lock(state).is_empty():
-				return {"label": "Buy a %s at %s" % [vehicle, city.place(other.place).title], "link": "maps:" + other.place}
+			if other is AcquireJob and (other as AcquireJob).asset.vehicle_type == vehicle and state.level() >= other.min_level:
+				return {"label": "Find a %s at %s" % [vehicle, city.place(other.place).title],
+					"link": "maps:%s:%s" % [other.place, other.id]}
+		return {}
+	if not vehicle.is_empty() and reason == "Your %s is out on a job" % vehicle:
+		for deal in state.contracts:
+			var active: Job = catalog.get(deal.job)
+			if active and active.vehicle == vehicle and not str(deal.vehicle).is_empty():
+				return {"label": "Go to your %s" % vehicle, "link": "maps:%s:%s" % [deal.place, deal.job]}
 		return {}
 	if reason.begins_with("No room"):
 		return {"label": "Make room in Stash", "link": "stash"}

@@ -101,6 +101,8 @@ func lock(state: GameState) -> Dictionary:
 
 ## Can it start right now? "" means go.
 func blocked_reason(state: GameState) -> String:
+	if once and state.contracts.any(func(deal: Dictionary) -> bool: return deal.job == id):
+		return "This job is already running"
 	if state.used(slot, place) >= state.capacity(slot, place):
 		match slot:
 			Slot.STREET: return "You're already on a job"
