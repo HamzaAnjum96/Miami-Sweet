@@ -239,6 +239,30 @@ func _run() -> void:
 	check(maps.board.markers["palm_arcade"].boosted and ui.wallpaper.season == "halloween",
 		"during Halloween, boosted places get a gold ring and the wallpaper changes")
 
+	# Every screen fits the width at each size, for a player well into the game.
+	ui.now_override = friday
+	ui.state.rep = 3600
+	ui.state.cash = 25000
+	ui.state.flags["met_marco"] = true
+	ui.refresh()
+	for dimensions: Vector2i in SIZES:
+		root.size = dimensions
+		ui.size = Vector2(dimensions)
+		for screen in ["home", "maps", "messages", "thread", "calendar", "estate", "stash", "settings"]:
+			if screen == "home":
+				ui.go_home()
+			elif screen == "thread":
+				ui.follow("messages:lio")
+			else:
+				ui.open_app(screen)
+				if screen == "messages" and not ui.apps["messages"].thread.is_empty():
+					ui.back()
+			await frames(3)
+			var over := overflow(ui, float(dimensions.x))
+			check(over.is_empty(), "%s fits the width at %s %s" % [screen, dimensions, over])
+	root.size = Vector2i(270, 600)
+	ui.size = Vector2(270, 600)
+
 	# Starting over.
 	ui.reset_progress()
 	await frames()
@@ -254,6 +278,26 @@ func _run() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(folder))
 	print("%d checks, %d failed" % [checks, failed])
 	quit(1 if failed else 0)
+
+
+## Visible controls that poke past either side of a screen this wide. The
+## map is skipped: its pins and names may sit off screen.
+func overflow(node: Node, width: float) -> Array[String]:
+	var out: Array[String] = []
+	for child in node.get_children():
+		var script: Script = child.get_script()
+		if script != null and script.resource_path == "res://game/map_board.gd":
+			continue
+		if child is Control:
+			var c := child as Control
+			if not c.is_visible_in_tree():
+				continue
+			var r := c.get_global_rect()
+			if r.size.x > 0.5 and (r.position.x < -1.0 or r.end.x > width + 1.0):
+				out.append("%s %s" % [c.name, r])
+				continue
+		out.append_array(overflow(child, width))
+	return out
 
 
 func _write(path: String, record: Dictionary) -> void:

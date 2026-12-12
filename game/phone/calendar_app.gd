@@ -46,7 +46,7 @@ func _card(occ: Dictionary, now: int, live: bool) -> void:
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.add_child(StreetStyle.label(e.title, 22, StreetStyle.PAPER, StreetStyle.DISPLAY))
 	var when := "Until %s" % cal.until(occ, now) if live else "%s  →  %s" % [cal.when(int(occ.start), now), cal.until(occ, now)]
-	text.add_child(StreetStyle.label(when, 13, e.color))
+	text.add_child(StreetStyle.wrap(StreetStyle.label(when, 13, e.color), text_width() - 60.0))
 	var where := cal.where(occ)
 	text.add_child(StreetStyle.wrap(StreetStyle.label("%s  ·  %s" % [where.left(1).to_upper() + where.substr(1), e.effects()],
 		13, StreetStyle.PAPER), text_width() - 60.0))

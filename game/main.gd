@@ -119,6 +119,7 @@ func _ready() -> void:
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_banner()
 	resized.connect(_safe_area)
+	resized.connect(_fit_banner)
 	_safe_area()
 	_apply_settings()
 	state.clock = now()
@@ -490,12 +491,8 @@ func banner(title: String, body: String, link := "", tint: Color = StreetStyle.M
 	_banner_title.text = title.to_upper()
 	_banner_body.text = body
 	_banner_link = link
-	var width := minf(size.x - 10.0, 280.0)
-	_banner.custom_minimum_size.x = width
-	_banner_body.custom_minimum_size.x = width - 37.0
-	_banner_body.size.x = width - 37.0
-	_banner.reset_size()
-	_banner.position = Vector2((size.x - width) * 0.5, -_banner.size.y - 10.0)
+	_fit_banner()
+	_banner.position.y = -_banner.size.y - 10.0
 	_banner.visible = true
 	if _banner_tween and _banner_tween.is_valid():
 		_banner_tween.kill()
@@ -510,6 +507,16 @@ func banner(title: String, body: String, link := "", tint: Color = StreetStyle.M
 		_banner_tween.tween_interval(3.8)
 		_banner_tween.tween_property(_banner, "position:y", -_banner.size.y - 10.0, 0.25).set_trans(Tween.TRANS_CUBIC)
 	_banner_tween.tween_callback(func() -> void: _banner.visible = false)
+
+
+## Sizes the banner to the screen, when it shows and whenever the screen changes.
+func _fit_banner() -> void:
+	var width := minf(size.x - 10.0, 280.0)
+	_banner.custom_minimum_size.x = width
+	_banner_body.custom_minimum_size.x = width - 37.0
+	_banner_body.size.x = width - 37.0
+	_banner.reset_size()
+	_banner.position.x = floorf((size.x - width) * 0.5)
 
 
 ## A short, confident moment in the middle of the screen: JOB DONE, LEVEL 3.

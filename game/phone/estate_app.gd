@@ -82,11 +82,14 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 	var title_row := StreetStyle.row(4)
 	var name_label := StreetStyle.label(asset.title, 24, StreetStyle.PAPER, StreetStyle.DISPLAY)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Long names wrap so the price keeps its place on a narrow phone.
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_row.add_child(name_label)
 	var affordable := state.cash >= job.price
 	title_row.add_child(StreetStyle.label(StreetStyle.money(job.price), 24, StreetStyle.MINT if affordable else StreetStyle.PAPER, StreetStyle.DISPLAY))
 	content.add_child(title_row)
-	content.add_child(StreetStyle.label("%s  ·  %s" % [district.title if district else "", place.title if place else ""], 13, StreetStyle.MUTED))
+	content.add_child(StreetStyle.wrap(StreetStyle.label("%s  ·  %s" % [district.title if district else "", place.title if place else ""],
+		13, StreetStyle.MUTED), text_width() - 24.0))
 	var features := PackedStringArray()
 	if asset.kind == AssetDef.Kind.DEN:
 		features.append("%d room%s for den work" % [asset.capacity, "" if asset.capacity == 1 else "s"])

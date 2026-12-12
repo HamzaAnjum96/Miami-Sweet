@@ -23,7 +23,7 @@ func build() -> void:
 		toggle.name = item[0].to_pascal_case()
 		toggle.accessibility_name = item[1]
 		toggle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		toggle.custom_minimum_size = Vector2(32, 30)
+		toggle.custom_minimum_size = Vector2(32, 32)
 		_pixel_switch(toggle)
 		var key: String = item[0]
 		toggle.toggled.connect(func(on: bool) -> void: phone.set_setting(key, on))
