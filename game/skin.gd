@@ -15,11 +15,30 @@ const GOLD := Color("#ffd59d")
 const VIOLET := Color("#b59cf2")
 const ALERT := Color("#ff5a64")
 const ICONS := {
-	"meet":preload("res://assets/meet.svg"),"pickup":preload("res://assets/pickup.svg"),
-	"sale":preload("res://assets/sale.svg"),"rival":preload("res://assets/rival.svg"),"drop":preload("res://assets/drop.svg"),
-	"bag":preload("res://assets/bag.svg"),"brick":preload("res://assets/brick.svg"),"map":preload("res://assets/map.svg"),
-	"inventory":preload("res://assets/inventory.svg")
+	"map": preload("res://assets/pixel/map.png"),
+	"chat": preload("res://assets/pixel/chat.png"),
+	"house": preload("res://assets/pixel/house.png"),
+	"gear": preload("res://assets/pixel/gear.png"),
+	"inventory": preload("res://assets/pixel/inventory.png"),
+	"bag": preload("res://assets/pixel/bag.png"),
+	"brick": preload("res://assets/pixel/brick.png"),
+	"meet": preload("res://assets/pixel/meet.png"),
+	"pickup": preload("res://assets/pixel/pickup.png"),
+	"sale": preload("res://assets/pixel/sale.png"),
+	"rival": preload("res://assets/pixel/rival.png"),
+	"drop": preload("res://assets/pixel/drop.png"),
+	"den": preload("res://assets/pixel/den.png"),
+	"garage": preload("res://assets/pixel/garage.png"),
+	"car": preload("res://assets/pixel/car.png"),
+	"check": preload("res://assets/pixel/check.png"),
+	"lock": preload("res://assets/pixel/lock.png"),
 }
+
+
+## Draw masks at two logical pixels per texel, aligned to the grid.
+static func pixel_rect(texture: Texture2D, center: Vector2) -> Rect2:
+	var half := texture.get_size()
+	return Rect2(center.round() - half, half * 2.0)
 
 static func box(fill: Color, radius: int=0, border: Color=Color.TRANSPARENT, line: int=0) -> StyleBoxFlat:
 	var b := StyleBoxFlat.new()
@@ -45,6 +64,7 @@ static func label(value: String, size_px: int, color: Color=PAPER, face: Font=BO
 static func icon(key: String, extent: int, tint: Color=PAPER) -> TextureRect:
 	var pic := TextureRect.new()
 	pic.texture=ICONS[key]
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	pic.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.custom_minimum_size=Vector2(extent,extent)

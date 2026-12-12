@@ -23,6 +23,10 @@ func _run() -> void:
 	var now := Time.get_unix_time_from_datetime_string("2026-12-11T21:00:00")
 	await _open(folder, now, Vector2i(390, 780))
 	await _shot("phone-01-home")
+	# Keep transient banners from covering controls in subsequent review shots.
+	ui.settings.banners = false
+	ui.find_child("Banner", true, false).hide()
+	await _shot("phone-17-launcher")
 	ui.open_app("maps")
 	await _shot("phone-02-maps-first")
 	for k in 3:
@@ -53,8 +57,6 @@ func _run() -> void:
 	await _shot("phone-09-den-unowned")
 	ui.apps["maps"].action_button.pressed.emit()
 	await _shot("phone-10-estate")
-	ui.open_app("stash")
-	await _shot("phone-11-stash")
 	ui.open_app("settings")
 	await _shot("phone-12-settings")
 	ui.now_override = Time.get_unix_time_from_datetime_string("2026-10-30T12:00:00")
@@ -67,10 +69,21 @@ func _run() -> void:
 	ui.apps["maps"].fold(true)
 	await _settle(30)
 	await _shot("phone-16-folded")
+	# Only the Stash shot needs incoming stock. Leave the progressed save
+	# untouched for the compact run and keep the event clock consistent.
+	ui.runner.store = func(_state: GameState) -> bool: return true
+	ui.state.stock["baggie"] = 3
+	ui.state.stock["brick"] = 1
+	ui.start_job("pier_pickup")
+	ui.open_app("stash")
+	await _shot("phone-11-stash")
 	vp.queue_free()
 	await process_frame
 	# The compact phone from the review, on the same progressed save.
 	await _open(folder, now, Vector2i(320, 568))
+	ui.settings.banners = false
+	ui.find_child("Banner", true, false).hide()
+	await _shot("phone-18-compact")
 	ui.follow("maps:violet_yard")
 	await _settle(30)
 	await _shot("phone-13-violet-320")
@@ -88,7 +101,6 @@ func _open(folder: String, now: int, extent: Vector2i) -> void:
 	ui.save_dir = folder
 	ui.now_override = now
 	vp.add_child(ui)
-	ui.size = Vector2(extent)
 	await _settle(10)
 
 

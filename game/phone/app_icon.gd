@@ -5,6 +5,10 @@ extends Button
 
 const StreetStyle = preload("res://game/skin.gd")
 const SIZE := 60.0
+const GLYPHS := {
+	"maps": "map", "messages": "chat", "estate": "house",
+	"stash": "inventory", "settings": "gear",
+}
 
 var app_id := ""
 var fill := Color.WHITE
@@ -29,6 +33,7 @@ func setup(id: String, p_title: String, p_fill: Color) -> void:
 	title = p_title
 	fill = p_fill
 	name = id.capitalize() + "Icon"
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	flat = true
 	text = ""
 	custom_minimum_size = Vector2(SIZE, SIZE)
@@ -52,32 +57,18 @@ func _draw() -> void:
 	draw_style_box(tile, Rect2(Vector2.ZERO, Vector2(SIZE, SIZE)))
 	var c := Vector2(SIZE, SIZE) * 0.5
 	var ink := StreetStyle.INK
-	match app_id:
-		"maps":
-			draw_texture_rect(StreetStyle.ICONS["map"], Rect2(c - Vector2(15, 15), Vector2(30, 30)), false, ink)
-		"messages":
-			draw_texture_rect(StreetStyle.ICONS["meet"], Rect2(c - Vector2(15, 15), Vector2(30, 30)), false, ink)
-		"estate":
-			draw_colored_polygon(PackedVector2Array([c + Vector2(-14, -1), c + Vector2(0, -14), c + Vector2(14, -1)]), ink)
-			draw_rect(Rect2(c + Vector2(-10, -1), Vector2(20, 14)), ink)
-			draw_rect(Rect2(c + Vector2(-3, 5), Vector2(6, 8)), fill)
-		"stash":
-			draw_texture_rect(StreetStyle.ICONS["inventory"], Rect2(c - Vector2(15, 15), Vector2(30, 30)), false, ink)
-		"calendar":
-			var band := StreetStyle.box(StreetStyle.CORAL, 16)
-			band.corner_radius_bottom_left = 0
-			band.corner_radius_bottom_right = 0
-			draw_style_box(band, Rect2(0, 0, SIZE, 17))
-			var font := StreetStyle.DISPLAY
-			var number := str(day)
-			var width := font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
-			draw_string(font, Vector2(c.x - width * 0.5, 50), number, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, ink)
-		"settings":
-			for k in 8:
-				var tooth := Vector2.from_angle(k * TAU / 8.0)
-				draw_line(c + tooth * 9.0, c + tooth * 15.0, ink, 5.0, true)
-			draw_circle(c, 11.0, ink, true, -1.0, true)
-			draw_circle(c, 4.5, fill, true, -1.0, true)
+	if app_id == "calendar":
+		var band := StreetStyle.box(StreetStyle.CORAL, 16)
+		band.corner_radius_bottom_left = 0
+		band.corner_radius_bottom_right = 0
+		draw_style_box(band, Rect2(0, 0, SIZE, 17))
+		var font := StreetStyle.DISPLAY
+		var number := str(day)
+		var width := font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+		draw_string(font, Vector2(c.x - width * 0.5, 50), number, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, ink)
+	elif GLYPHS.has(app_id):
+		var mask: Texture2D = StreetStyle.ICONS[GLYPHS[app_id]]
+		draw_texture_rect(mask, StreetStyle.pixel_rect(mask, c), false, ink)
 	if badge > 0 or dot:
 		var at := Vector2(SIZE - 3, 3)
 		var label := str(mini(badge, 99)) if badge > 0 else ""

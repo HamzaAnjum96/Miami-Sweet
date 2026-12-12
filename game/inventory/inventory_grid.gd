@@ -16,6 +16,7 @@ var cells: Array[Dictionary] = []
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	resized.connect(update_minimum_size)
 
 
@@ -52,8 +53,8 @@ func _draw() -> void:
 			continue
 		var tint: Color = TINT.get(item, StreetStyle.PAPER)
 		var def: ItemDef = items.get(item)
-		var icon: Texture2D = StreetStyle.ICONS.get(def.icon if def else "bag")
-		var art := Rect2(rect.position + Vector2(s * 0.24, s * 0.18), Vector2(s * 0.52, s * 0.52))
+		var icon: Texture2D = StreetStyle.ICONS.get(def.icon if def else "bag", StreetStyle.ICONS["bag"])
+		var art := StreetStyle.pixel_rect(icon, rect.position + Vector2(s * 0.5, s * 0.42))
 		if cell.get("incoming", false):
 			paint_key(self, rect, "incoming")
 			draw_texture_rect(icon, art, false, Color(tint, 0.35))

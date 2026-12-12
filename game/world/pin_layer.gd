@@ -14,9 +14,7 @@ const SURFACE := Color("#362a47")
 const PAPER := Color("#fff5e9")
 const MUTED := Color("#c6bbd1")
 const FONT := preload("res://assets/fonts/body.ttf")
-const ICONS := {"meet": preload("res://assets/meet.svg"), "pickup": preload("res://assets/pickup.svg"),
-	"sale": preload("res://assets/sale.svg"), "drop": preload("res://assets/drop.svg"),
-	"rival": preload("res://assets/rival.svg")}
+const StreetStyle = preload("res://game/skin.gd")
 
 @export var city: CityData
 @export var zoom := 1.0
@@ -25,6 +23,10 @@ var states: Dictionary = {}
 ## Place id -> 0..1 progress for running jobs.
 var progress: Dictionary = {}
 var selected := ""
+
+
+func _init() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
 func _draw() -> void:
@@ -37,8 +39,8 @@ func _draw() -> void:
 
 
 ## Draws one marker centred on the canvas item's current origin, with its
-## name tag underneath.
-static func paint(ci: CanvasItem, p: PlaceDef, status: int, done: float, chosen: bool, with_tag := true) -> void:
+## optional name tag below or above.
+static func paint(ci: CanvasItem, p: PlaceDef, status: int, done: float, chosen: bool, tag_side := 1) -> void:
 	var locked := status == JobBoard.Status.LOCKED
 	var fill := MINT if status == JobBoard.Status.READY else (CORAL if status == JobBoard.Status.AVAILABLE else SURFACE)
 	if chosen:
@@ -49,39 +51,22 @@ static func paint(ci: CanvasItem, p: PlaceDef, status: int, done: float, chosen:
 	if status == JobBoard.Status.RUNNING:
 		ci.draw_arc(Vector2.ZERO, 19.0, -PI / 2, -PI / 2 + TAU * done, 32, MINT, 3.0, true)
 	var glyph := INK if fill != SURFACE else (MUTED if locked else PAPER)
-	if locked:
-		ci.draw_rect(Rect2(-6, -2, 12, 9), glyph)
-		ci.draw_arc(Vector2(0, -2), 4.0, PI, TAU, 12, glyph, 2.0, true)
-	elif ICONS.has(p.icon):
-		ci.draw_texture_rect(ICONS[p.icon], Rect2(-9, -9, 18, 18), false, glyph)
-	else:
-		_shape(ci, p.icon, glyph)
+	var key := "lock" if locked else p.icon
+	var mask: Texture2D = StreetStyle.ICONS.get(key, StreetStyle.ICONS["meet"])
+	ci.draw_texture_rect(mask, StreetStyle.pixel_rect(mask, Vector2.ZERO), false, glyph)
 	if status == JobBoard.Status.READY:
-		# A tick as well as the mint colour, so "ready" reads without colour.
-		ci.draw_circle(Vector2(11, -11), 6.5, PAPER, true, -1.0, true)
-		ci.draw_polyline(PackedVector2Array([Vector2(8, -11), Vector2(10.5, -8.5), Vector2(14.5, -13.5)]), INK, 1.8, true)
-	if not with_tag:
+		var tick: Texture2D = StreetStyle.ICONS["check"]
+		var at := Vector2(11, -11)
+		ci.draw_circle(at, 9, PAPER)
+		ci.draw_texture_rect(tick, StreetStyle.pixel_rect(tick, at), false, INK)
+	if tag_side == 0:
 		return
-	var width := FONT.get_string_size(p.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 12.0
-	var tag := Rect2(-width / 2, 19, width, 17)
+	var tag := tag_rect(p.title, tag_side)
 	ci.draw_rect(tag, Color(INK, 0.92))
 	ci.draw_rect(tag, Color(PAPER, 0.12), false, 1.0)
-	ci.draw_string(FONT, Vector2(-width / 2 + 6, 31), p.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, MUTED if locked else PAPER)
+	ci.draw_string(FONT, tag.position + Vector2(6, 12), p.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, MUTED if locked else PAPER)
 
 
-## Simple glyphs for places without an icon file yet.
-static func _shape(ci: CanvasItem, icon: String, color: Color) -> void:
-	var cut := SURFACE if color == INK else INK
-	match icon:
-		"den":
-			ci.draw_colored_polygon(PackedVector2Array([Vector2(-8, -1), Vector2(0, -8), Vector2(8, -1), Vector2(8, 8), Vector2(-8, 8)]), color)
-			ci.draw_rect(Rect2(-2.5, 2, 5, 6), cut)
-		"garage":
-			ci.draw_colored_polygon(PackedVector2Array([Vector2(-9, -2), Vector2(0, -8), Vector2(9, -2), Vector2(9, 8), Vector2(-9, 8)]), color)
-			for k in 3:
-				ci.draw_line(Vector2(-6, 1 + k * 2.5), Vector2(6, 1 + k * 2.5), cut, 1.2)
-		"car":
-			ci.draw_rect(Rect2(-9, -2, 18, 7), color)
-			ci.draw_colored_polygon(PackedVector2Array([Vector2(-5, -2), Vector2(-3, -7), Vector2(4, -7), Vector2(6, -2)]), color)
-			ci.draw_circle(Vector2(-5, 6), 2.4, color)
-			ci.draw_circle(Vector2(5, 6), 2.4, color)
+static func tag_rect(title: String, side: int) -> Rect2:
+	var width := FONT.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 12.0
+	return Rect2(-floorf(width / 2), 19 if side > 0 else -38, width, 17)

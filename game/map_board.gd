@@ -61,6 +61,7 @@ func _ready() -> void:
 	for p in city.places:
 		var pin := PinButton.new()
 		pin.setup(p)
+		pin.pick_at = _pick_pin
 		pin.visible = false
 		pin.pressed.connect(func() -> void: place_pressed.emit(p.id))
 		add_child(pin)
@@ -136,6 +137,7 @@ func _place_pins() -> void:
 	if not is_instance_valid(labels):
 		return
 	var obstacles: Array[Rect2] = []
+	var named: Array[PinButton] = []
 	var visible_rect := Rect2(Vector2.ZERO, (size - Vector2(0, inset_bottom)).max(Vector2.ZERO))
 	var inner := visible_rect.grow(-6.0) if visible_rect.size.x > 80.0 and visible_rect.size.y > 80.0 else Rect2()
 	var middle := visible_rect.get_center()
@@ -147,20 +149,56 @@ func _place_pins() -> void:
 		var wants_arrow := pin.visible and (status == JobBoard.Status.READY or id == suggested)
 		var on_screen := inner.has_area() and inner.has_point(anchor)
 		if pin.visible:
-			pin.compact = camera.zoom_level < 0.62 and not pin.chosen and status != JobBoard.Status.READY \
-				and id != suggested
 			pin.position = (anchor - PinButton.ANCHOR).round()
 			if on_screen:
-				obstacles.append(Rect2(pin.position, pin.size))
+				obstacles.append(Rect2(anchor - Vector2(17, 17), Vector2(34, 34)))
+			if on_screen and (camera.zoom_level >= 1.0 or pin.chosen or wants_arrow):
+				if pin.chosen:
+					named.push_front(pin)
+				else:
+					named.append(pin)
+			else:
+				pin.tag_side = 0
 		arrow.visible = wants_arrow and not on_screen and visible_rect.size.y > 120.0 and visible_rect.size.x > 120.0
 		if arrow.visible:
 			var edge := _edge_point(middle, anchor, visible_rect.grow(-30.0))
 			arrow.point(edge, (anchor - middle).angle(), status == JobBoard.Status.READY)
 			obstacles.append(Rect2(arrow.position, arrow.size))
+	# Reserve every glyph before placing labels, selected place first.
+	for pin in named:
+		var side := 0
+		for direction in [1, -1]:
+			var tag := PinLayer.tag_rect(pin.place.title, direction)
+			tag.position += pin.position + PinButton.ANCHOR
+			if visible_rect.encloses(tag) and not _overlaps(tag, obstacles):
+				side = direction
+				obstacles.append(tag)
+				break
+		pin.tag_side = side
 	labels.obstacles = obstacles
 	labels.queue_redraw()
 	view.show_zoom(camera.zoom_level)
 	_update_area()
+
+
+static func _overlaps(tag: Rect2, obstacles: Array[Rect2]) -> bool:
+	for obstacle in obstacles:
+		if tag.intersects(obstacle):
+			return true
+	return false
+
+
+func _pick_pin(point: Vector2) -> PinButton:
+	var best: PinButton
+	var nearest := INF
+	for pin: PinButton in markers.values():
+		if not pin.visible or not pin.get_rect().has_point(point):
+			continue
+		var distance := point.distance_squared_to(pin.position + PinButton.ANCHOR)
+		if distance < nearest:
+			nearest = distance
+			best = pin
+	return best
 
 
 ## Where the line from the middle of the map to a point leaves the rectangle.

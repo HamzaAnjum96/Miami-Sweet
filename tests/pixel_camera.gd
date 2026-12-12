@@ -1,7 +1,9 @@
 extends SceneTree
 ## godot --headless --script res://tests/pixel_camera.gd
 
+const Board = preload("res://game/map_board.gd")
 var camera := MapCamera.new()
+var tapped := ""
 var checks := 0
 var failed := 0
 
@@ -99,5 +101,48 @@ func _run() -> void:
 	var release := camera.center
 	camera._process(0.1)
 	check(release != start and camera.center == release, "reduced motion allows drag without inertia")
+	await check_map()
 	print("pixel_camera: %d checks, %d failures" % [checks, failed])
 	quit(1 if failed else 0)
+
+
+## Exercise actual button hit testing. At half zoom some 88 × 56 targets
+## overlap, so a direct press on a glyph must always reach that exact pin.
+func check_map() -> void:
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	root.size = Vector2i(320, 568)
+	var board := Board.new()
+	board.size = Vector2(320, 518)
+	root.add_child(board)
+	board.inset_bottom = 251
+	board.view.reduce_motion = true
+	board.place_pressed.connect(func(id: String) -> void: tapped = id)
+	var states := {}
+	for p in board.city.places:
+		states[p.id] = JobBoard.Status.AVAILABLE
+	board.show_state(states, {}, "", 10)
+	await process_frame
+	check(board.view.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, "the map keeps native pixel edges")
+	check(not board.view.is_processing(), "reduced motion stops the animated layer")
+	for zoom in MapCamera.STEPS:
+		board.camera.zoom_level = zoom
+		check(board.view._overview.visible == (zoom == 0.5) and board.view._full.visible == (zoom >= 1.0),
+			"the right map is drawn at %s" % zoom)
+		for id: String in board.markers:
+			board.show_state(states, {}, id, 10)
+			board.focus(id, true)
+			var pin: PinButton = board.markers[id]
+			var anchor := pin.position + PinButton.ANCHOR
+			check(board.is_visible_on_map(id) and anchor.distance_to(board.camera.to_screen(pin.place.position)) < 0.8,
+				"%s is aligned and clear of the sheet at %s" % [id, zoom])
+			check(pin.tag_side != 0, "%s keeps its selected label at %s" % [id, zoom])
+			tapped = ""
+			for down in [true, false]:
+				var event := InputEventMouseButton.new()
+				event.button_index = MOUSE_BUTTON_LEFT
+				event.position = anchor
+				event.pressed = down
+				root.push_input(event, true)
+			check(tapped == id, "tapping %s at %s opened %s" % [id, zoom, tapped])
+	board.queue_free()
+	await process_frame

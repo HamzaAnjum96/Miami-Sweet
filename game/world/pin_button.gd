@@ -20,15 +20,21 @@ var boosted := false:
 ## Animate rings (off with Reduce motion).
 var motion := true
 var _phase := 0.0
-## Far out, only the marker shows; its name tag waits until you zoom in.
-var compact := false:
+## A tap in two overlapping targets belongs to the nearer marker.
+var pick_at: Callable
+var tag_side := 1:
 	set(value):
-		if value != compact:
-			compact = value
+		if tag_side != value:
+			tag_side = value
 			queue_redraw()
 
 
+func _has_point(point: Vector2) -> bool:
+	return Rect2(Vector2.ZERO, size).has_point(point) and (not pick_at.is_valid() or pick_at.call(position + point) == self)
+
+
 func setup(p: PlaceDef) -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	place = p
 	name = p.id
 	flat = true
@@ -73,4 +79,4 @@ func _draw() -> void:
 		for k in 12:
 			var a := k * TAU / 12.0
 			draw_arc(Vector2.ZERO, 21.0, a, a + TAU / 24.0, 4, PinLayer.GOLD, 2.0, true)
-	PinLayer.paint(self, place, status, done, chosen, not compact)
+	PinLayer.paint(self, place, status, done, chosen, tag_side)
