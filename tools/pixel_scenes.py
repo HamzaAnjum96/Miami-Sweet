@@ -42,6 +42,38 @@ RIM = "#6a2e6a"
 RAIL = "#ff6f8a"
 RAIL_DARK = "#b84a72"
 POST = "#1f1238"
+
+DEFAULT_LOOK = dict(NIGHT_TOP=NIGHT_TOP, NIGHT=NIGHT, SUNSET=SUNSET, SUN=SUN, CLOUD_LIGHT=CLOUD_LIGHT, CLOUD_MID=CLOUD_MID,
+    CLOUD_DARK=CLOUD_DARK, FAR=FAR, NEAR=NEAR, WINDOW=WINDOW, WATER=WATER, REFLECT=REFLECT, RIM=RIM, RAIL=RAIL, RAIL_DARK=RAIL_DARK)
+SEASONS = {
+    "halloween": dict(
+        NIGHT_TOP="#140a24", NIGHT=["#170b28", "#1c0d2e", "#220f34", "#2a1238", "#33153b", "#3d183e"],
+        SUNSET=["#4a1a40", "#5e1e3e", "#78243c", "#94303a", "#b23e36", "#cc5232", "#e2692e", "#f2862c", "#ffa52e"],
+        CLOUD_LIGHT="#ff9a5a", CLOUD_MID="#c0603a", CLOUD_DARK="#6a2a3a",
+        FAR=["#2e1838", "#361c40", "#281434"], NEAR=["#1e1028", "#24132e", "#1a0d24"],
+        WINDOW=["#ff8a2a", "#8aff5a", "#b05aff", "#ffd36e", "#ff8a2a", "#ff5a3a"],
+        WATER=["#24102e", "#220f2b", "#1f0d27", "#1c0c24", "#190a20", "#16091d"],
+        REFLECT=["#ff8a2a", "#ffd36e", "#8aff5a", "#b05aff", "#ff5a3a"],
+        RIM="#a0402a", RAIL="#ff8a2a", RAIL_DARK="#b8501e"),
+    "winter_holidays": dict(
+        NIGHT_TOP="#0f1430", NIGHT=["#111836", "#141c3e", "#172046", "#1b244e", "#202956", "#262e5e"],
+        SUNSET=["#2e3466", "#3a3a72", "#4a3f7e", "#5e4688", "#764e90", "#905a98", "#ac68a0", "#c87aa6", "#e092ac"],
+        SUN=["#fff8e8", "#ffeedd", "#ffe2d4", "#ffd4cc", "#ffc4c4", "#ffb4bc", "#ffa4b4"],
+        CLOUD_LIGHT="#ffd0e0", CLOUD_MID="#b89ad0", CLOUD_DARK="#6a5a9e",
+        FAR=["#2a2e64", "#32366e", "#262a5c"], NEAR=["#1a1d44", "#1f224c", "#171a3e"],
+        WINDOW=["#ff4f6d", "#5af08a", "#ffd36e", "#fff5e9", "#5ab8ff", "#ff4f6d"],
+        WATER=["#1c2150", "#1a1f4b", "#181c46", "#161a41", "#14173c", "#121537"],
+        REFLECT=["#ff4f6d", "#5af08a", "#ffd36e", "#5ab8ff", "#c8b8ff"],
+        RIM="#5a4a9a", RAIL="#e8f0ff", RAIL_DARK="#8a9ad0"),
+    "fourth_of_july": dict(),
+}
+BULBS = ["#ff4f6d", "#5af08a", "#ffd36e", "#5ab8ff"]
+
+
+def use_season(name: str) -> None:
+    """Rebinds the palette above for one season's wallpaper."""
+    globals().update(DEFAULT_LOOK)
+    globals().update(SEASONS.get(name, {}))
 INK = "#0e0c17"
 CREAM = "#fff5e9"
 
@@ -225,14 +257,80 @@ def birds(art: Art, horizon: int, rng) -> None:
         art.px(x + 2, y, "#2a1840")
 
 
-def backdrop(width=216, height=520, horizon=300, seed=7) -> Art:
+def moon(art: Art, cx: int, cy: int, r: int) -> None:
+    """A big harvest moon with a few craters and a lit upper-left edge."""
+    art.disc(cx, cy, r + 2, mix("#ffd08a", NIGHT[-1], 0.75))
+    art.disc(cx, cy, r, "#ffd08a")
+    art.disc(cx - 2, cy - 2, r - 3, "#ffe2a8")
+    for dx, dy, cr in ((-9, -6, 4), (8, 4, 5), (-4, 11, 3), (12, -10, 2), (-14, 6, 2), (3, -14, 3)):
+        art.disc(cx + dx, cy + dy, cr, "#eab474")
+        art.px(cx + dx - 1, cy + dy - 1, "#ffe9b8")
+
+
+BAT = ["k.....k", "kk.k.kk", ".kkkkk.", "..k.k.."]
+
+
+def bats(art: Art, top: int, bottom: int, n: int, rng, near=None) -> None:
+    for k in range(n):
+        if near and k < 3:
+            x = near[0] + rng.randrange(-22, 18)
+            y = near[1] + rng.randrange(-16, 12)
+        else:
+            x = rng.randrange(10, art.w - 16)
+            y = rng.randrange(top, bottom)
+        art.sprite(x, y, BAT, {"k": "#120818"}, flip=rng.random() < 0.5)
+
+
+def fireworks(art: Art, top: int, bottom: int, rng) -> None:
+    """Bursts of light: dotted rays from a bright centre, fading outwards."""
+    for colour in ("#ff6f8a", "#fff5e9", "#5ab8ff", "#ffd36e", "#ff6f8a", "#5af0d0"):
+        cx = rng.randrange(18, art.w - 18)
+        cy = rng.randrange(top, bottom)
+        rays = rng.choice([8, 10, 12])
+        length = rng.randrange(9, 15)
+        for k in range(rays):
+            a = 2 * math.pi * k / rays
+            for d in range(2, length, 2):
+                x = cx + int(round(math.cos(a) * d))
+                y = cy + int(round(math.sin(a) * d * 0.9))
+                art.px(x, y, colour if d < length - 3 else mix(colour, NIGHT[2], 0.5))
+        art.px(cx, cy, "#ffffff")
+        for dy in range(1, 6):
+            art.px(cx + (dy % 2), cy + length + dy * 2, mix(colour, NIGHT[3], 0.6))
+
+
+PUMPKIN = ["...g...", ".ooooo.", "ooyoyoo", "ooooooo", "oyyyyyo", ".ooooo."]
+
+
+def pumpkins(art: Art, rail_top: int, xs) -> None:
+    for x in xs:
+        art.sprite(x, rail_top - 6, PUMPKIN, {"o": "#ff8a2a", "y": "#ffe066", "g": "#4a8a3a"})
+        art.px(x + 1, rail_top - 5, "#ffb060")
+
+
+def rail_lights(art: Art, rail_top: int) -> None:
+    """A cable of coloured bulbs sagging along the rail."""
+    for x in range(0, art.w):
+        sag = int(round(2 * math.sin(math.pi * ((x % 15) / 15))))
+        art.px(x, rail_top + 4 + sag, "#2a2a40")
+        if x % 4 == 1:
+            art.px(x, rail_top + 5 + sag, BULBS[(x // 4) % len(BULBS)])
+
+
+def backdrop(width=216, height=520, horizon=300, seed=7, season="") -> Art:
     rng = seeded(seed)
     art = Art(width, height, NIGHT_TOP)
     sun_x = width // 2 + 22
     sky(art, horizon, rng)
     clouds(art, horizon, rng)
-    sun(art, sun_x, horizon - 20, 50, horizon)
-    birds(art, horizon, rng)
+    if season == "halloween":
+        moon(art, sun_x - 24, horizon - 150, 28)
+        bats(art, horizon - 200, horizon - 70, 10, rng, near=(sun_x - 24, horizon - 150))
+    else:
+        sun(art, sun_x, horizon - 20, 50, horizon)
+        birds(art, horizon, rng)
+    if season == "fourth_of_july":
+        fireworks(art, horizon - 196, horizon - 136, rng)
     skyline(art, horizon, sun_x, rng)
     water(art, horizon, sun_x, rng)
     boat(art, 40, horizon + 34)
@@ -241,7 +339,7 @@ def backdrop(width=216, height=520, horizon=300, seed=7) -> Art:
     return art
 
 
-def palm(art: Art, base, crown, fronds, rng, facing=1) -> None:
+def palm(art: Art, base, crown, fronds, rng, facing=1, lights=False) -> None:
     """A backlit palm: a ringed, curving trunk and long drooping fronds whose
     leaflets hang under the spine. Edges facing the sunset catch a pink rim."""
     shape = Art(art.w, art.h)
@@ -295,6 +393,20 @@ def palm(art: Art, base, crown, fronds, rng, facing=1) -> None:
     art.apply(rim & ~rim_y, SIL_EDGE)
     for x, y, thick in rings:
         art.hline(x, y, thick, SIL_EDGE)
+    if lights:
+        # Bulbs wound round the trunk, and strung along each frond.
+        for k in range(0, len(trunk), 9):
+            x, y = trunk[k]
+            side = 1 if (k // 9) % 2 else -1
+            art.px(int(round(x + side * 3)), int(y), BULBS[(k // 9) % len(BULBS)])
+        for n, (angle, length) in enumerate(fronds):
+            a = math.radians(angle)
+            dx, dy = math.cos(a), -math.sin(a)
+            ctrl = (cx + dx * length * 0.55, cy + dy * length * 0.55 - length * 0.18)
+            tip = (cx + dx * length, cy + dy * length * 0.35 + length * 0.55)
+            for k, (x, y) in enumerate(bezier((cx, cy), ctrl, tip, int(length * 2))):
+                if k % 7 == 3:
+                    art.px(int(x), int(y) + 2, BULBS[(k // 7 + n) % len(BULBS)])
     for k in range(3):
         art.px(int(cx) - 2 + k * 2, int(cy) + 4, "#3a1d40")
 
@@ -317,15 +429,20 @@ def railing(art: Art, top: int) -> None:
     art.hline(0, art.h - 7, art.w, "#3b2460")
 
 
-def foreground(width=216, height=260, seed=11) -> Art:
+def foreground(width=216, height=260, seed=11, season="") -> Art:
     rng = seeded(seed)
     art = Art(width, height)
     rail_top = height - 32
     left = [(175, 56), (150, 60), (128, 50), (104, 40), (80, 46), (58, 58), (34, 64), (12, 56), (196, 44)]
     right = [(5, 56), (30, 60), (52, 50), (76, 40), (100, 46), (122, 58), (146, 64), (168, 56), (-16, 44)]
-    palm(art, (24, rail_top + 6), (40, 70), left, rng, facing=1)
-    palm(art, (width - 20, rail_top + 6), (width - 40, 92), right, rng, facing=-1)
+    lights = season == "winter_holidays"
+    palm(art, (24, rail_top + 6), (40, 70), left, rng, facing=1, lights=lights)
+    palm(art, (width - 20, rail_top + 6), (width - 40, 92), right, rng, facing=-1, lights=lights)
     railing(art, rail_top)
+    if season == "halloween":
+        pumpkins(art, rail_top, [40, 92, 150, 186])
+    if lights:
+        rail_lights(art, rail_top)
     return art
 
 
@@ -572,10 +689,17 @@ def property_picture(painter, seed) -> Art:
 # --------------------------------------------------------------------- main
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
+    use_season("")
     back = backdrop()
     back.save(OUT / "wallpaper_back.png")
     front = foreground()
     front.save(OUT / "wallpaper_front.png")
+    for season in ("halloween", "winter_holidays", "fourth_of_july"):
+        use_season(season)
+        backdrop(season=season).save(OUT / f"wallpaper_back_{season}.png")
+        if season != "fourth_of_july":
+            foreground(season=season).save(OUT / f"wallpaper_front_{season}.png")
+    use_season("")
     for name, fn in ICONS.items():
         fn().save(OUT / f"{name}.png")
     for name, (painter, seed) in PROPERTIES.items():
