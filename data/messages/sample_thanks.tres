@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="MessageDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/message_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "sample_thanks"
+contact = "rosa"
+text = "We got the table. The organiser wants us on the next market list. Keep the tasting fee."
+trigger = 1
+flag = "done:sample_tasting"

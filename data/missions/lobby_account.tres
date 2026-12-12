@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="MissionDef" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/mission_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "lobby_account"
+title = "A Regular Account"
+steps = PackedStringArray("account_pickup", "account_trial", "account_signoff")
+follow_up = "office_restock"

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MessageDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/message_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "account_thanks"
+contact = "lio"
+text = "The account's open. Restock the office counter with three packs whenever you have them. Tap below to find the regular order."
+trigger = 1
+flag = "done:account_signoff"
+link = "maps:halo_lobby:office_restock"
+link_label = "Open regular order"

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="PickupJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/pickup_job.gd" id="1"]
+[ext_resource type="Resource" path="res://data/missions/lobby_account.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "account_pickup"
+title = "Buy the taffy samples"
+blurb = "An office buyer wants to try three saltwater taffy packs before she commits to an account."
+place = "tide_pier"
+min_level = 3
+seconds = 35
+rep = 6
+once = true
+mission = ExtResource("2")
+placement_notes = "A confectionery wholesaler, shopfront or small dispatch counter on the mainland. It should be recognizable as a supplier on the route into a business district."
+price = 48
+item = "taffy"
+amount = 3
+contact = "lio"
+pitch = "Got a buyer who could be a regular. The trial batch at {place} is {get} for {pay}."

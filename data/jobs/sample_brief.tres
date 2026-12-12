@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ContactJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/contact_job.gd" id="1"]
+[ext_resource type="Resource" path="res://data/missions/sample_run.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "sample_brief"
+title = "Meet Rosa for the tasting"
+blurb = "Rosa has a chance at a market table. Hear what the organiser wants to taste before she commits."
+place = "night_window"
+min_level = 2
+seconds = 0
+rep = 4
+once = true
+mission = ExtResource("2")
+placement_notes = "Little Havana or another walkable mainland neighbourhood. Use a small bakery counter or café with a street-facing entrance. Keep it a short trip from the market."
+verb = "Meet Rosa"
+contact = "rosa"
+pitch = "I might have a table at the next market. Meet me at {place} and I'll tell you what they asked for."

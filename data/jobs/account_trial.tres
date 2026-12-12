@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="SaleJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/sale_job.gd" id="1"]
+[ext_resource type="Resource" path="res://data/missions/lobby_account.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "account_trial"
+title = "Deliver the trial order"
+blurb = "Bring three taffy packs to the office's receiving desk. They will pay for the trial order today."
+place = "halo_lobby"
+min_level = 3
+seconds = 50
+rep = 12
+once = true
+mission = ExtResource("2")
+placement_notes = "A mid-rise office or business tower in Brickell or Downtown. Use a service entrance or an obvious lobby. Keep the sign-off and recurring order at this office."
+item = "taffy"
+amount = 3
+price_each = 30
+contact = "lio"
+pitch = "Take three taffy packs to the receiving desk at {place}. The buyer pays {get} for the trial."

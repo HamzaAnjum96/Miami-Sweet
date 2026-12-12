@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="MessageDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/message_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "bay_thanks"
+contact = "nico"
+text = "The club counted all six and paid in full. Marco is happy. I'll put in a good word next time they ask who can make the run."
+trigger = 1
+flag = "done:bay_delivery"

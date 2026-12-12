@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="SaleJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/sale_job.gd" id="1"]
+[ext_resource type="Resource" path="res://data/missions/sample_run.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "sample_tasting"
+title = "Deliver the market samples"
+blurb = "Hand three sugar baggies to the market organiser for the tasting. The fee is yours."
+place = "palm_arcade"
+min_level = 2
+seconds = 40
+rep = 12
+once = true
+mission = ExtResource("2")
+placement_notes = "A covered market hall or neighbourhood plaza with a vendor entrance, room for stalls and a clear landmark visible at overview zoom."
+item = "baggie"
+amount = 3
+price_each = 24
+contact = "rosa"
+pitch = "The organiser is at {place}. Bring all three samples. Once they taste them, we get our spot."

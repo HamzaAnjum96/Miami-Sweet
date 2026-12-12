@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="ContactJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/contact_job.gd" id="1"]
+[ext_resource type="Resource" path="res://data/missions/across_bay.tres" id="2"]
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="3"]
+[ext_resource type="Resource" path="res://data/gates/met_marco.tres" id="4"]
+
+[resource]
+script = ExtResource("1")
+id = "bay_brief"
+title = "Reserve the club order"
+blurb = "Marco knows a club manager across the bay. Meet him at dispatch to reserve six sugar baggies and get the delivery instructions."
+place = "marco_wharf"
+min_level = 5
+seconds = 0
+rep = 5
+once = true
+mission = ExtResource("2")
+placement_notes = "Freight desk or small warehouse office on the mainland side of the bay. Leave space for a distinct lorry bay and keep it reachable before the player buys a car."
+requirements = Array[ExtResource("3")]([ExtResource("4")])
+verb = "Reserve order"
+contact = "marco"
+pitch = "The club has a big room booked. See me at {place} to reserve their order before you load up."

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ContactJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/contact_job.gd" id="1"]
+[ext_resource type="Resource" path="res://data/missions/lobby_account.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "account_signoff"
+title = "Confirm the weekly account"
+blurb = "The trial went over well. Confirm the account at reception to unlock a repeat order."
+place = "halo_lobby"
+min_level = 3
+seconds = 15
+rep = 8
+once = true
+mission = ExtResource("2")
+placement_notes = "Reception at the same office as the trial delivery and restock. If there is a separate service door, use both entrances on one block."
+pay = 20
+verb = "Confirm account"
+contact = "lio"
+pitch = "They liked the taffy. Meet the buyer at {place} to confirm the account and make it regular."
