@@ -20,12 +20,22 @@ func refresh(now: int) -> void:
 	var state: GameState = phone.state
 	var inv := state.inventory
 	var width := text_width()
-	var summary := "%s  ·  %s\n%d of %d blocks used" % [Ledger.label("baggie", state.count("baggie")),
-		Ledger.label("brick", state.count("brick")), inv.used(state), inv.capacity(state)]
+	var items := PackedStringArray(["baggie", "brick"])
+	for item in inv.items:
+		if not items.has(item) and state.count(item) > 0:
+			items.append(item)
+	var stock := PackedStringArray()
+	var limits := PackedStringArray()
+	for item in items:
+		stock.append(Ledger.label(item, state.count(item)))
+		limits.append(_per_block(item))
+	var summary := "%s\n%d of %d blocks used" % ["  ·  ".join(stock), inv.used(state), inv.capacity(state)]
 	if inv.reserved(state) > 0:
 		summary += "  ·  %d held for jobs on the way" % inv.reserved(state)
-	summary += "\n%s  ·  %s" % [_per_block("baggie"), _per_block("brick")]
-	_content.add_child(StreetStyle.wrap(StreetStyle.label(summary, 14, StreetStyle.MUTED), width))
+	summary += "\n" + "  ·  ".join(limits)
+	var stock_summary := StreetStyle.wrap(StreetStyle.label(summary, 14, StreetStyle.MUTED), width)
+	stock_summary.name = "StockSummary"
+	_content.add_child(stock_summary)
 	grid = InventoryGrid.new()
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_content.add_child(grid)

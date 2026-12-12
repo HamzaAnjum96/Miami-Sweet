@@ -216,6 +216,27 @@ func _initialize() -> void:
 	check(saved.rank("deep_pockets") == 1 and saved.perk_points() == bag.perk_points() and inv.capacity(saved) == 45,
 		"perks survive a save")
 
+	# Taffy joins the catalogue at level 3, after the sugar tutorial.
+	var sweets := GameState.new()
+	sweets.cash = 100
+	sweets.rep = GameState.LEVELS[2]
+	var sweets_run := JobRunner.new(sweets, catalog, events, _store)
+	check(not sweets_run.start("pier_taffy", 10000).is_empty(), "taffy waits for the sugar tutorial")
+	sweets.flags["done:tut_sale"] = true
+	sweets.rep = GameState.LEVELS[1]
+	check(sweets_run.start("pier_taffy", 10000) == "Reach level 3", "taffy waits for level 3")
+	sweets.rep = GameState.LEVELS[2]
+	sweets.stock["baggie"] = 2
+	check(sweets_run.start("halo_taffy", 10000) == "Needs 1 taffy pack", "sugar cannot fill a taffy order")
+	check(sweets_run.start("pier_taffy", 10000) == "" and sweets.cash == 52 and inv.reserved(sweets) == 1,
+		"taffy costs $48 and reserves one separate block")
+	sweets_run.settle(_uid(sweets, "pier_taffy"), 10025)
+	check(sweets.count("taffy") == 3 and inv.stack_limit(sweets, "taffy") == 4, "taffy collection fills the reserved block")
+	check(sweets_run.start("halo_taffy", 10025) == "", "Halo Lobby buys taffy")
+	sweets_run.settle(_uid(sweets, "halo_taffy"), 10043)
+	check(sweets.cash == 76 and sweets.count("taffy") == 2 and sweets.count("baggie") == 2,
+		"the sale pays $24 and consumes one taffy pack")
+
 	print("%d checks, %d failed, %d saves" % [checks, failed, saves])
 	events.free()
 	quit(1 if failed else 0)

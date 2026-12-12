@@ -16,8 +16,16 @@ static func duration(seconds: int) -> String:
 
 
 static func label(item: String, n: int) -> String:
-	var forms: Array = NAMES.get(item, [item, item + "s"])
-	return "%d %s" % [n, forms[0] if n == 1 else forms[1]]
+	return "%d %s" % [n, item_name(item, n)]
+
+
+static func item_name(item: String, n: int) -> String:
+	if NAMES.has(item):
+		return NAMES[item][0 if n == 1 else 1]
+	var def: ItemDef = Inventory.shared().items.get(item)
+	if def:
+		return def.title if n == 1 else def.plural
+	return item if n == 1 else item + "s"
 
 
 static func scaled(bundle: Dictionary, share: float) -> Dictionary:

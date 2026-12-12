@@ -359,6 +359,26 @@ func _run() -> void:
 			ui.queue_free()
 			await frames()
 
+	# A post-tutorial sweet routes to its own pickup and appears in Stash.
+	ui.state.contracts.clear()
+	ui.follow("maps:halo_lobby:halo_taffy")
+	await frames()
+	check(maps.route_button != null and maps.route_button.text == "Get taffy packs at Tide Pier",
+		"the taffy sale points to the missing stock")
+	if maps.route_button:
+		var wallet: int = ui.state.cash
+		maps.route_button.pressed.emit()
+		await frames()
+		check(maps.selected == "tide_pier" and maps.focus_job == "pier_taffy" and ui.state.cash == wallet,
+			"following the route previews the exact pickup without buying it")
+	check(ui.start_job("pier_taffy").is_empty(), "taffy pickup starts")
+	ui.now_override += 25
+	check(not ui.collect(ui.state.contracts[0].uid).is_empty(), "taffy pickup collects")
+	ui.open_app("stash")
+	await frames()
+	var taffy_summary: Label = ui.apps["stash"].find_child("StockSummary", true, false)
+	check(taffy_summary != null and taffy_summary.text.contains("3 taffy packs"), "Stash identifies the taffy")
+
 	# Starting over.
 	ui.reset_progress()
 	await frames()

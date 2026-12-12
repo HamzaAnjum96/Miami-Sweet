@@ -22,6 +22,7 @@ const ICONS := {
 	"inventory": preload("res://assets/pixel/inventory.png"),
 	"bag": preload("res://assets/pixel/bag.png"),
 	"brick": preload("res://assets/pixel/brick.png"),
+	"taffy": preload("res://assets/pixel/taffy.png"),
 	"meet": preload("res://assets/pixel/meet.png"),
 	"pickup": preload("res://assets/pixel/pickup.png"),
 	"sale": preload("res://assets/pixel/sale.png"),

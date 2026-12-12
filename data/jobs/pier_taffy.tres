@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="PickupJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/pickup_job.gd" id="1"]
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="2"]
+[ext_resource type="Resource" path="res://data/gates/done_tut_sale.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+id = "pier_taffy"
+title = "Taffy pickup"
+place = "tide_pier"
+min_level = 3
+seconds = 25
+rep = 4
+item = "taffy"
+amount = 3
+price = 48
+requirements = Array[ExtResource("2")]([ExtResource("3")])
+contact = "lio"
+pitch = "Got saltwater taffy at Tide Pier. {get} for {pay}. Try the office crowd at Halo Lobby."

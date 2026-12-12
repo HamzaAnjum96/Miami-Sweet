@@ -421,7 +421,7 @@ func _actions(row: Dictionary, now: int, offer: Dictionary = {}) -> void:
 				route_button = _button(route.label, StreetStyle.SURFACE, StreetStyle.PAPER)
 				route_button.name = "Route"
 				var link: String = route.link
-				route_button.pressed.connect(func() -> void: _follow_route(link))
+				route_button.pressed.connect(func() -> void: phone.follow(link))
 			else:
 				var b := _button(_why(str(row.reason)), StreetStyle.SURFACE, StreetStyle.MUTED)
 				b.disabled = true
@@ -575,16 +575,9 @@ func _route(job: Job, reason: String) -> Dictionary:
 			for other: Job in catalog.values():
 				if other.place != job.place and other.lock(state).is_empty() and not other.once \
 						and other.reward(state).get("items", {}).has(item) and not other is StreetJob:
-					return {"label": "Get %s at %s" % [Ledger.label(item, 2).get_slice(" ", 1), city.place(other.place).title],
-						"link": "maps:" + other.place}
+					return {"label": "Get %s at %s" % [Ledger.item_name(item, 2), city.place(other.place).title],
+						"link": "maps:%s:%s" % [other.place, other.id]}
 	return {}
-
-
-func _follow_route(link: String) -> void:
-	if link.begins_with("maps:"):
-		select(link.get_slice(":", 1))
-	else:
-		phone.follow(link)
 
 
 # ------------------------------------------------------------------ playing

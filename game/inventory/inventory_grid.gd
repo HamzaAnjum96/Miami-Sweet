@@ -9,7 +9,7 @@ extends Control
 
 const StreetStyle = preload("res://game/skin.gd")
 const GAP := 8.0
-const TINT := {"baggie": StreetStyle.MINT, "brick": StreetStyle.GOLD}
+const TINT := {"baggie": StreetStyle.MINT, "brick": StreetStyle.GOLD, "taffy": StreetStyle.PINK}
 
 var cells: Array[Dictionary] = []
 
