@@ -66,12 +66,66 @@ func _draw() -> void:
 			draw_string(f, at, ch, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("#171425"))
 			x += (3.0 if ch == "1" else 5.0) * px + px
 	if badge > 0 or dot:
-		var label := str(mini(badge, 99)) if badge > 0 else ""
-		var f: Font = StreetStyle.BODY_MEDIUM
-		var w := ceilf(f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x)
-		var pill := Rect2(SIZE - maxf(20.0, w + 10.0) + 6.0, -6.0, maxf(20.0, w + 10.0), 20.0) if badge > 0 \
-			else Rect2(SIZE - 8.0, -4.0, 12.0, 12.0)
-		StreetStyle.box(StreetStyle.ALERT, 4, Color("#ffd4cf"), 1).draw(get_canvas_item(), pill)
-		if badge > 0:
-			draw_string(f, Vector2(floorf(pill.get_center().x - w * 0.5), pill.position.y + 15), label,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 12, StreetStyle.PAPER)
+		_draw_badge(str(mini(badge, 99)) if badge > 0 else "")
+
+
+## Ink widths of the pixel digits, in font pixels: a 1 is narrow.
+static func _ink(ch: String) -> int:
+	return 3 if ch == "1" else 5
+
+
+## The count badge, drawn on the art grid like the tiles: a stepped round
+## shape with a dark outline, a lit top row and a darker base, sitting over
+## the tile's top-right corner. An empty label draws a small dot.
+func _draw_badge(label: String) -> void:
+	var ink := 0
+	for ch in label:
+		ink += _ink(ch) + 1
+	var art_w := maxi(12, ink + 5) if label != "" else 8
+	var art_h := 12 if label != "" else 8
+	var tex := _badge_texture(art_w, art_h)
+	var w := art_w * 2.0
+	var at := Vector2(SIZE + 8.0 - w, -8.0)
+	draw_texture_rect(tex, Rect2(at, Vector2(w, art_h * 2.0)), false)
+	if label == "":
+		return
+	var f: Font = StreetStyle.PIXEL
+	var x := at.x + floorf((w - (ink - 1) * 2.0) * 0.5)
+	for ch in label:
+		var left := 2.0 if ch == "1" else 0.0
+		draw_string(f, Vector2(x - left, at.y + 18.0), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#ffeee8"))
+		x += (_ink(ch) + 1) * 2.0
+
+
+static var _badges := {}
+
+
+static func _badge_texture(art_w: int, art_h: int) -> ImageTexture:
+	var key := Vector2i(art_w, art_h)
+	if _badges.has(key):
+		return _badges[key]
+	var insets: Array = [4, 2, 1, 1] if art_h >= 12 else [3, 1, 1]
+	var inside := func(x: int, y: int) -> bool:
+		if x < 0 or y < 0 or x >= art_w or y >= art_h:
+			return false
+		var row := mini(y, art_h - 1 - y)
+		var cut: int = insets[row] if row < insets.size() else 0
+		return x >= cut and x < art_w - cut
+	var img := Image.create_empty(art_w, art_h, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for y in art_h:
+		for x in art_w:
+			if not inside.call(x, y):
+				continue
+			var edge: bool = not (inside.call(x - 1, y) and inside.call(x + 1, y) and inside.call(x, y - 1) and inside.call(x, y + 1))
+			var c := Color("#ff5a64")
+			if edge:
+				c = Color("#171425")
+			elif not inside.call(x, y - 2):
+				c = Color("#ff8f94")
+			elif not inside.call(x, y + 2) or (not inside.call(x, y + 3) and (not inside.call(x - 2, y) or not inside.call(x + 2, y))):
+				c = Color("#c54854")
+			img.set_pixel(x, y, c)
+	var tex := ImageTexture.create_from_image(img)
+	_badges[key] = tex
+	return tex

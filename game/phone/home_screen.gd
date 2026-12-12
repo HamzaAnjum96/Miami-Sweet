@@ -113,7 +113,8 @@ func setup(p_phone) -> void:
 		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		icon.pressed.connect(func() -> void: phone.open_app(app[0]))
 		cell.add_child(icon)
-		var caption := StreetStyle.outlined(StreetStyle.label(app[1], 12, StreetStyle.PAPER, StreetStyle.BODY_MEDIUM))
+		var caption := StreetStyle.outlined(StreetStyle.label(app[1], 13, StreetStyle.PAPER))
+		caption.add_theme_constant_override("outline_size", 3)
 		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		caption.custom_minimum_size.x = 76
 		cell.add_child(caption)
