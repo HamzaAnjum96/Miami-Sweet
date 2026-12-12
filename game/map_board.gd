@@ -1,24 +1,20 @@
 extends Control
-## The Maps app's map: the vector city moved and zoomed by a MapCamera, names
-## drawn by MapLabels, a PinButton for every place with something to show,
-## and arrows at the edge for jobs that are off screen. Drag to pan, pinch to
+## The Maps app's map: the hand-tiled pixel city moved and zoomed in steps by
+## a MapCamera, names drawn by MapLabels, a PinButton for every place with
+## something to show, and arrows at the edge for jobs that are off screen. Drag to pan, pinch to
 ## zoom, tap a pin to open its jobs. When the camera crosses into another
 ## neighbourhood, its name fades in at the top.
 
 signal place_pressed(id: String)
 
+const StreetStyle = preload("res://game/skin.gd")
 const CITY: CityData = preload("res://data/city/miami.tres")
 ## Downtown, where the first jobs are.
 const START := Vector2(360, 1080)
-## About this many city units fit across the map at the default zoom.
-const ACROSS := 430.0
-const PAPER := Color("#fff5e9")
-const MUTED := Color("#c6bbd1")
-const CORAL := Color("#ff9f89")
 
 var city: CityData = CITY
 var camera: MapCamera
-var view: CityMapView
+var view: PixelCityView
 var labels: MapLabels
 ## Place id -> PinButton.
 var markers: Dictionary = {}
@@ -49,9 +45,9 @@ func _ready() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	camera = MapCamera.new()
-	camera.bounds = Rect2(Vector2(-40, -40), city.size + Vector2(80, 80))
+	camera.bounds = Rect2(Vector2.ZERO, city.size)
 	add_child(camera)
-	view = CityMapView.new()
+	view = PixelCityView.new()
 	view.city = city
 	camera.add_child(view)
 	labels = MapLabels.new()
@@ -126,10 +122,9 @@ func is_visible_on_map(id: String) -> bool:
 func _fit() -> void:
 	if size.x <= 0.0 or size.y <= 0.0:
 		return
-	camera.min_zoom = minf(size.x / city.size.x, size.y / city.size.y)
-	camera.zoom_level = size.x / ACROSS
+	camera.min_zoom = MapCamera.STEPS[0]
 	camera.view_size = size
-	_callout.position = Vector2(0, 58)
+	_callout.position = Vector2(0, 44)
 	_callout.size.x = size.x
 
 
@@ -148,18 +143,19 @@ func _place_pins() -> void:
 		var wants_arrow := pin.visible and (status == JobBoard.Status.READY or id == suggested)
 		var on_screen := inner.has_area() and inner.has_point(anchor)
 		if pin.visible:
-			pin.compact = camera.zoom_level < 0.62 and not pin.chosen and status != JobBoard.Status.READY \
+			pin.compact = camera.zoom_level < 0.75 and not pin.chosen and status != JobBoard.Status.READY \
 				and id != suggested
 			pin.position = (anchor - PinButton.ANCHOR).round()
 			if on_screen:
 				obstacles.append(Rect2(pin.position, pin.size))
 		arrow.visible = wants_arrow and not on_screen and visible_rect.size.y > 120.0 and visible_rect.size.x > 120.0
 		if arrow.visible:
-			var edge := _edge_point(middle, anchor, visible_rect.grow(-30.0))
+			var edge := _edge_point(middle, anchor, visible_rect.grow(-18.0))
 			arrow.point(edge, (anchor - middle).angle(), status == JobBoard.Status.READY)
 			obstacles.append(Rect2(arrow.position, arrow.size))
 	labels.obstacles = obstacles
 	labels.queue_redraw()
+	view.show_zoom(camera.zoom_level)
 	_update_area()
 
 
@@ -184,21 +180,11 @@ func _build_callout() -> void:
 	_callout.add_theme_constant_override("separation", -2)
 	_callout.modulate.a = 0.0
 	add_child(_callout)
-	_callout_title = Label.new()
+	_callout_title = StreetStyle.outlined(StreetStyle.label("", 20, StreetStyle.PAPER, StreetStyle.DISPLAY))
 	_callout_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_callout_title.add_theme_font_override("font", preload("res://assets/fonts/display.ttf"))
-	_callout_title.add_theme_font_size_override("font_size", 24)
-	_callout_title.add_theme_color_override("font_color", PAPER)
-	_callout_title.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.1, 0.85))
-	_callout_title.add_theme_constant_override("outline_size", 6)
 	_callout.add_child(_callout_title)
-	_callout_sub = Label.new()
+	_callout_sub = StreetStyle.outlined(StreetStyle.label("", 8, StreetStyle.CORAL, StreetStyle.SMALL))
 	_callout_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_callout_sub.add_theme_font_override("font", preload("res://assets/fonts/body.ttf"))
-	_callout_sub.add_theme_font_size_override("font_size", 11)
-	_callout_sub.add_theme_color_override("font_color", CORAL)
-	_callout_sub.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.1, 0.85))
-	_callout_sub.add_theme_constant_override("outline_size", 4)
 	_callout.add_child(_callout_sub)
 
 

@@ -1,87 +1,85 @@
 class_name PinLayer
-extends Node2D
-## Draws map markers that stay the same size on screen at any zoom. Used by
-## the preview tool; on the main screen each marker is a PinButton, which
-## draws itself with the same paint() so both always match.
-## Colour always comes with a shape or label: coral = take a job, mint =
-## ready to collect, ring = running, padlock = locked teaser.
+extends RefCounted
+## Draws a place's marker in pixels: a disc in the status colour with the
+## place's glyph, plus a shape for each status so colour is never the only
+## signal: a tick when ready, a padlock when locked, a progress ring while
+## running, a ring when selected and a gold dotted ring during an event.
 
+const StreetStyle = preload("res://game/skin.gd")
 const CORAL := Color("#ff9f89")
 const MINT := Color("#85e6cd")
 const GOLD := Color("#ffd59d")
-const INK := Color("#171425")
-const SURFACE := Color("#362a47")
-const PAPER := Color("#fff5e9")
-const MUTED := Color("#c6bbd1")
-const FONT := preload("res://assets/fonts/body.ttf")
-const ICONS := {"meet": preload("res://assets/meet.svg"), "pickup": preload("res://assets/pickup.svg"),
-	"sale": preload("res://assets/sale.svg"), "drop": preload("res://assets/drop.svg"),
-	"rival": preload("res://assets/rival.svg")}
-
-@export var city: CityData
-@export var zoom := 1.0
-## Place id -> JobBoard.Status (or -1 / missing to hide the pin).
-var states: Dictionary = {}
-## Place id -> 0..1 progress for running jobs.
-var progress: Dictionary = {}
-var selected := ""
+const INK := Color("#160f2a")
+const NIGHT := Color("#0b0716")
+const SURFACE := Color("#2f2552")
+const PAPER := Color("#fff2e0")
+const MUTED := Color("#a493c9")
+const RADIUS := 6
 
 
-func _draw() -> void:
-	for p in city.places:
-		var status := int(states.get(p.id, -1))
-		if status >= 0:
-			draw_set_transform(p.position, 0.0, Vector2.ONE / zoom)
-			paint(self, p, status, float(progress.get(p.id, 0.0)), p.id == selected)
-	draw_set_transform(Vector2.ZERO)
+## Fills a pixel disc of radius r centred on a pixel.
+static func disc(ci: CanvasItem, c: Vector2, r: int, color: Color) -> void:
+	for dy in range(-r, r + 1):
+		var half := floori(sqrt(float(r * r - dy * dy)) + 0.35)
+		ci.draw_rect(Rect2(c.x - half, c.y + dy, half * 2 + 1, 1), color)
 
 
-## Draws one marker centred on the canvas item's current origin, with its
-## name tag underneath.
+## A one-pixel ring; with share < 1 only that part of it, clockwise from the top.
+static func ring(ci: CanvasItem, c: Vector2, r: int, color: Color, share := 1.0, dotted := false) -> void:
+	var steps := maxi(16, r * 8)
+	var seen := {}
+	for k in steps:
+		var t := float(k) / steps
+		if t > share or (dotted and posmod(k * 6 / steps, 2) == 1):
+			continue
+		var p := (c + Vector2.from_angle(-PI / 2 + t * TAU) * r).round()
+		if not seen.has(p):
+			seen[p] = true
+			ci.draw_rect(Rect2(p, Vector2.ONE), color)
+
+
 static func paint(ci: CanvasItem, p: PlaceDef, status: int, done: float, chosen: bool, with_tag := true) -> void:
-	var locked := status == JobBoard.Status.LOCKED
-	var fill := MINT if status == JobBoard.Status.READY else (CORAL if status == JobBoard.Status.AVAILABLE else SURFACE)
+	if status < 0:
+		return
+	var fill := SURFACE
+	var glyph := PAPER
+	match status:
+		JobBoard.Status.READY:
+			fill = MINT
+			glyph = INK
+		JobBoard.Status.AVAILABLE:
+			fill = CORAL
+			glyph = INK
+		JobBoard.Status.RUNNING:
+			fill = SURFACE
+			glyph = GOLD
+		JobBoard.Status.LOCKED:
+			fill = NIGHT
+			glyph = MUTED
+	var c := Vector2.ZERO
+	disc(ci, c + Vector2(1, 1), RADIUS + 1, Color(0, 0, 0, 0.45))
+	disc(ci, c, RADIUS + 1, NIGHT)
+	disc(ci, c, RADIUS, fill)
 	if chosen:
-		ci.draw_circle(Vector2.ZERO, 24.0, Color(CORAL, 0.22), true, -1.0, true)
-	ci.draw_circle(Vector2(1, 2), 15.5, Color(0, 0, 0, 0.45), true, -1.0, true)
-	ci.draw_circle(Vector2.ZERO, 15.0, fill, true, -1.0, true)
-	ci.draw_circle(Vector2.ZERO, 15.0, PAPER if chosen else Color(PAPER, 0.25 if locked else 0.6), false, 1.5, true)
+		ring(ci, c, RADIUS + 2, PAPER)
 	if status == JobBoard.Status.RUNNING:
-		ci.draw_arc(Vector2.ZERO, 19.0, -PI / 2, -PI / 2 + TAU * done, 32, MINT, 3.0, true)
-	var glyph := INK if fill != SURFACE else (MUTED if locked else PAPER)
-	if locked:
-		ci.draw_rect(Rect2(-6, -2, 12, 9), glyph)
-		ci.draw_arc(Vector2(0, -2), 4.0, PI, TAU, 12, glyph, 2.0, true)
-	elif ICONS.has(p.icon):
-		ci.draw_texture_rect(ICONS[p.icon], Rect2(-9, -9, 18, 18), false, glyph)
-	else:
-		_shape(ci, p.icon, glyph)
+		ring(ci, c, RADIUS + 2, Color(GOLD, 0.35))
+		ring(ci, c, RADIUS + 2, GOLD, done)
+	var key := "lock" if status == JobBoard.Status.LOCKED else p.icon
+	var tex: Texture2D = StreetStyle.ICONS.get(key, StreetStyle.ICONS["meet"])
+	var size := tex.get_size()
+	ci.draw_texture(tex, (c - size * 0.5).floor() + Vector2(0, 0), glyph)
 	if status == JobBoard.Status.READY:
-		# A tick as well as the mint colour, so "ready" reads without colour.
-		ci.draw_circle(Vector2(11, -11), 6.5, PAPER, true, -1.0, true)
-		ci.draw_polyline(PackedVector2Array([Vector2(8, -11), Vector2(10.5, -8.5), Vector2(14.5, -13.5)]), INK, 1.8, true)
+		disc(ci, c + Vector2(6, -6), 4, NIGHT)
+		disc(ci, c + Vector2(6, -6), 3, PAPER)
+		ci.draw_texture(StreetStyle.ICONS["check"], c + Vector2(3, -9), INK)
 	if not with_tag:
 		return
-	var width := FONT.get_string_size(p.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 12.0
-	var tag := Rect2(-width / 2, 19, width, 17)
-	ci.draw_rect(tag, Color(INK, 0.92))
-	ci.draw_rect(tag, Color(PAPER, 0.12), false, 1.0)
-	ci.draw_string(FONT, Vector2(-width / 2 + 6, 31), p.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, MUTED if locked else PAPER)
-
-
-## Simple glyphs for places without an icon file yet.
-static func _shape(ci: CanvasItem, icon: String, color: Color) -> void:
-	var cut := SURFACE if color == INK else INK
-	match icon:
-		"den":
-			ci.draw_colored_polygon(PackedVector2Array([Vector2(-8, -1), Vector2(0, -8), Vector2(8, -1), Vector2(8, 8), Vector2(-8, 8)]), color)
-			ci.draw_rect(Rect2(-2.5, 2, 5, 6), cut)
-		"garage":
-			ci.draw_colored_polygon(PackedVector2Array([Vector2(-9, -2), Vector2(0, -8), Vector2(9, -2), Vector2(9, 8), Vector2(-9, 8)]), color)
-			for k in 3:
-				ci.draw_line(Vector2(-6, 1 + k * 2.5), Vector2(6, 1 + k * 2.5), cut, 1.2)
-		"car":
-			ci.draw_rect(Rect2(-9, -2, 18, 7), color)
-			ci.draw_colored_polygon(PackedVector2Array([Vector2(-5, -2), Vector2(-3, -7), Vector2(4, -7), Vector2(6, -2)]), color)
-			ci.draw_circle(Vector2(-5, 6), 2.4, color)
-			ci.draw_circle(Vector2(5, 6), 2.4, color)
+	var font: Font = StreetStyle.SMALL
+	var text := p.title.to_upper()
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, StreetStyle.SMALL_SIZE).x
+	var tag := Rect2(Vector2(floorf(-width * 0.5) - 3, RADIUS + 3), Vector2(ceilf(width) + 6, 11))
+	ci.draw_rect(tag, NIGHT)
+	ci.draw_rect(Rect2(tag.position, Vector2(tag.size.x, 1)), CORAL if chosen else Color(PAPER, 0.25))
+	ci.draw_string(font, Vector2(tag.position.x + 3, tag.position.y + 9), text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+		StreetStyle.SMALL_SIZE, PAPER if status != JobBoard.Status.LOCKED else MUTED)

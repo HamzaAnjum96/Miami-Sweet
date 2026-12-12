@@ -1,18 +1,21 @@
 class_name MapLabels
 extends Node2D
-## Names on the map, drawn at a constant size on screen over the moving city.
-## What shows depends on the zoom: water and neighbourhoods always, then
-## causeways, islands and parks, then highway shields and street names along
-## their streets. Labels never overlap each other or a pin, and a label that
-## would be cut off at the edge of the map waits until it fits.
+## Names on the map in the pixel font, a constant size on screen over the
+## moving city. What shows depends on the zoom step: water and neighbourhoods
+## always, then causeways, shields and street names from 1x, then parks and
+## islands as they come into range. Text is only ever level or turned a
+## quarter, so its pixels stay square. Labels never overlap each other or a
+## pin, and a label that would be cut off at the edge waits until it fits.
 
-const PAPER := Color("#fff5e9")
-const MUTED := Color("#c6bbd1")
+const StreetStyle = preload("res://game/skin.gd")
+const PAPER := Color("#fff2e0")
+const MUTED := Color("#a493c9")
 const MINT := Color("#85e6cd")
 const CORAL := Color("#ff9f89")
-const LEAF := Color("#a6dcbc")
-const HALO := Color(0.05, 0.04, 0.1, 0.8)
-const SHIELD := Color("#3a2950")
+const LEAF := Color("#a6e8bc")
+const HALO := Color("#0b0716")
+const SHIELD := Color("#2f2552")
+const SIZE := 8
 
 var city: CityData
 var camera: MapCamera
@@ -34,18 +37,27 @@ var _taken: Array[Rect2] = []
 
 
 func _ready() -> void:
-	_display = _font(preload("res://assets/fonts/display.ttf"), 3)
-	_wide = _font(preload("res://assets/fonts/display.ttf"), 7)
-	_body = _font(preload("res://assets/fonts/body.ttf"), 0)
+	_display = _font(1)
+	_wide = _font(3)
+	_body = _font(0)
 
 
-static func _font(file: FontFile, spacing: int) -> FontVariation:
-	var face: FontFile = file.duplicate()
-	face.multichannel_signed_distance_field = true
+static func _font(spacing: int) -> FontVariation:
 	var v := FontVariation.new()
-	v.base_font = face
+	v.base_font = StreetStyle.SMALL
 	v.spacing_glyph = spacing
 	return v
+
+
+## The zoom step from which a landmark shows, from its old zoom threshold.
+static func _step_for(min_zoom: float) -> float:
+	if min_zoom <= 0.7:
+		return 0.5
+	if min_zoom <= 1.3:
+		return 1.0
+	if min_zoom <= 2.1:
+		return 2.0
+	return 3.0
 
 
 func _draw() -> void:
@@ -55,7 +67,7 @@ func _draw() -> void:
 		_taken.append(r.grow(3.0))
 	var z := camera.zoom_level
 	var view := Rect2(Vector2(4, 4), camera.view_size - Vector2(8, 8 + inset_bottom))
-	var low := z < 1.0
+	var low := z < 0.75
 	# Neighbourhoods that matter now, then the water, then the rest.
 	for pass_related in [true, false]:
 		for d in city.districts:
@@ -65,30 +77,29 @@ func _draw() -> void:
 			var alpha := 0.95 if (pass_related or not low) else 0.6
 			if not open:
 				alpha = 0.5 if not low else 0.38
-			var size := 15 if z >= 1.4 else 13
 			var sub := "" if open else "LEVEL %d" % d.unlock_level
-			_place_text(d.title.to_upper(), d.label_at, 0.0, size, Color(PAPER if open else MUTED, alpha), _display, view, sub)
+			_place_text(d.title.to_upper(), d.label_at, 0.0, SIZE, Color(PAPER if open else MUTED, alpha), _display, view, sub)
 		if pass_related:
 			for m in city.landmarks:
-				if m.kind == LandmarkDef.Kind.WATER and z >= m.min_zoom:
-					_place_text(m.title, m.position, m.angle, 17 if z < 1.2 else 19, Color(MINT, 0.5), _wide, view)
+				if m.kind == LandmarkDef.Kind.WATER and z >= _step_for(m.min_zoom):
+					_place_text(m.title, m.position, m.angle, SIZE, Color(MINT, 0.75), _wide, view)
 	if z >= 0.95:
 		for bridge in city.causeways:
 			if bridge.path.size() > 1 and bridge.title != "Tide Pier":
 				var seg := _longest(bridge.path)
 				var angle := _upright((seg[1] - seg[0]).angle())
 				var normal := Vector2.from_angle(angle - PI / 2) * (9.0 / z)
-				_place_text(bridge.title, (seg[0] + seg[1]) * 0.5 + normal, rad_to_deg(angle), 10,
+				_place_text(bridge.title.to_upper(), (seg[0] + seg[1]) * 0.5 + normal, rad_to_deg(angle), SIZE,
 					Color(MUTED, 0.9 if bridge.unlock_level <= level else 0.55), _body, view)
 	for m in city.landmarks:
-		if m.kind != LandmarkDef.Kind.WATER and z >= m.min_zoom:
-			var tint := Color(LEAF, 0.92) if m.kind == LandmarkDef.Kind.PARK else Color(PAPER, 0.78)
-			_place_text(m.title, m.position, m.angle, 10, tint, _body, view)
-	if z >= 0.55:
+		if m.kind != LandmarkDef.Kind.WATER and z >= _step_for(m.min_zoom):
+			var tint := LEAF if m.kind == LandmarkDef.Kind.PARK else PAPER
+			_place_text(m.title.to_upper(), m.position, m.angle, SIZE, tint, _body, view)
+	if z >= 0.95:
 		for road in city.roads:
 			if not road.shield.is_empty():
 				_shields(road, view)
-	if z >= 1.35:
+	if z >= 0.95:
 		for road in city.roads:
 			if road.kind == RoadDef.Kind.MAIN and not road.title.is_empty():
 				_street(road, view)
@@ -98,25 +109,33 @@ func _draw() -> void:
 func _place_text(text: String, at: Vector2, degrees: float, size: int, color: Color, font: Font,
 		view: Rect2, sub := "") -> bool:
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	var height := size * 1.05 + (11.0 if not sub.is_empty() else 0.0)
-	var centre := camera.to_screen(at)
-	var angle := deg_to_rad(degrees)
+	var height := size + 2.0 + (10.0 if not sub.is_empty() else 0.0)
+	var centre := camera.to_screen(at).round()
+	var angle := _quarter(deg_to_rad(degrees))
 	var box := _box(centre, Vector2(width + 6, height + 4), angle)
 	if not _free(box, view):
 		return false
 	_taken.append(box)
 	shown.append([text, box])
 	draw_set_transform(centre, angle)
-	var origin := Vector2(-width * 0.5, size * 0.36 - (5.5 if not sub.is_empty() else 0.0))
-	draw_string_outline(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, HALO)
+	var origin := Vector2(floorf(-width * 0.5), 4.0 - (5.0 if not sub.is_empty() else 0.0))
+	draw_string_outline(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 2, HALO)
 	draw_string(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 	if not sub.is_empty():
-		var sub_width := font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
-		var sub_origin := Vector2(-sub_width * 0.5, origin.y + 12.0)
-		draw_string_outline(font, sub_origin, sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, 3, HALO)
-		draw_string(font, sub_origin, sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(CORAL, color.a + 0.1))
+		var sub_width := font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		var sub_origin := Vector2(floorf(-sub_width * 0.5), origin.y + 10.0)
+		draw_string_outline(font, sub_origin, sub, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 2, HALO)
+		draw_string(font, sub_origin, sub, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(CORAL, clampf(color.a + 0.15, 0.0, 1.0)))
 	draw_set_transform(Vector2.ZERO)
 	return true
+
+
+## Pixel text is only drawn level or turned a quarter.
+static func _quarter(angle: float) -> float:
+	var a := wrapf(angle, -PI, PI)
+	if absf(absf(a) - PI / 2) < deg_to_rad(25.0):
+		return -PI / 2 if a < 0.0 else PI / 2
+	return 0.0
 
 
 ## Number badges along a highway, about every 260 pixels on screen.
@@ -130,15 +149,15 @@ func _shields(road: RoadDef, view: Rect2) -> void:
 		var t := carry
 		while t < length:
 			var at := a.lerp(b, t / length)
-			var width := _body.get_string_size(road.shield, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 12.0
-			var box := Rect2(at - Vector2(width, 17) * 0.5, Vector2(width, 17))
+			var width := ceilf(_body.get_string_size(road.shield, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x) + 6.0
+			var box := Rect2((at - Vector2(width, 11) * 0.5).round(), Vector2(width, 11))
 			if _free(box, view):
 				_taken.append(box.grow(2.0))
 				shown.append([road.shield, box])
-				draw_rect(box, SHIELD)
-				draw_rect(box, CORAL, false, 1.2)
-				draw_string(_body, Vector2(box.position.x + 6, box.position.y + 12.5), road.shield,
-					HORIZONTAL_ALIGNMENT_LEFT, -1, 10, PAPER)
+				draw_rect(box, CORAL)
+				draw_rect(box.grow(-1), SHIELD)
+				draw_string(_body, Vector2(box.position.x + 3, box.position.y + 9), road.shield,
+					HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, PAPER)
 			t += gap
 		carry = t - length
 
@@ -152,11 +171,11 @@ func _street(road: RoadDef, view: Rect2) -> void:
 		if cut.size() == 2 and cut[0].distance_to(cut[1]) > best_a.distance_to(best_b):
 			best_a = cut[0]
 			best_b = cut[1]
-	var width := _body.get_string_size(road.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+	var width := _body.get_string_size(road.title.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x
 	if best_a.distance_to(best_b) < width + 24.0:
 		return
 	var angle := _upright((best_b - best_a).angle())
-	_place_text(road.title, camera.to_world((best_a + best_b) * 0.5), rad_to_deg(angle), 10, Color(PAPER, 0.72), _body, view)
+	_place_text(road.title.to_upper(), camera.to_world((best_a + best_b) * 0.5), rad_to_deg(angle), SIZE, Color(PAPER, 0.85), _body, view)
 
 
 func _free(box: Rect2, view: Rect2) -> bool:

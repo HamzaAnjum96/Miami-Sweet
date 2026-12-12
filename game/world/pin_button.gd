@@ -1,10 +1,11 @@
 class_name PinButton
 extends Button
-## One place on the main screen's map: a tappable marker that stays the same
-## size at any zoom, with a 48 px or larger touch target and a spoken name.
+## One place on the map: a pixel marker that stays the same size at any zoom,
+## with a touch target of at least 32 canvas pixels (about 48 dp at 4x) and a
+## spoken name.
 
-## Where the marker's circle sits inside the button.
-const ANCHOR := Vector2(44, 18)
+## Where the marker's centre sits inside the button.
+const ANCHOR := Vector2(20, 12)
 const SPOKEN := ["ready to collect", "job available", "job running", "busy", "locked"]
 
 var place: PlaceDef
@@ -33,7 +34,7 @@ func setup(p: PlaceDef) -> void:
 	name = p.id
 	flat = true
 	text = ""
-	custom_minimum_size = Vector2(88, 56)
+	custom_minimum_size = Vector2(40, 34)
 	size = custom_minimum_size
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	for look in ["normal", "hover", "pressed", "disabled", "focus"]:
@@ -58,8 +59,10 @@ func show_state(p_status: int, p_done: float, p_chosen: bool) -> void:
 func _process(delta: float) -> void:
 	if not motion or not visible:
 		return
+	var before := floori(_phase * 4.0)
 	_phase = fmod(_phase + delta * 0.8, 1.0)
-	queue_redraw()
+	if floori(_phase * 4.0) != before:
+		queue_redraw()
 
 
 func _draw() -> void:
@@ -67,10 +70,10 @@ func _draw() -> void:
 		return
 	draw_set_transform(ANCHOR)
 	if motion and (status == JobBoard.Status.READY or chosen):
+		# A ring that steps outwards in four frames, like a radar blip.
 		var tone := PinLayer.MINT if status == JobBoard.Status.READY else PinLayer.CORAL
-		draw_arc(Vector2.ZERO, 17.0 + 12.0 * _phase, 0.0, TAU, 40, Color(tone, 0.55 * (1.0 - _phase)), 2.0, true)
+		var frame := floori(_phase * 4.0)
+		PinLayer.ring(self, Vector2.ZERO, PinLayer.RADIUS + 3 + frame * 2, Color(tone, 0.8 - frame * 0.18))
 	if boosted:
-		for k in 12:
-			var a := k * TAU / 12.0
-			draw_arc(Vector2.ZERO, 21.0, a, a + TAU / 24.0, 4, PinLayer.GOLD, 2.0, true)
+		PinLayer.ring(self, Vector2.ZERO, PinLayer.RADIUS + 4, PinLayer.GOLD, 1.0, true)
 	PinLayer.paint(self, place, status, done, chosen, not compact)

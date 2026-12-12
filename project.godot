@@ -10,12 +10,13 @@ boot_splash/bg_color=Color(0.067, 0.059, 0.118, 1)
 boot_splash/show_image=false
 
 [display]
-window/size/viewport_width=360
-window/size/viewport_height=640
-window/size/window_width_override=390
-window/size/window_height_override=780
-window/stretch/mode="canvas_items"
+window/size/viewport_width=270
+window/size/viewport_height=480
+window/size/window_width_override=540
+window/size/window_height_override=1080
+window/stretch/mode="viewport"
 window/stretch/aspect="expand"
+window/stretch/scale_mode="integer"
 window/handheld/orientation=1
 
 [input_devices]
@@ -26,5 +27,14 @@ pointing/android/enable_pan_and_scale_gestures=true
 textures/vram_compression/import_etc2_astc=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
-textures/canvas_textures/default_texture_filter=1
+textures/canvas_textures/default_texture_filter=0
+2d/snap/snap_2d_transforms_to_pixel=true
+2d/snap/snap_2d_vertices_to_pixel=true
 environment/defaults/default_clear_color=Color(0.063, 0.059, 0.11, 1)
+
+[gui]
+
+theme/custom_font="res://assets/fonts/vt323.ttf"
+theme/default_font_antialiasing=0
+theme/default_font_hinting=0
+theme/default_font_subpixel_positioning=0

@@ -4,11 +4,10 @@ extends Button
 ## a job ready to collect, or the next stop the phone suggests. Tap it to
 ## glide there.
 
-const SIZE := Vector2(54, 54)
+const SIZE := Vector2(32, 32)
 const MINT := Color("#85e6cd")
 const CORAL := Color("#ff9f89")
-const INK := Color("#171425")
-const PAPER := Color("#fff5e9")
+const NIGHT := Color("#0b0716")
 
 var place: PlaceDef
 var ready_to_collect := false
@@ -31,20 +30,25 @@ func setup(p: PlaceDef) -> void:
 
 func point(at: Vector2, p_heading: float, p_ready: bool) -> void:
 	position = (at - SIZE * 0.5).round()
-	if not is_equal_approx(p_heading, heading) or p_ready != ready_to_collect:
-		heading = p_heading
+	var snapped := snappedf(p_heading, PI / 4.0)
+	if not is_equal_approx(snapped, heading) or p_ready != ready_to_collect:
+		heading = snapped
 		ready_to_collect = p_ready
 		accessibility_name = "%s, %s, off screen" % [place.title, "ready to collect" if p_ready else "next stop"]
 		queue_redraw()
 
 
 func _draw() -> void:
-	var c := SIZE * 0.5
-	var fill := MINT if ready_to_collect else CORAL
-	draw_circle(c + Vector2(1, 2), 15.5, Color(0, 0, 0, 0.45), true, -1.0, true)
-	draw_circle(c, 15.0, fill, true, -1.0, true)
-	draw_circle(c, 15.0, PAPER, false, 1.5, true)
-	var tip := c + Vector2.from_angle(heading) * 9.0
-	var left := c + Vector2.from_angle(heading + 2.5) * 7.0
-	var right := c + Vector2.from_angle(heading - 2.5) * 7.0
-	draw_colored_polygon(PackedVector2Array([tip, left, c + Vector2.from_angle(heading) * -1.0, right]), INK)
+	var c := (SIZE * 0.5).floor()
+	PinLayer.disc(self, c + Vector2(1, 1), 9, Color(0, 0, 0, 0.45))
+	PinLayer.disc(self, c, 9, NIGHT)
+	PinLayer.disc(self, c, 8, MINT if ready_to_collect else CORAL)
+	# A blocky arrowhead in one of eight directions.
+	var dir := Vector2.from_angle(heading)
+	var side := dir.orthogonal()
+	for k in range(0, 6):
+		var base := c + dir * (3 - k)
+		var half := k
+		for s in range(-half, half + 1):
+			var p := (base + side * s * 0.75).round()
+			draw_rect(Rect2(p, Vector2.ONE), NIGHT)

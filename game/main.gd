@@ -66,6 +66,8 @@ var _next_tick := 0
 
 func _ready() -> void:
 	get_tree().quit_on_go_back = false
+	get_window().size_changed.connect(_fit_canvas)
+	_fit_canvas()
 	catalog = Catalog.load_jobs()
 	calendar = EventCalendar.shared()
 	store = SaveStore.new(save_dir)
@@ -114,6 +116,19 @@ func _ready() -> void:
 	state.clock = now()
 	runner.tick(now())
 	refresh()
+
+
+## Keeps the pixel canvas 240 to 300 wide by picking a whole-number scale
+## for this screen: 3x on a 720 px-wide phone, 4x at 1080, 5x at 1440.
+func _fit_canvas() -> void:
+	var window := get_window()
+	if window.content_scale_mode != Window.CONTENT_SCALE_MODE_VIEWPORT:
+		return
+	var real := DisplayServer.window_get_size()
+	if real.x <= 0 or real.y <= 0:
+		return
+	var factor := maxi(1, roundi(real.x / 270.0))
+	window.content_scale_size = Vector2i(real.x / factor, real.y / factor)
 
 
 func now() -> int:
@@ -360,29 +375,30 @@ func _process(_delta: float) -> void:
 func _build_status(column: VBoxContainer) -> void:
 	_status_bar.name = "StatusBar"
 	column.add_child(_status_bar)
-	var row := StreetStyle.row(8)
-	_status_bar.add_child(StreetStyle.margin(row, 18, 4, 16, 4))
-	_status_time = StreetStyle.label("", 13, StreetStyle.PAPER)
+	var row := StreetStyle.row(5)
+	_status_bar.add_child(StreetStyle.margin(row, 8, 3, 7, 3))
+	_status_time = StreetStyle.label("", 8, StreetStyle.PAPER, StreetStyle.SMALL)
 	_status_time.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_status_time)
-	_status_wallet = StreetStyle.label("", 15, StreetStyle.MINT, StreetStyle.DISPLAY)
+	_status_wallet = StreetStyle.label("", 8, StreetStyle.MINT, StreetStyle.SMALL)
 	_status_wallet.name = "Wallet"
 	row.add_child(_status_wallet)
 	row.add_child(Painted.new(func(ci: Control) -> void:
 		for k in 4:
-			var h := 3.0 + k * 2.5
-			ci.draw_rect(Rect2(k * 4.0, 13.0 - h, 3.0, h), StreetStyle.PAPER), Vector2(16, 14)))
+			var h := 2 + k * 2
+			ci.draw_rect(Rect2(k * 3, 8 - h, 2, h), StreetStyle.PAPER), Vector2(11, 8)))
 	row.add_child(Painted.new(func(ci: Control) -> void:
-		ci.draw_rect(Rect2(0, 2, 20, 10), StreetStyle.PAPER, false, 1.2)
-		ci.draw_rect(Rect2(2, 4, 13, 6), StreetStyle.PAPER)
-		ci.draw_rect(Rect2(20.5, 5, 2, 4), StreetStyle.PAPER), Vector2(24, 14)))
+		ci.draw_rect(Rect2(0, 1, 12, 7), StreetStyle.PAPER)
+		ci.draw_rect(Rect2(1, 2, 10, 5), StreetStyle.INK)
+		ci.draw_rect(Rect2(2, 3, 6, 3), StreetStyle.MINT)
+		ci.draw_rect(Rect2(12, 3, 1, 3), StreetStyle.PAPER), Vector2(13, 8)))
 
 
 func _build_indicator(column: VBoxContainer) -> void:
 	var bar := Button.new()
 	bar.name = "HomeIndicator"
 	bar.flat = true
-	bar.custom_minimum_size.y = 24
+	bar.custom_minimum_size.y = 14
 	bar.accessibility_name = "Home"
 	bar.focus_mode = Control.FOCUS_NONE
 	for look in ["normal", "hover", "pressed"]:
@@ -393,8 +409,8 @@ func _build_indicator(column: VBoxContainer) -> void:
 			go_home())
 	column.add_child(bar)
 	var line := Painted.new(func(ci: Control) -> void:
-		var w := 118.0
-		ci.draw_rect(Rect2((ci.size.x - w) * 0.5, ci.size.y * 0.5 - 2.5, w, 5), Color(StreetStyle.PAPER, 0.75)))
+		var w := 60.0
+		ci.draw_rect(Rect2(floorf((ci.size.x - w) * 0.5), floorf(ci.size.y * 0.5) - 1, w, 3), Color(StreetStyle.PAPER, 0.8)))
 	bar.add_child(line)
 	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
@@ -421,30 +437,30 @@ func _safe_area() -> void:
 func _build_banner() -> void:
 	_banner = PanelContainer.new()
 	_banner.name = "Banner"
-	_banner.add_theme_stylebox_override("panel", StreetStyle.box(Color(StreetStyle.SURFACE, 0.97), 16, Color(StreetStyle.PAPER, 0.18), 1))
+	_banner.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.SURFACE, 8, StreetStyle.LINE, 1))
 	_banner.mouse_filter = Control.MOUSE_FILTER_STOP
 	_banner.visible = false
 	_overlay.add_child(_banner)
-	var row := StreetStyle.row(12)
-	_banner.add_child(StreetStyle.margin(row, 12, 10, 14, 10))
+	var row := StreetStyle.row(6)
+	_banner.add_child(StreetStyle.margin(row, 5, 4, 6, 4))
 	_banner_badge = Painted.new(func(ci: Control) -> void:
-		var c := ci.size * 0.5
-		ci.draw_circle(c, 16.0, _banner_tint, true, -1.0, true)
+		var c := (ci.size * 0.5).floor()
+		PinLayer.disc(ci, c, 8, _banner_tint)
 		if _banner_initial.is_empty():
-			ci.draw_polyline(PackedVector2Array([c + Vector2(-6, 0), c + Vector2(-1.5, 5), c + Vector2(7, -5)]), StreetStyle.INK, 2.5, true)
+			ci.draw_texture(StreetStyle.ICONS["check"], c - Vector2(3, 3), StreetStyle.INK)
 		else:
-			var f := StreetStyle.DISPLAY
-			var w := f.get_string_size(_banner_initial, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-			ci.draw_string(f, Vector2(c.x - w * 0.5, c.y + 6), _banner_initial, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, StreetStyle.INK),
-		Vector2(34, 34))
+			var f: Font = StreetStyle.SMALL
+			var w := f.get_string_size(_banner_initial, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+			ci.draw_string(f, Vector2(floorf(c.x - w * 0.5) + 1, c.y + 4), _banner_initial, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, StreetStyle.INK),
+		Vector2(18, 18))
 	_banner_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_banner_badge)
 	var text := StreetStyle.column(2)
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(text)
-	_banner_title = StreetStyle.kicker("", StreetStyle.CORAL, 12)
+	_banner_title = StreetStyle.kicker("", StreetStyle.CORAL)
 	text.add_child(_banner_title)
-	_banner_body = StreetStyle.label("", 14, StreetStyle.PAPER)
+	_banner_body = StreetStyle.label("", 16, StreetStyle.PAPER)
 	_banner_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_banner_body.max_lines_visible = 2
 	text.add_child(_banner_body)
@@ -466,16 +482,16 @@ func banner(title: String, body: String, link := "", tint: Color = StreetStyle.M
 	_banner_title.text = title.to_upper()
 	_banner_body.text = body
 	_banner_link = link
-	var width := minf(size.x - 20.0, 420.0)
+	var width := minf(size.x - 10.0, 280.0)
 	_banner.custom_minimum_size.x = width
-	_banner_body.custom_minimum_size.x = width - 74.0
-	_banner_body.size.x = width - 74.0
+	_banner_body.custom_minimum_size.x = width - 37.0
+	_banner_body.size.x = width - 37.0
 	_banner.reset_size()
 	_banner.position = Vector2((size.x - width) * 0.5, -_banner.size.y - 10.0)
 	_banner.visible = true
 	if _banner_tween and _banner_tween.is_valid():
 		_banner_tween.kill()
-	var shown_y := float(_safe.get_theme_constant("margin_top")) + 30.0
+	var shown_y := float(_safe.get_theme_constant("margin_top")) + 16.0
 	if settings.reduce_motion:
 		_banner.position.y = shown_y
 		_banner_tween = create_tween()
@@ -493,29 +509,25 @@ func celebrate(title: String, line: String, color: Color) -> void:
 	var card := StreetStyle.column(0)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.name = "Celebration"
-	var big := StreetStyle.label(title, 46, color, StreetStyle.DISPLAY)
+	var big := StreetStyle.outlined(StreetStyle.label(title, 30, color, StreetStyle.HERO))
 	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	big.add_theme_color_override("font_outline_color", Color(StreetStyle.INK, 0.9))
-	big.add_theme_constant_override("outline_size", 10)
+	big.add_theme_constant_override("outline_size", 4)
 	card.add_child(big)
-	var small := StreetStyle.label(line, 15, StreetStyle.PAPER)
+	var small := StreetStyle.outlined(StreetStyle.label(line, 16, StreetStyle.PAPER))
 	small.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	small.add_theme_color_override("font_outline_color", Color(StreetStyle.INK, 0.9))
-	small.add_theme_constant_override("outline_size", 6)
-	StreetStyle.wrap(small, size.x - 40.0)
+	StreetStyle.wrap(small, size.x - 20.0)
 	card.add_child(small)
 	_overlay.add_child(card)
-	card.size = Vector2(size.x - 40.0, 0)
+	card.size = Vector2(size.x - 20.0, 0)
 	card.reset_size()
-	card.position = Vector2(20, size.y * 0.36)
+	card.position = Vector2(10, floorf(size.y * 0.36))
 	card.pivot_offset = card.size * 0.5
 	var t := create_tween()
 	if not settings.reduce_motion:
-		card.scale = Vector2(1.25, 1.25)
-		card.modulate.a = 0.0
-		t.set_parallel().tween_property(card, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		t.tween_property(card, "modulate:a", 1.0, 0.12)
-		t = t.chain()
+		# Stepped like a sprite: 2x, 1.5x, then rest, with no smoothing between.
+		card.scale = Vector2(2, 2)
+		t.tween_callback(func() -> void: card.scale = Vector2(1.5, 1.5)).set_delay(0.06)
+		t.tween_callback(func() -> void: card.scale = Vector2.ONE).set_delay(0.06)
 	t.tween_interval(1.1)
 	t.tween_property(card, "modulate:a", 0.0, 0.3)
 	t.tween_callback(card.queue_free)
@@ -523,13 +535,11 @@ func celebrate(title: String, line: String, color: Color) -> void:
 
 func _on_cash(from: int, to: int) -> void:
 	var delta := to - from
-	var float_label := StreetStyle.label(("+" if delta > 0 else "−") + StreetStyle.money(absi(delta)), 15,
-		StreetStyle.MINT if delta > 0 else StreetStyle.CORAL, StreetStyle.DISPLAY)
-	float_label.add_theme_color_override("font_outline_color", StreetStyle.INK)
-	float_label.add_theme_constant_override("outline_size", 5)
+	var float_label := StreetStyle.outlined(StreetStyle.label(("+" if delta > 0 else "-") + StreetStyle.money(absi(delta)), 8,
+		StreetStyle.MINT if delta > 0 else StreetStyle.CORAL, StreetStyle.SMALL))
 	_overlay.add_child(float_label)
 	var anchor := _status_wallet.get_global_rect()
-	float_label.position = Vector2(anchor.position.x - 8.0, anchor.end.y + 2.0)
+	float_label.position = Vector2(anchor.position.x - 4.0, anchor.end.y + 2.0).round()
 	if _wallet_tween and _wallet_tween.is_valid():
 		_wallet_tween.kill()
 	if settings.reduce_motion:
@@ -544,7 +554,7 @@ func _on_cash(from: int, to: int) -> void:
 		_shown_cash = roundi(v)
 		_status_wallet.text = StreetStyle.money(_shown_cash), float(from), float(to), 0.6)
 	var drift := create_tween().set_parallel()
-	drift.tween_property(float_label, "position:y", float_label.position.y + 18.0, 0.9)
+	drift.tween_property(float_label, "position:y", float_label.position.y + 10.0, 0.9)
 	drift.tween_property(float_label, "modulate:a", 0.0, 0.9).set_delay(0.3)
 	drift.chain().tween_callback(float_label.queue_free)
 
