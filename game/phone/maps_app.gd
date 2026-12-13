@@ -98,6 +98,7 @@ func build() -> void:
 	_ticket_summary.name = "TicketDetails"
 	_ticket_summary.custom_minimum_size.y = 44
 	_ticket_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ticket_summary.size_flags_stretch_ratio = 1.2
 	_ticket_summary.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	for state_name in ["normal", "hover", "pressed"]:
 		_ticket_summary.add_theme_stylebox_override(state_name, StyleBoxEmpty.new())
