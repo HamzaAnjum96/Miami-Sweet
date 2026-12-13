@@ -98,7 +98,15 @@ function bake(opt) {
   const t0 = Date.now(), sc = M.buildCity(city, opt), Ls = SUNS.map(M.lightAt), Lnight = M.lightAt(22.5), Lk = KEYS.map(M.lightAt);
   sc.heights();
   const placeIndex = {}, places = {};
-  (city.places || []).forEach((p, i) => { const b = sc.anchors[p.id]; if (!b) return; placeIndex[b.oid] = i + 1; const top = b.top || 0, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, s = sc.screen(cx, cy, top); places[p.id] = { index: i + 1, world: [cx, cy], top: Math.round(top), screen: [Math.round(s[0]), Math.round(s[1])], rect: [b.x0, b.y0, b.x1, b.y1] }; });
+  (city.places || []).forEach((p, i) => {
+    const b = sc.anchors[p.id]; if (!b) return; placeIndex[b.oid] = i + 1;
+    const top = b.top || 0, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, s = sc.screen(cx, cy, top);
+    // the view pixels its parts and sprites can cover, for the selection outline
+    const box = [1e9, 1e9, -1e9, -1e9], grow = (x, y) => { box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y); };
+    for (const pt of sc.parts) if (pt.oid === b.oid) for (let k = 0; k < 8; k++) { const q = sc.screen(k & 1 ? pt.bb[3] : pt.bb[0], k & 2 ? pt.bb[4] : pt.bb[1], k & 4 ? pt.bb[5] : pt.bb[2]); grow(q[0], q[1]); }
+    for (const sp of sc.sprites) if (sp.oid === b.oid) { const q = sc.screen(sp.X, sp.Y, sp.Z || 0); grow(q[0] - sp.sp.ax, q[1] - sp.sp.ay); grow(q[0] - sp.sp.ax + sp.sp.w, q[1] - sp.sp.ay + sp.sp.h); }
+    places[p.id] = { index: i + 1, world: [cx, cy], top: Math.round(top), screen: [Math.round(s[0]), Math.round(s[1])], rect: [b.x0, b.y0, b.x1, b.y1], box: box.map(Math.round) };
+  });
   // palm canopies shade the ground, and every building shades what lies away from the sun
   const blobs = Ls.map(L => M.Renderer.prototype.blobMask.call({ sc: sc }, L));
   const shadows = Ls.map(L => shadowHeights(sc, L.S));

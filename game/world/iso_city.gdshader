@@ -23,12 +23,16 @@ uniform float win = 0.05;
 uniform float win_i = 0.25;
 uniform float shop = 0.35;
 uniform float clouds = 0.0;
+// Random values, one per noise cell, that tile (IsoCityView makes it).
+uniform sampler2D clouds_tex : filter_linear, repeat_enable;
+const float CLOUD_CELLS = 32.0;
 // Seconds, for flicker, blinking lights, drifting clouds and the water.
 uniform float clock = 0.0;
 // Towards the sun, for things that move.
 uniform vec3 sun_dir = vec3(0.48, 0.26, 0.84);
-// The place index to outline (0 for none).
+// The place index to outline (0 for none), and the view pixels its building covers.
 uniform int focus = 0;
+uniform vec4 focus_box = vec4(0.0);
 // Cars, boats and wakes drawn this frame in view pixels from dyn_origin (IsoTraffic): colour,
 // and in alpha (face << 6) | (1 + (height + 2) * 2), where face is top, +X, +Y or a light.
 uniform sampler2D dyn_tex : filter_nearest, repeat_disable;
@@ -50,24 +54,12 @@ void vertex() {
 	view_px = VERTEX;
 }
 
-float vnoise(vec2 p, int s) {
-	vec2 i = floor(p);
-	vec2 f = p - i;
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	int x = int(i.x);
-	int y = int(i.y);
-	float a = hh(x, y, s);
-	float b = hh(x + 1, y, s);
-	float c = hh(x, y + 1, s);
-	float d = hh(x + 1, y + 1, s);
-	return a + (b - a) * u.x + (c - a) * u.y + (a - b - c + d) * u.x * u.y;
-}
-
-// Cloud shadows drifting over the city by day.
+// Cloud shadows drifting over the city by day: two scales of value noise from a small
+// tiling texture of random values (filtered, so a lookup is one fetch), cut into two steps.
 float cloud(vec2 world) {
-	vec2 c = floor(world * 0.5) * 2.0 + 16000.0;
-	float nv = vnoise(vec2(c.x + clock * 5.0, c.y - clock * 2.5) / 80.0, 11) * 0.8
-		+ vnoise(vec2(c.x, c.y + clock) / 23.0, 12) * 0.2;
+	vec2 c = floor(world * 0.5) * 2.0;
+	float nv = texture(clouds_tex, vec2(c.x + clock * 5.0, c.y - clock * 2.5) / (80.0 * CLOUD_CELLS)).r * 0.8
+		+ texture(clouds_tex, vec2(c.x, c.y + clock) / (23.0 * CLOUD_CELLS) + 0.37).r * 0.2;
 	return nv > 0.66 ? 0.8 : (nv > 0.62 ? 0.9 : 1.0);
 }
 
@@ -211,7 +203,8 @@ void fragment() {
 		}
 	}
 	col += glow * emission(kind, key);
-	if (focus > 0 && byte(a.a) != 255 - focus) {
+	if (focus > 0 && byte(a.a) != 255 - focus && view_px.x >= focus_box.x && view_px.y >= focus_box.y
+			&& view_px.x < focus_box.z && view_px.y < focus_box.w) {
 		// an outline around the selected place's building
 		ivec2 lim = half_size - 1;
 		int f = 255 - focus;

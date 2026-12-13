@@ -28,6 +28,11 @@ const GOLD := Color("#ffd59d")
 const CORAL := Color("#ff9f89")
 const WHITE := Color("#f4efe8")
 const POST := Color("#2b2733")
+const GULL := Color("#f4efe8")
+const GULL_SHADOW := Color(0.08, 0.06, 0.12, 0.22)
+## Where gulls wheel by day, in map units: the beaches, the bay front, the port and the keys.
+const GULL_HAUNTS := [Vector2(880, 1050), Vector2(905, 760), Vector2(400, 1070), Vector2(560, 1150),
+	Vector2(530, 1480), Vector2(860, 400)]
 
 @export var city: CityData
 ## The player's level: neighbourhoods above it are veiled.
@@ -56,6 +61,7 @@ var focus_place := "":
 			focus_place = value
 			if _near_mat:
 				_near_mat.set_shader_parameter("focus", place_index(value))
+				_near_mat.set_shader_parameter("focus_box", place_box(value))
 ## Load chunks as they're needed rather than in the background (tests).
 var sync_loading := false
 ## The camera this view is drawn under, for what's on screen.
@@ -85,8 +91,10 @@ var _dyn_vp: SubViewport
 var _dyn: Layer
 var _sea_near: ImageTexture
 var _sea_far: ImageTexture
-## How brightly the street lights burn now (the lighthouse turns with them).
+## How brightly the street lights burn now (the lighthouse turns with them),
+## and how strong the sun is (gulls fly by day).
 var _lamp := 0.0
+var _sun := 0.0
 
 static var _manifest: Dictionary = {}
 static var _districts: Dictionary = {}
@@ -130,6 +138,15 @@ static func place_index(id: String) -> int:
 	return int(manifest().places.get(id, {}).get("index", 0))
 
 
+## The view pixels a place's building can cover, two pixels larger all round,
+## as (left, top, right, bottom); zero for none.
+static func place_box(id: String) -> Vector4:
+	var b: Array = manifest().places.get(id, {}).get("box", [])
+	if b.is_empty():
+		return Vector4.ZERO
+	return Vector4(float(b[0]) - 2.0, float(b[1]) - 2.0, float(b[2]) + 2.0, float(b[3]) + 2.0)
+
+
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var m := manifest()
@@ -144,6 +161,7 @@ func _ready() -> void:
 	_sea_far = _sea_overview(m)
 	_far_mat = _material(FAR)
 	_near_mat = _material(NEAR)
+	_near_mat.set_shader_parameter("clouds_tex", _cloud_noise())
 	_far = _layer(_paint_far, _far_mat)
 	_near = _layer(_paint_near, _near_mat)
 	_over = _layer(_paint_over, null)
@@ -201,6 +219,16 @@ static func _sea_chunk(m: Dictionary) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+## Random values on a 32 x 32 grid that tiles, for the drifting cloud shadows.
+static func _cloud_noise() -> ImageTexture:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var data := PackedByteArray()
+	for k in 32 * 32:
+		data.append(rng.randi_range(0, 255))
+	return ImageTexture.create_from_image(Image.create_from_data(32, 32, false, Image.FORMAT_L8, data))
+
+
 ## Open water in the overviews, lit at the four times of day.
 static func _sea_overview(m: Dictionary) -> ImageTexture:
 	var img := Image.create_empty(2, 2, false, Image.FORMAT_RGBA8)
@@ -248,7 +276,7 @@ func _process(delta: float) -> void:
 	if not reduce_motion:
 		clock = fmod(clock + delta, 3600.0)
 		_near_mat.set_shader_parameter("clock", clock)
-		if _lamp > 0.05 and not manifest().beacons.is_empty():
+		if (_lamp > 0.05 and not manifest().beacons.is_empty()) or (_sun > 0.5 and lod == 0):
 			_over.queue_redraw()
 	_stream()
 	_move()
@@ -374,7 +402,11 @@ func _paint_over(ci: CanvasItem) -> void:
 	for bridge in city.causeways:
 		if not bridge.is_open(level, has_car) and bridge.path.size() > 1:
 			_gate(ci, p, bridge.path[0], bridge.path[1])
-	if reduce_motion or _lamp < 0.05:
+	if reduce_motion:
+		return
+	if _sun > 0.5 and lod == 0:
+		_paint_gulls(ci, p)
+	if _lamp < 0.05:
 		return
 	for b: Array in manifest().beacons:
 		var at := Vector2(b[0], b[1])
@@ -384,6 +416,27 @@ func _paint_over(ci: CanvasItem) -> void:
 			var d := Vector2.from_angle(turn + side) * 150.0
 			beam.append(at + Vector2(d.x - d.y, (d.x + d.y) * 0.5))
 		ci.draw_colored_polygon(beam, Color(GOLD, 0.18 * _lamp))
+
+
+## Gulls wheeling over the water and beaches by day, high enough that their
+## shadows fall well below them; each flaps on its own beat.
+func _paint_gulls(ci: CanvasItem, p: Transform2D) -> void:
+	var view := _visible().grow(40.0)
+	for h in GULL_HAUNTS.size():
+		for k in 3:
+			var seed := h * 3 + k
+			var turn := clock * (0.21 + 0.03 * k) * (1.0 if seed % 2 == 0 else -1.0) + seed * 2.1
+			var ground: Vector2 = GULL_HAUNTS[h] + Vector2(cos(turn), sin(turn)) * (40.0 + 18.0 * k)
+			var at := (p * ground).round()
+			if not view.has_point(at):
+				continue
+			var lift := Vector2(0, -60.0 - 8.0 * k)
+			ci.draw_rect(Rect2(at + Vector2(-1, 0), Vector2(3, 1)), GULL_SHADOW)
+			var up := int(clock * 3.0 + seed * 0.37) % 2 == 0
+			var body := at + lift
+			for dx in [-2, -1, 0, 1, 2]:
+				var dy := -1 if up and absi(dx) == 2 else 0
+				ci.draw_rect(Rect2(body + Vector2(dx, dy), Vector2.ONE), GULL)
 
 
 ## A striped barrier across the near end of a closed causeway, on posts.
@@ -420,5 +473,6 @@ func _apply_light() -> void:
 	for k: String in params:
 		_near_mat.set_shader_parameter(k, params[k])
 	_lamp = params.lamp
+	_sun = params.sun_i
 	_far_mat.set_shader_parameter("key_w", IsoLight.key_weights(local_hour))
 	_over.queue_redraw()
