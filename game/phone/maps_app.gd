@@ -119,7 +119,7 @@ func build() -> void:
 	_ticket_summary.name = "TicketDetails"
 	_ticket_summary.custom_minimum_size.y = 44
 	_ticket_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ticket_summary.size_flags_stretch_ratio = 1.2
+	_ticket_summary.size_flags_stretch_ratio = 0.75
 	StreetStyle.style_row(_ticket_summary, DRAWER.lightened(0.02))
 	_ticket_summary.pressed.connect(func() -> void: fold(false))
 	footer.add_child(_ticket_summary)
@@ -356,7 +356,7 @@ func _build_sheet(now: int) -> void:
 		var title := StreetStyle.label(row.job.title, 8, StreetStyle.PAPER, StreetStyle.PIXEL)
 		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		caption.add_child(title)
-		caption.add_child(StreetStyle.kicker("Ready · Details", StreetStyle.MINT))
+		caption.add_child(StreetStyle.kicker("View details", StreetStyle.MINT))
 	if _shows_choice(row):
 		_choice(row, place, width)
 		for k in rows.size():
