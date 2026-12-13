@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="title" style="color:#dfccff">
+  <title id="title">Settings</title>
+  <defs><linearGradient id="tile" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop stop-color="#332e57"/><stop offset="1" stop-color="#25213d"/></linearGradient></defs>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#tile)" stroke="currentColor" stroke-opacity=".28"/>
+  <path d="M12 52h40m-34 4h28" stroke="currentColor" stroke-opacity=".18" stroke-linecap="round"/>
+  <path d="m49 12 .7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7Z" fill="currentColor" opacity=".44"/>
+  <g fill="none" stroke="currentColor" stroke-width="2.65" stroke-linejoin="round" stroke-linecap="round"><path d="m29 13 6 0 1 5 4 2 5-2 4 5-3 4 1 5 4 2-2 6h-5l-4 3-1 5h-6l-2-5-5-1-4 3-4-5 2-4-1-5-5-2 2-6h5l4-3Z"/><circle cx="33" cy="31" r="7"/></g>
+</svg>
