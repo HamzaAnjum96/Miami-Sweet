@@ -35,7 +35,7 @@ func setup(id: String, p_title: String, p_fill: Color) -> void:
 	custom_minimum_size = Vector2(SIZE, SIZE)
 	size = custom_minimum_size
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	for look in ["normal", "hover", "pressed", "disabled"]:
+	for look in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 		add_theme_stylebox_override(look, StyleBoxEmpty.new())
 	var ring := StreetStyle.box(Color.TRANSPARENT, 8, StreetStyle.PAPER, 2)
 	ring.draw_center = false

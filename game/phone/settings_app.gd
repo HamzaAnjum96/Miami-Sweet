@@ -102,13 +102,11 @@ static func _pixel_switch(toggle: CheckButton) -> void:
 		img.fill_rect(Rect2i(2, 3, 25, 11), track)
 		img.fill_rect(Rect2i(3, 2, 23, 1), track.lightened(0.3))
 		img.fill_rect(Rect2i(3, 13, 23, 1), track.darkened(0.28))
-		var knob := 16 if on else 2
+		var knob := 15 if on else 0
 		var cap := StreetStyle.MINT.lightened(0.33) if on else StreetStyle.VIOLET
-		img.fill_rect(Rect2i(knob, 3, 11, 11), StreetStyle.INK)
-		img.fill_rect(Rect2i(knob + 1, 3, 9, 9), cap)
-		img.fill_rect(Rect2i(knob + 2, 3, 7, 1), StreetStyle.PAPER)
-		img.fill_rect(Rect2i(knob + 1, 11, 9, 2), cap.darkened(0.35))
-		img.fill_rect(Rect2i(knob + 4, 6, 3, 2), cap.darkened(0.24))
+		var thumb := StreetStyle.button_art(cap).get_image()
+		thumb.resize(14, 14, Image.INTERPOLATE_NEAREST)
+		img.blend_rect(thumb, Rect2i(0, 0, 14, 14), Vector2i(knob, 1))
 		img.resize(58, 32, Image.INTERPOLATE_NEAREST)
 		toggle.add_theme_icon_override(state[0], ImageTexture.create_from_image(img))
 

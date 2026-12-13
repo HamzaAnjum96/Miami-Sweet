@@ -63,17 +63,12 @@ func setup(p_phone) -> void:
 	next_button = Button.new()
 	next_button.name = "NextStep"
 	next_button.custom_minimum_size.y = 56
-	for look in ["normal", "hover", "pressed", "focus"]:
-		var b := StreetStyle.box(StreetStyle.SURFACE if look != "pressed" else StreetStyle.LINE, 8)
-		if look == "focus":
-			b = StreetStyle.box(Color.TRANSPARENT, 8, StreetStyle.MINT, 1)
-			b.draw_center = false
-		next_button.add_theme_stylebox_override(look, b)
+	StreetStyle.style_button(next_button, StreetStyle.SURFACE, StreetStyle.FRAME)
 	next_button.pressed.connect(func() -> void: phone.follow(_next_link))
 	widget.add_child(next_button)
 	var next_row := StreetStyle.row(14)
-	next_button.add_child(StreetStyle.margin(next_row, 14, 6, 12, 6))
-	next_row.get_parent().set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	next_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	StreetStyle.button_content(next_button, next_row, 14, 5, 12, 7)
 	var next_tag := StreetStyle.kicker("NEXT", StreetStyle.CORAL)
 	next_tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	next_row.add_child(next_tag)
@@ -93,8 +88,7 @@ func setup(p_phone) -> void:
 	event_label = StreetStyle.label("", 13, StreetStyle.TAN_INK)
 	event_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	event_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	event_button.add_child(StreetStyle.margin(event_label, 14, 0, 12, 0))
-	event_label.get_parent().set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	StreetStyle.button_content(event_button, event_label, 14, 0, 12, 4)
 
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -201,9 +195,6 @@ func _show_event(now: int, on: Array[Dictionary]) -> void:
 		event_label.text = "%s  ·  %s  ·  until %s" % [e.title.to_upper(), e.effects(), cal.until(occ, now)]
 	else:
 		event_label.text = "%s  ·  %s  ·  %s" % [e.title.to_upper(), cal.when(int(occ.start), now), cal.where(occ)]
-	for look in ["normal", "hover", "pressed", "focus"]:
-		var tone: Color = e.color if live else e.color.darkened(0.2)
-		var b := StreetStyle.box(tone.darkened(0.08) if look == "pressed" else tone, 8,
-			StreetStyle.PAPER if look == "focus" else Color.TRANSPARENT, 1 if look == "focus" else 0)
-		event_button.add_theme_stylebox_override(look, b)
+	var tone: Color = e.color if live else e.color.darkened(0.2)
+	StreetStyle.style_button(event_button, tone)
 	event_button.accessibility_name = event_label.text

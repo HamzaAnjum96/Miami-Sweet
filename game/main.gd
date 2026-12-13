@@ -298,7 +298,7 @@ func _screen(id: String) -> Control:
 func _update_chrome() -> void:
 	_status_bar.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.NIGHT if current != "home" else Color.TRANSPARENT))
 	# Inside an app the strip under it is plain, so the wallpaper's rail never shows.
-	for look in ["normal", "hover", "pressed"]:
+	for look in ["normal", "hover", "pressed", "hover_pressed"]:
 		_indicator.add_theme_stylebox_override(look, StreetStyle.box(StreetStyle.NIGHT) if current != "home" else StyleBoxEmpty.new())
 	if wallpaper:
 		wallpaper.animated = current == "home" and not settings.reduce_motion
@@ -461,7 +461,7 @@ func _build_indicator(column: VBoxContainer) -> void:
 	bar.custom_minimum_size.y = 20
 	bar.accessibility_name = "Home"
 	bar.focus_mode = Control.FOCUS_NONE
-	for look in ["normal", "hover", "pressed"]:
+	for look in ["normal", "hover", "pressed", "hover_pressed"]:
 		bar.add_theme_stylebox_override(look, StyleBoxEmpty.new())
 	bar.pressed.connect(go_home)
 	bar.gui_input.connect(func(event: InputEvent) -> void:

@@ -34,7 +34,6 @@ const MUTED := Color("#c0b5cb")
 const DIM := Color("#a89eb4")
 const PAPER := Color("#fff5e9")
 const CORAL := Color("#ff9f89")
-const CORAL_LIP := Color("#9e6255")
 const PINK := Color("#fb7da3")
 const MINT := Color("#85e6cd")
 const GOLD := Color("#ffd59d")
@@ -75,7 +74,12 @@ const APP_TILES := {
 ## Art pixels are drawn this many screen units wide.
 const ART_SCALE := 2
 
+const BUTTON_SHELL := preload("res://assets/pixel/button_shell.png")
+const BUTTON_TRAVEL := 2
 static var _boxes := {}
+static var _shell_mask: Image
+static var _key_boxes := {}
+static var _key_focus: StyleBoxTexture
 
 
 ## A small icon drawn at 2x, centred on a point.
@@ -289,7 +293,7 @@ static func picture(tex: Texture2D, height := 0) -> Control:
 
 
 ## The same stepped, lit face and dark base as the launcher tiles.
-static func button(caption: String, fill: Color, fg: Color, size_px := 15) -> Button:
+static func button(caption: String, fill: Color, fg: Color, size_px := 15, tint := Color.TRANSPARENT) -> Button:
 	var b := Button.new()
 	b.text = caption
 	b.custom_minimum_size.y = 40
@@ -300,68 +304,80 @@ static func button(caption: String, fill: Color, fg: Color, size_px := 15) -> Bu
 	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(key, fg)
 	b.add_theme_color_override("font_disabled_color", DIM)
-	b.add_theme_stylebox_override("normal", _key(fill, false))
-	b.add_theme_stylebox_override("hover", _key(fill.lightened(0.05), false))
-	b.add_theme_stylebox_override("pressed", _key(fill.darkened(0.06), true))
-	b.add_theme_stylebox_override("hover_pressed", _key(fill.darkened(0.06), true))
-	b.add_theme_stylebox_override("disabled", _key(SURFACE, false))
-	var f := box(Color.TRANSPARENT, 14, MINT, 2)
-	f.draw_center = false
-	b.add_theme_stylebox_override("focus", f)
-	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	style_button(b, fill, tint)
 	return b
 
 
-## Only the middle of the key stretches. The silhouette, lit shoulder and
-## lower bevel stay on the artwork's pixel grid at any width.
-static func _key(fill: Color, down: bool) -> StyleBoxTexture:
-	const SIDE := 31
-	const RIM := 9
-	const DEPTH := 6
-	var drop := 3 if down else 0
-	var lip := DEPTH - drop
-	var cache_key := "key|%s|%d" % [fill.to_html(), drop]
-	var tex: ImageTexture = _boxes.get(cache_key)
-	if not tex:
-		var img := Image.create_empty(SIDE, SIDE + DEPTH, false, Image.FORMAT_RGBA8)
-		img.fill(Color.TRANSPARENT)
-		var steps := steps_for(14)
-		var base := fill.lerp(INK, 0.6)
-		_shape(img, DEPTH, SIDE, steps, 15, base, INK, 1)
-		for y in SIDE:
-			for x in SIDE:
-				if not _cut(x, y, SIDE, steps, 15):
-					img.set_pixel(x, y + drop, _key_pixel(fill, x, y, SIDE, steps))
-		tex = ImageTexture.create_from_image(img)
-		_boxes[cache_key] = tex
-	var k := StyleBoxTexture.new()
-	k.texture = tex
-	k.texture_margin_left = RIM
-	k.texture_margin_right = RIM
-	k.texture_margin_top = RIM + drop
-	k.texture_margin_bottom = RIM + lip
-	k.content_margin_left = 10
-	k.content_margin_right = 10
-	k.content_margin_top = drop
-	k.content_margin_bottom = lip
-	return k
+## Uses the launcher shell for controls with custom contents as well as text keys.
+static func style_button(control: Button, fill: Color, tint := Color.TRANSPARENT) -> void:
+	var styles := _button_looks(fill, tint)
+	for state: String in styles:
+		control.add_theme_stylebox_override(state, styles[state])
+	control.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	control.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 
-static func _key_pixel(fill: Color, x: int, y: int, side: int, steps: Array[int]) -> Color:
-	if _cut(x, y - 1, side, steps, 15) or _cut(x - 1, y, side, steps, 15) \
-			or _cut(x, y + 1, side, steps, 15) or _cut(x + 1, y, side, steps, 15):
-		return INK
-	if _cut(x, y - 3, side, steps, 15):
-		return fill.lerp(PAPER, 0.62 if x < 9 else 0.43)
-	if _cut(x - 3, y, side, steps, 15):
-		return fill.lerp(PAPER, 0.28)
-	if _cut(x, y + 4, side, steps, 15) or _cut(x + 3, y, side, steps, 15):
-		return fill.lerp(INK, 0.33)
-	if y < 8:
-		return fill.lerp(PAPER, 0.18 if y < 5 else 0.08)
-	if y > side - 8:
-		return fill.lerp(CORAL_LIP if fill == CORAL else INK, 0.16)
-	return fill
+static func _button_looks(fill: Color, tint: Color) -> Dictionary:
+	var rim := fill if tint == Color.TRANSPARENT else fill.lerp(tint, 0.64)
+	var shine := lerpf(0.49, 0.92, rim.get_luminance())
+	var down := _key(fill.darkened(0.09), rim.darkened(0.08), BUTTON_TRAVEL, shine * 0.76)
+	if not _key_focus:
+		var outline: Array[Color] = [MINT]
+		outline.resize(8)
+		for i in range(1, outline.size()):
+			outline[i] = Color.TRANSPARENT
+		_key_focus = _shell(outline, 0)
+		_key_focus.draw_center = false
+	return {"normal": _key(fill, rim, 0, shine), "hover": _key(fill.lightened(0.04), rim.lightened(0.08), 0, shine),
+		"pressed": down, "hover_pressed": down, "disabled": _key(SURFACE, SURFACE, 0, 0.28), "focus": _key_focus}
+
+
+## A small control can use the same painted shell as a sprite.
+static func button_art(fill: Color, pressed := false) -> Texture2D:
+	return _key(fill, fill, BUTTON_TRAVEL if pressed else 0).texture
+
+
+static func _key(fill: Color, rim: Color, travel := 0, shine := 0.78) -> StyleBoxTexture:
+	var cache_key := "%s|%s|%d|%.2f" % [fill.to_html(), rim.to_html(), travel, shine]
+	var style: StyleBoxTexture = _key_boxes.get(cache_key)
+	if not style:
+		var shade := rim.lerp(NIGHT, 0.34)
+		var light := rim.lerp(PAPER, shine * 0.5)
+		var colours: Array[Color] = [INK, rim.lerp(NIGHT, 0.62), shade, fill.lerp(shade, 0.45),
+			fill, fill.lerp(light, 0.45), light, rim.lerp(PAPER, shine)]
+		style = _shell(colours, travel)
+		_key_boxes[cache_key] = style
+	return style
+
+
+## Recolour the launcher shell's material swatches. The face compresses
+## inside the same bounds on press, with one outline around the entire shell.
+static func _shell(colours: Array[Color], travel: int) -> StyleBoxTexture:
+	if not _shell_mask:
+		_shell_mask = BUTTON_SHELL.get_image()
+	var extent := _shell_mask.get_size()
+	var image := Image.create_empty(extent.x, extent.y, false, Image.FORMAT_RGBA8)
+	image.fill(Color.TRANSPARENT)
+	var drop := roundi(travel / float(ART_SCALE))
+	for y in range(drop, extent.y):
+		var sample_y := floori((y - drop + 0.5) * extent.y / float(extent.y - drop))
+		for x in extent.x:
+			var sample := _shell_mask.get_pixel(x, sample_y)
+			if sample.a > 0.0:
+				image.set_pixel(x, y, colours[roundi(sample.r8 / 32.0)])
+	image.resize(extent.x * ART_SCALE, extent.y * ART_SCALE, Image.INTERPOLATE_NEAREST)
+	const RIM := 9 * ART_SCALE
+	var style := StyleBoxTexture.new()
+	style.texture = ImageTexture.create_from_image(image)
+	style.texture_margin_left = RIM
+	style.texture_margin_right = RIM
+	style.texture_margin_top = RIM + travel
+	style.texture_margin_bottom = RIM
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 1 + travel
+	style.content_margin_bottom = 5 - travel
+	return style
 
 
 static func margin(child: Control, left: int, top: int, right: int, bottom: int) -> MarginContainer:
@@ -372,6 +388,19 @@ static func margin(child: Control, left: int, top: int, right: int, bottom: int)
 	pad.add_theme_constant_override("margin_bottom", bottom)
 	pad.add_child(child)
 	return pad
+
+
+static func button_content(key: Button, child: Control, left: int, top: int, right: int, bottom: int) -> void:
+	var pad := margin(child, left, top, right, bottom)
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	key.add_child(pad)
+	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	key.button_down.connect(func() -> void:
+		pad.offset_top = BUTTON_TRAVEL
+		pad.offset_bottom = BUTTON_TRAVEL)
+	key.button_up.connect(func() -> void:
+		pad.offset_top = 0.0
+		pad.offset_bottom = 0.0)
 
 
 static func column(sep: int) -> VBoxContainer:
@@ -394,21 +423,11 @@ static func clear(node: Node) -> void:
 
 ## A secondary key with a quieter face. It still has a rim and travel.
 static func pill(caption: String, fill: Color, fg: Color, size_px := 13, outline := false) -> Button:
-	var b := button(caption, fill, fg, size_px)
-	b.custom_minimum_size = Vector2(0, 40)
+	var face_fill := PANEL.lerp(fill, 0.11) if outline else fill
+	var b := button(caption, face_fill, fg, size_px, fill if outline else Color.TRANSPARENT)
 	b.add_theme_font_override("font", BODY)
 	b.add_theme_font_size_override("font_size", caption_size(size_px, true))
 	b.set_meta("caption_pill", true)
-	if outline:
-		for key in ["normal", "hover", "pressed", "hover_pressed"]:
-			var down: bool = key.contains("pressed")
-			var face_fill := PANEL.lerp(fill, 0.2 if key == "hover" else 0.11)
-			var look := box(face_fill, 8, PANEL.lerp(fill, 0.65), 1, 1 if down else 4, INK, 15, 3 if down else 0)
-			look.content_margin_left = 10
-			look.content_margin_right = 10
-			look.content_margin_top = 3 if down else 0
-			look.content_margin_bottom = 1 if down else 4
-			b.add_theme_stylebox_override(key, look)
 	return b
 
 
@@ -470,6 +489,9 @@ static func kicker(text: String, color: Color = CORAL, _size_px := 13) -> Label:
 static func dress(theme: Theme) -> void:
 	theme.default_font = BODY
 	theme.default_font_size = roundi(BODY_SIZE * text_scale)
+	var buttons := _button_looks(SURFACE, FRAME)
+	for state: String in buttons:
+		theme.set_stylebox(state, "Button", buttons[state])
 	var grab := box(SCROLL, 4)
 	grab.content_margin_left = 2
 	grab.content_margin_right = 2

@@ -49,7 +49,7 @@ func setup(p_phone, id: String, p_title: String) -> void:
 		back_button.name = "Back"
 		back_button.custom_minimum_size = Vector2(44, 44)
 		var chevron := Painted.new(func(ci: Control) -> void:
-			var c := (ci.size * 0.5).floor() + Vector2(0, -2 if not back_button.is_pressed() else 2)
+			var c := (ci.size * 0.5).floor() + Vector2(0, -2 + StreetStyle.BUTTON_TRAVEL * int(back_button.is_pressed()))
 			for k in 7:
 				ci.draw_rect(Rect2(c.x - 1 + absf(k - 3.0) * 2 - 3, c.y - 7 + k * 2, 4, 3), StreetStyle.PAPER))
 		back_button.add_child(chevron)

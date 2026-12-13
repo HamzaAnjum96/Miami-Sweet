@@ -96,7 +96,7 @@ func build() -> void:
 	_handle.custom_minimum_size.y = 14
 	_handle.focus_mode = Control.FOCUS_NONE
 	_handle.accessibility_name = "Fold or unfold the job details"
-	for state_name in ["normal", "hover", "pressed"]:
+	for state_name in ["normal", "hover", "pressed", "hover_pressed"]:
 		_handle.add_theme_stylebox_override(state_name, StyleBoxEmpty.new())
 	_handle.pressed.connect(func() -> void: fold(sheet_scroll.visible))
 	_handle.gui_input.connect(func(event: InputEvent) -> void:
@@ -105,9 +105,11 @@ func build() -> void:
 	column.add_child(_handle)
 	var bar := Painted.new(func(ci: Control) -> void:
 		var x := floorf(ci.size.x * 0.5) - 18
-		ci.draw_style_box(StreetStyle.box(StreetStyle.FRAME, 3, TRIM, 1, 1, StreetStyle.INK), Rect2(x, 5, 36, 6)))
+		ci.draw_texture_rect(StreetStyle.button_art(TRIM, _handle.is_pressed()), Rect2(x, 3, 36, 10), false))
 	_handle.add_child(bar)
 	bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_handle.button_down.connect(bar.queue_redraw)
+	_handle.button_up.connect(bar.queue_redraw)
 	sheet_scroll = ScrollContainer.new()
 	sheet_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(sheet_scroll)
@@ -121,16 +123,12 @@ func build() -> void:
 	_ticket_summary.custom_minimum_size.y = 44
 	_ticket_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ticket_summary.size_flags_stretch_ratio = 1.2
-	_ticket_summary.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	for state_name in ["normal", "hover", "pressed"]:
-		_ticket_summary.add_theme_stylebox_override(state_name, StyleBoxEmpty.new())
-	_ticket_summary.add_theme_stylebox_override("focus", StreetStyle.box(Color.TRANSPARENT, 4, StreetStyle.MINT, 1))
+	StreetStyle.style_button(_ticket_summary, DRAWER, StreetStyle.MINT.darkened(0.24))
 	_ticket_summary.pressed.connect(func() -> void: fold(false))
 	footer.add_child(_ticket_summary)
-	_ticket_title = StreetStyle.row(6)
+	_ticket_title = StreetStyle.row(4)
 	_ticket_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ticket_summary.add_child(_ticket_title)
-	_ticket_title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	StreetStyle.button_content(_ticket_summary, _ticket_title, 4, 0, 4, 4)
 	_ticket_summary.hide()
 	action_box = StreetStyle.column(8)
 	action_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -191,18 +189,11 @@ func _floating_button(id: String, at: Vector2, glyph: Callable, action: Callable
 	b.size = b.custom_minimum_size
 	b.position = at
 	b.accessibility_name = spoken
-	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	for key in ["normal", "hover", "pressed", "focus"]:
-		var fill := StreetStyle.SURFACE if key == "hover" else DRAWER
-		var edge := StreetStyle.MINT if key == "focus" else TRIM
-		var down: bool = key == "pressed"
-		b.add_theme_stylebox_override(key, StreetStyle.box(fill, 14, edge, 2, 0 if down else 4,
-			QUIET_TRIM, 15, 3 if down else 0))
+	StreetStyle.style_button(b, DRAWER, TRIM)
 	b.pressed.connect(action)
 	_stage.add_child(b)
 	var art := Painted.new(glyph)
-	b.add_child(art)
-	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	StreetStyle.button_content(b, art, 0, 0, 0, 4)
 	return b
 
 
@@ -360,7 +351,7 @@ func _build_sheet(now: int) -> void:
 	if int(row.status) == JobBoard.Status.READY:
 		_ticket_uid = str(row.contract.uid)
 		_ticket_summary.accessibility_name = "View details for " + row.job.title
-		_ticket_title.add_child(_place_tile(place, 36))
+		_ticket_title.add_child(_portrait(place, 30))
 		var caption := StreetStyle.column(1)
 		caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -493,8 +484,7 @@ func _option_card(copy: Job, option: JobOption, terms: Dictionary, why: String, 
 	var card := PanelContainer.new()
 	card.name = "JobQuote" if chosen else "Option_" + option.id
 	card.set_meta("option", option.id)
-	card.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.INK if chosen else DRAWER.lightened(0.04), 10,
-		StreetStyle.CORAL if chosen else QUIET_TRIM, 2, 3, StreetStyle.INK))
+	card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	var inner := width - 22.0
 	var column := StreetStyle.column(1)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -546,16 +536,10 @@ func _option_card(copy: Job, option: JobOption, terms: Dictionary, why: String, 
 		column.add_child(missing)
 	var pad := StreetStyle.margin(column, 9, 2, 9, 5)
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(pad)
 	var hit := Button.new()
 	hit.name = "Pick"
-	hit.flat = true
-	hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	for look in ["normal", "hover", "pressed", "disabled"]:
-		hit.add_theme_stylebox_override(look, StyleBoxEmpty.new())
-	var focus := StreetStyle.box(Color.TRANSPARENT, 10, StreetStyle.PAPER, 1)
-	focus.draw_center = false
-	hit.add_theme_stylebox_override("focus", focus)
+	StreetStyle.style_button(hit, StreetStyle.INK if chosen else DRAWER.lightened(0.04),
+		StreetStyle.CORAL if chosen else QUIET_TRIM)
 	hit.accessibility_name = "%s%s. Hand over %s for %s, %s. %s.%s%s" % ["Selected: " if chosen else "", option.label, need,
 		pay, takes, have, (" Then the regular order: " + regular.trim_prefix("Refill: ") + ".") if not regular.is_empty() else "",
 		(" " + why + ".") if not why.is_empty() else ""]
@@ -570,6 +554,7 @@ func _option_card(copy: Job, option: JobOption, terms: Dictionary, why: String, 
 		if shown:
 			sheet_scroll.ensure_control_visible.call_deferred(shown))
 	card.add_child(hit)
+	card.add_child(pad)
 	return card
 
 
@@ -595,7 +580,8 @@ func _place_rail(place: PlaceDef, width: float) -> Control:
 	for id in stops:
 		var stop: PlaceDef = board.city.place(id)
 		var chosen := id == selected
-		var key := _framed_button(StreetStyle.CORAL if chosen else QUIET_TRIM, StreetStyle.INK if chosen else DRAWER, 14)
+		var key := Button.new()
+		StreetStyle.style_button(key, StreetStyle.INK if chosen else DRAWER, StreetStyle.CORAL if chosen else QUIET_TRIM)
 		key.name = "Place_" + id
 		key.accessibility_name = ("Selected place, " if chosen else "Show ") + stop.title
 		key.custom_minimum_size.y = 52
@@ -611,10 +597,7 @@ func _place_rail(place: PlaceDef, width: float) -> Control:
 		title.max_lines_visible = 2
 		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		line.add_child(title)
-		var pad := StreetStyle.margin(line, 4, 2, 4, 5)
-		pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		key.add_child(pad)
-		pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		StreetStyle.button_content(key, line, 4, 2, 4, 5)
 		key.pressed.connect(func() -> void:
 			if id == selected:
 				board.focus(id)
@@ -622,27 +605,6 @@ func _place_rail(place: PlaceDef, width: float) -> Control:
 				select(id))
 		rail.add_child(key)
 	return rail
-
-
-func _framed_button(edge: Color, fill: Color, corner: int) -> Button:
-	var key := Button.new()
-	key.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	key.add_theme_stylebox_override("normal", StreetStyle.box(fill, corner, edge, 2, 3, StreetStyle.INK))
-	key.add_theme_stylebox_override("hover", StreetStyle.box(fill.lightened(0.07), corner, edge, 2, 3, StreetStyle.INK))
-	key.add_theme_stylebox_override("pressed", StreetStyle.box(fill.darkened(0.06), corner, edge, 2, 1, StreetStyle.INK, 15, 2))
-	var focus := StreetStyle.box(Color.TRANSPARENT, corner, StreetStyle.PAPER, 1)
-	focus.draw_center = false
-	key.add_theme_stylebox_override("focus", focus)
-	return key
-
-
-func _place_tile(place: PlaceDef, extent: int) -> Control:
-	var tile := PanelContainer.new()
-	tile.custom_minimum_size = Vector2(extent, extent)
-	tile.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.WIDGET, 8, StreetStyle.FRAME, 1))
-	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tile.add_child(_portrait(place, extent))
-	return tile
 
 
 func _portrait(place: PlaceDef, extent: int) -> Control:
@@ -761,14 +723,12 @@ func _offer_summary(job: Job, deal: Dictionary, width: float) -> Button:
 		line.add_child(divider)
 		line.add_child(terms)
 		line.add_child(caret)
-	var key := _framed_button(QUIET_TRIM, DRAWER.lightened(0.04), 10)
+	var key := Button.new()
+	StreetStyle.style_button(key, DRAWER.lightened(0.04), QUIET_TRIM)
 	key.custom_minimum_size.y = 59 if stacked else 43
 	key.accessibility_name = "%s. Pay %s, get %s, takes %s. %s details." % [job.title, paid, received, takes,
 		"Hide" if _offer_details else "Show"]
-	var pad := StreetStyle.margin(content, 9, 4 if stacked else 2, 9, 6 if stacked else 5)
-	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	key.add_child(pad)
-	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	StreetStyle.button_content(key, content, 9, 4 if stacked else 2, 9, 6 if stacked else 5)
 	key.pressed.connect(_toggle_offer_details)
 	return key
 
@@ -933,13 +893,10 @@ func _compact(row: Dictionary) -> void:
 	var b := Button.new()
 	b.custom_minimum_size.y = 40
 	b.name = "Row_" + job.id
-	for key in ["normal", "hover", "pressed", "focus"]:
-		var look := StreetStyle.box(StreetStyle.INK if key != "pressed" else StreetStyle.SURFACE, 4,
-			StreetStyle.MINT if key == "focus" else StreetStyle.LINE, 2 if key == "focus" else 1)
-		b.add_theme_stylebox_override(key, look)
+	StreetStyle.style_button(b, StreetStyle.INK, StreetStyle.FRAME)
 	var line := StreetStyle.row(8)
-	b.add_child(StreetStyle.margin(line, 10, 0, 10, 0))
-	line.get_parent().set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	StreetStyle.button_content(b, line, 10, 0, 10, 4)
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	var tone := _tone(status)
 	line.add_child(StreetStyle.kicker(KINDS.get(job.kind(), job.kind()), tone, 11))

@@ -23,7 +23,7 @@ func setup(p: PlaceDef) -> void:
 	custom_minimum_size = SIZE
 	size = SIZE
 	focus_mode = Control.FOCUS_NONE
-	for look in ["normal", "hover", "pressed", "disabled", "focus"]:
+	for look in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		add_theme_stylebox_override(look, StyleBoxEmpty.new())
 	accessibility_name = "%s, off screen" % p.title
 

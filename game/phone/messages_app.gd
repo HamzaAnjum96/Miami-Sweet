@@ -77,24 +77,14 @@ func _list(now: int) -> void:
 		var who: ContactDef = contacts.get(id)
 		var unread := Messenger.unread(state, id)
 		var tint := who.color if who else accent
-		var rim := StreetStyle.LINE.lerp(tint, 0.55 if unread > 0 else 0.2)
 		var fill := StreetStyle.PANEL.lerp(tint, 0.07) if unread > 0 else StreetStyle.PANEL
 		var row := Button.new()
 		row.name = "Chat_" + id
 		row.custom_minimum_size.y = 86
-		row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		row.add_theme_stylebox_override("normal", StreetStyle.box(fill, 14, rim, 2, 4, StreetStyle.INK))
-		row.add_theme_stylebox_override("hover", StreetStyle.box(fill.lightened(0.06), 14, rim, 2, 4, StreetStyle.INK))
-		row.add_theme_stylebox_override("pressed", StreetStyle.box(fill.darkened(0.1), 14, rim, 2, 1, StreetStyle.INK, 15, 3))
-		var focus := StreetStyle.box(Color.TRANSPARENT, 14, StreetStyle.PAPER, 2)
-		focus.draw_center = false
-		row.add_theme_stylebox_override("focus", focus)
+		StreetStyle.style_button(row, fill, tint if unread > 0 else StreetStyle.LINE)
 		var line := StreetStyle.row(10)
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var pad := StreetStyle.margin(line, 9, 7, 10, 11)
-		pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(pad)
-		pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		StreetStyle.button_content(row, line, 9, 7, 10, 11)
 		var portrait := avatar(who, 52)
 		portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		line.add_child(portrait)

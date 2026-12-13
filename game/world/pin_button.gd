@@ -44,7 +44,7 @@ func setup(p: PlaceDef) -> void:
 	custom_minimum_size = Vector2(56, 48)
 	size = custom_minimum_size
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	for look in ["normal", "hover", "pressed", "disabled", "focus"]:
+	for look in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 		add_theme_stylebox_override(look, StyleBoxEmpty.new())
 	accessibility_name = p.title
 	tooltip_text = p.title
