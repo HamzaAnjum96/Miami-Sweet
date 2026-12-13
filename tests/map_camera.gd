@@ -132,6 +132,15 @@ func _run() -> void:
 
 
 ## The light follows the baker's keyframes, and the overviews blend by the hour.
+## Every value the city's shaders are given, to compare two states of the map.
+func _uniforms(view: IsoCityView) -> Dictionary:
+	var out := {}
+	for mat: ShaderMaterial in [view._near_mat, view._far_mat]:
+		for u: Dictionary in mat.shader.get_shader_uniform_list():
+			out["%d:%s" % [mat.get_instance_id(), u.name]] = mat.get_shader_parameter(u.name)
+	return out
+
+
 func check_light() -> void:
 	var light := IsoLight.new(IsoCityView.manifest().LK)
 	var noon := light.params(12.5)
@@ -211,17 +220,12 @@ func check_map() -> void:
 	board.view._process(0.0)
 	check(board.view._dyn_vp.render_target_update_mode == SubViewport.UPDATE_DISABLED
 		and not board.view._near_mat.get_shader_parameter("dyn_on"), "and not at the overview")
-	# Neighbourhoods above the player's level are veiled; the first ones are not.
+	# No fog of war: the city is drawn the same whatever the player's level.
 	board.show_state(states, {}, "", 1)
-	var locked: int = board.view._near_mat.get_shader_parameter("locked")
-	var downtown := -1
-	var overtown := -1
-	for i in board.city.districts.size():
-		if board.city.districts[i].id == "downtown":
-			downtown = i
-		elif board.city.districts[i].id == "overtown":
-			overtown = i
-	check((locked & (1 << downtown)) == 0 and (locked & (1 << overtown)) != 0, "Overtown is veiled at level 1, Downtown is not")
+	var at_one := _uniforms(board.view)
+	board.show_state(states, {}, "", 10)
+	check(at_one == _uniforms(board.view) and not board.view._near_mat.shader.code.contains("veil"),
+		"every neighbourhood is drawn the same at level 1 and level 10")
 	board.view.local_hour = 22.5
 	check(board.view._near_mat.get_shader_parameter("lamp") == 1.0 and board.view._lamp == 1.0, "street lights come on at night")
 	board.queue_free()

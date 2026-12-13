@@ -18,7 +18,6 @@ const DIR := "res://assets/iso/"
 const CHUNK := 256
 const NEAR := preload("res://game/world/iso_city.gdshader")
 const FAR := preload("res://game/world/iso_far.gdshader")
-const DISTRICTS := preload("res://assets/iso/districts.png")
 const MOVERS := preload("res://assets/iso/movers.png")
 const MOVER_SHADER := preload("res://game/world/iso_movers.gdshader")
 ## Chunks kept in memory close up and at half size; each is about a megabyte.
@@ -39,11 +38,13 @@ const GULL_HAUNTS := [Vector2(880, 1050), Vector2(905, 760), Vector2(400, 1070),
 	Vector2(530, 1480), Vector2(860, 400)]
 
 @export var city: CityData
-## The player's level: neighbourhoods above it are veiled.
+## The player's level, for the causeway gates and the traffic over them.
 var level := 1:
 	set(value):
-		level = value
-		_apply_locks()
+		if value != level:
+			level = value
+			if is_instance_valid(_over):
+				_over.queue_redraw()
 var has_car := false:
 	set(value):
 		if value != has_car:
@@ -70,7 +71,7 @@ var focus_place := "":
 var sync_loading := false
 ## The camera this view is drawn under, for what's on screen.
 var camera: MapCamera
-## The city's neighbourhood outlines on land, for the veil and area names.
+## The city's neighbourhood outlines on land, for the area names.
 var areas: Array
 ## 0 while the lit chunks show (fading in from NEAR_FROM), 1 for the overviews alone.
 var lod := 0
@@ -191,7 +192,6 @@ func _ready() -> void:
 	# (Maps is not open yet) and is always there to fall back on.
 	for cell: Vector2i in _have[2]:
 		_want(2, cell)
-	_apply_locks()
 	_apply_light()
 
 
@@ -200,8 +200,6 @@ func _material(shader: Shader) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
 	mat.set_shader_parameter("origin", Vector2(m.OX, m.OY))
-	mat.set_shader_parameter("districts", DISTRICTS)
-	mat.set_shader_parameter("district_cell", int(m.districts.cell))
 	return mat
 
 
@@ -256,10 +254,6 @@ func show_zoom(zoom: float) -> void:
 	_far.queue_redraw()
 	_near.queue_redraw()
 	_over.queue_redraw()
-
-
-func is_open(district_index: int) -> bool:
-	return city.districts[district_index].unlock_level <= level
 
 
 ## Whether a chunk of this level is loaded (for tests).
@@ -470,18 +464,6 @@ func _gate(ci: CanvasItem, p: Transform2D, a: Vector2, toward: Vector2) -> void:
 	for k: int in [-4, 4]:
 		var foot := (p * (at + across * k)).round()
 		ci.draw_rect(Rect2(foot + Vector2(-1, -5), Vector2(2, 6)), POST)
-
-
-func _apply_locks() -> void:
-	if not is_instance_valid(_over):
-		return
-	var bits := 0
-	for i in city.districts.size():
-		if not is_open(i):
-			bits |= 1 << i
-	for mat in [_near_mat, _far_mat]:
-		mat.set_shader_parameter("locked", bits)
-	_over.queue_redraw()
 
 
 func _apply_light() -> void:

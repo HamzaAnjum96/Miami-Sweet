@@ -18,5 +18,5 @@ void fragment() {
 		+ key_w.y * texelFetch(TEXTURE, t + ivec2(half_size.x, 0), 0).rgb
 		+ key_w.z * texelFetch(TEXTURE, t + ivec2(0, half_size.y), 0).rgb
 		+ key_w.w * texelFetch(TEXTURE, t + half_size, 0).rgb;
-	COLOR = vec4(veil(col, world_at(view_px, 0.0)), 1.0);
+	COLOR = vec4(col, 1.0);
 }

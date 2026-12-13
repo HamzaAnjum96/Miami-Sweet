@@ -162,7 +162,7 @@ void fragment() {
 					+ LAMP_C * lamp * float(ls_lamp) / 7.0 + SHOP_C * shop * float(ls_shop) / 7.0 + sun_c * msun;
 				vec3 mc = face == 3 ? m.rgb * 0.35 * ml + m.rgb * (lamp > 0.1 ? 1.0 : 0.0) : m.rgb * ml;
 				mover = true;
-				mover_col = min(veil(mc, mw), vec3(1.0));
+				mover_col = min(mc, vec3(1.0));
 			}
 		}
 	}
@@ -222,5 +222,5 @@ void fragment() {
 			col = rim;
 		}
 	}
-	COLOR = vec4(mover ? mover_col : min(veil(col, world), vec3(1.0)), fade);
+	COLOR = vec4(mover ? mover_col : min(col, vec3(1.0)), fade);
 }

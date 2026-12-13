@@ -199,14 +199,10 @@ function bake(opt) {
     }
   }
   const water = M.P.water, Lw = KEYS.map(k => { const tmp = new Uint8ClampedArray(3); shade([water[0], water[1], water[2], 255], [0, 0, 0, 255 - (14 << 4)], [Math.round(M.lightAt(12.5).S[2] * 255), Math.round(M.lightAt(18).S[2] * 255), Math.round(M.lightAt(19.3).S[2] * 255), 255], [0, 4, 0, 255], M.lightAt(k), 0, tmp, 0); return Array.from(tmp); });
-  // which neighbourhood each 4 x 4 world cell belongs to (index + 1, 0 for none), for the veil over locked ones
-  const DC = 4, DW = Math.ceil(sc.W / DC), DH = Math.ceil(sc.H / DC), dpx = Buffer.alloc(DW * DH);
-  for (let y = 0; y < DH; y++) for (let x = 0; x < DW; x++) { const wx = Math.min(sc.W - 1, x * DC + 2), wy = Math.min(sc.H - 1, y * DC + 2), d = sc.dmap[wy * sc.W + wx]; dpx[y * DW + x] = d === 255 ? 0 : d + 1; }
-  savePicture(path.join(outDir, 'districts.png'), DW, DH, 1, dpx);
   const beacons = (sc.beacons || []).map(b => sc.screen(b[0], b[1], b[2]).map(Math.round));
   const movers = bakeMovers(outDir);
   const manifest = { version: 1, S: M.S, T: M.T, W: sc.W, H: sc.H, OX: sc.OX, OY: sc.OY, SW: sc.SW, SH: sc.SH, chunk: CS, keys: KEYS, suns: SUNS.map(h => Math.round(M.lightAt(h).el)),
-    water: Array.from(water), water_lit: Lw, sun_z: SUNS.map(h => Math.round(M.lightAt(h).S[2] * 255)), places: places, beacons: beacons, movers: movers, districts: { cell: DC, size: [DW, DH] }, lod0: lists.l0, lod1: lists.l1, lod2: lists.l2, normals: NORMALS, LK: M.LK };
+    water: Array.from(water), water_lit: Lw, sun_z: SUNS.map(h => Math.round(M.lightAt(h).S[2] * 255)), places: places, beacons: beacons, movers: movers, lod0: lists.l0, lod1: lists.l1, lod2: lists.l2, normals: NORMALS, LK: M.LK };
   fs.writeFileSync(path.join(outDir, 'iso.json'), JSON.stringify(manifest));
   const stale = removeStale(outDir); if (stale) console.log(`removed ${stale} pictures from an earlier bake`);
   console.log(`baked ${lists.l0.length} chunks, ${lists.l1.length} half, ${lists.l2.length} quarter in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
