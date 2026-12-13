@@ -105,7 +105,7 @@ def state():
     return max(slots, key=lambda record: record.get("revision", -1))
 
 
-def colour_boxes(image, colour=CORAL):
+def colour_boxes(image, colour=CORAL, tolerance=8):
     # Locate solid fills of one colour: buttons, map pins, app tiles.
     small = image.resize((image.width // 2, image.height // 2))
     pixels = small.load()
@@ -113,7 +113,7 @@ def colour_boxes(image, colour=CORAL):
         (x, y)
         for y in range(10, small.height - 6)
         for x in range(small.width)
-        if all(abs(value - target) < 8 for value, target in zip(pixels[x, y], colour))
+        if all(abs(value - target) < tolerance for value, target in zip(pixels[x, y], colour))
     }
     boxes = []
     while available:
@@ -280,7 +280,8 @@ def save_thread():
         if texts and all(m["read"] for m in texts):
             return True
         img = screenshot()
-        rows = [b for b in colour_boxes(img, LIO_UNREAD)
+        # Contacts have nearby tinted backgrounds, so match Lio's fill closely.
+        rows = [b for b in colour_boxes(img, LIO_UNREAD, tolerance=3)
                 if b[3] - b[1] > img.width * .72 and b[4] - b[2] > 70]
         if rows:
             _, x1, y1, x2, y2 = min(rows, key=lambda row: row[2])
