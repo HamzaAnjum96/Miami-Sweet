@@ -180,9 +180,10 @@ func _ready() -> void:
 	_dyn.material = movers
 	_dyn_vp.add_child(_dyn)
 	_near_mat.set_shader_parameter("dyn_tex", _dyn_vp.get_texture())
-	# The quarter-size overview is small enough to keep: it is always there to fall back on.
+	# The quarter-size overview is small enough to keep: it loads in the background now
+	# (Maps is not open yet) and is always there to fall back on.
 	for cell: Vector2i in _have[2]:
-		_tex[2][cell] = load(_path(2, cell))
+		_want(2, cell)
 	_apply_locks()
 	_apply_light()
 
@@ -307,6 +308,8 @@ func _stream() -> void:
 		return
 	_frame += 1
 	var rect := _visible()
+	for cell in cells(2, rect):
+		_want(2, cell)
 	if lod == 0:
 		if camera.zoom_level < 1.0:
 			for cell in cells(1, rect):
