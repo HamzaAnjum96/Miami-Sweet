@@ -404,10 +404,13 @@ def main():
         if left:
             return max(left, key=lambda p: p[0])
         if not dragged:
+            # A slow drag, so the map doesn't fling past.
             y0 = int(img.height * .3)
-            adb("shell", "input", "swipe", str(img.width//2), str(y0), str(img.width//2 + 160), str(y0), "400")
+            adb("shell", "input", "swipe", str(img.width//2), str(y0), str(img.width//2 + 160), str(y0), "1500")
             dragged.append(True)
-            time.sleep(1)
+            time.sleep(1.5)
+        else:
+            print("Coral pins on the map:", map_pins(img))
         return None
     x, y = wait_for(arcade_pin)
     adb("shell", "input", "tap", str(x), str(y))
