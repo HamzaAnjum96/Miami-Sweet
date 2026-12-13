@@ -131,7 +131,6 @@ func is_visible_on_map(id: String) -> bool:
 func _fit() -> void:
 	if size.x <= 0.0 or size.y <= 0.0:
 		return
-	camera.min_zoom = MapCamera.STEPS[0]
 	camera.view_size = size
 	_callout.position = Vector2(0, 58)
 	_callout.size.x = size.x

@@ -2,6 +2,8 @@ extends SceneTree
 ## godot --headless --script res://tests/map_camera.gd
 
 const Board = preload("res://game/map_board.gd")
+## Zooms to try the map at, between the furthest and the closest.
+const ZOOMS := [0.25, 0.33, 0.45, 0.5, 0.71, 1.0, 1.4, 2.0]
 var camera := MapCamera.new()
 var tapped := ""
 var checks := 0
@@ -64,14 +66,18 @@ func _run() -> void:
 	var anchor := camera.to_view(pinch.position)
 	for i in 4:
 		camera.handle(pinch)
-	check(camera.zoom_level == 1.0, "rapid incremental samples complete one step")
+	check(is_equal_approx(camera.zoom_level, 0.5 * pow(1.1, 4)), "pinch samples zoom smoothly, not in steps")
 	check(camera.to_screen(anchor).distance_to(pinch.position) < 0.8, "pinch anchored")
-	pinch.factor = 1.4
+	pinch.position += Vector2(12, -7)
 	camera.handle(pinch)
-	check(camera.zoom_level == 2.0, "second pinch reaches maximum")
+	check(camera.to_screen(anchor).distance_to(pinch.position) < 0.8, "the map follows the fingers while pinching")
+	pinch.factor = 1.4
+	for i in 5:
+		camera.handle(pinch)
+	check(camera.zoom_level == 2.0, "pinching stops at the closest zoom")
 	pinch.factor = 0.7
 	camera.handle(pinch)
-	check(camera.zoom_level == 1.0, "reversing pinch steps out")
+	check(is_equal_approx(camera.zoom_level, 1.4), "pinching in reverse zooms out")
 	touch(1, false)
 	touch(0, false)
 
@@ -81,12 +87,17 @@ func _run() -> void:
 	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
 	camera.focus(camera.projection * Vector2(600, 1300))
 	anchor = camera.to_view(wheel.position)
+	var before := camera.zoom_level
 	camera.handle(wheel)
 	await process_frame
 	await process_frame
 	check(camera.to_screen(anchor).distance_to(wheel.position) < 0.8, "wheel interrupts glide and holds anchor")
-	camera.handle(wheel)
-	camera.handle(wheel)
+	check(camera.zoom_level < before and camera.zoom_level > before / MapCamera.NOTCH, "a wheel notch eases out")
+	await create_timer(MapCamera.NOTCH_SECONDS + 0.1).timeout
+	check(is_equal_approx(camera.zoom_level, before / MapCamera.NOTCH), "and settles one notch out")
+	for i in 8:
+		camera.handle(wheel)
+	await create_timer(MapCamera.NOTCH_SECONDS + 0.1).timeout
 	check(camera.zoom_level == 0.25, "wheel stops at overview")
 
 	# The south-west corner of the city, still clear of a tall or short sheet.
@@ -160,9 +171,9 @@ func check_map() -> void:
 	check(board.view.clock == clock, "reduced motion stills the flicker, clouds and water")
 	var places: Dictionary = IsoCityView.manifest().places
 	check(places.size() == board.city.places.size(), "every place has a building in the baked city")
-	for zoom in MapCamera.STEPS:
+	for zoom in ZOOMS:
 		board.camera.zoom_level = zoom
-		check(board.view.lod == (0 if zoom >= 0.5 else 2), "the right pictures are drawn at %s" % zoom)
+		check(board.view.lod == (0 if zoom > IsoCityView.NEAR_FROM else 1), "the right pictures are drawn at %s" % zoom)
 		for id: String in board.markers:
 			board.show_state(states, {}, id, 10)
 			board.focus(id, true)
@@ -186,6 +197,9 @@ func check_map() -> void:
 				root.push_input(event, true)
 			check(tapped == id, "tapping %s at %s opened %s" % [id, zoom, tapped])
 	check(board.view._tex[0].size() <= IsoCityView.KEEP[0], "close-up chunks stay within their budget")
+	board.camera.zoom_level = 0.45
+	check(is_equal_approx(board.view.near_alpha, 0.5) and board.view._near_mat.get_shader_parameter("fade") == board.view.near_alpha,
+		"between the overviews and the lit chunks, the chunks are half faded")
 	# Cars and boats are drawn from 1/2x in, into a picture that follows the view.
 	check(board.view.traffic.lanes.size() > 40 and board.view.traffic.boats.size() >= 4, "the roads have traffic and the bay has boats")
 	board.camera.zoom_level = 1.0

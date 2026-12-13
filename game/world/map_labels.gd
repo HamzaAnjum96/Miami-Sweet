@@ -1,7 +1,7 @@
 class_name MapLabels
 extends Node2D
 ## Names on the map in the pixel font, a constant size on screen over the
-## moving city. What shows depends on the zoom step: water and neighbourhoods
+## moving city. What shows depends on the zoom: water and neighbourhoods
 ## always, then causeways, shields and street names from 1/2x, then parks and
 ## islands as they come into range. Text is only ever level or turned a
 ## quarter, so its pixels stay square. Labels never overlap each other or a
@@ -51,7 +51,7 @@ static func _font(spacing: int) -> FontVariation:
 	return v
 
 
-## The zoom step from which a landmark shows, from its old zoom threshold.
+## The zoom from which a landmark shows, from its old zoom threshold.
 static func _step_for(min_zoom: float) -> float:
 	if min_zoom <= 0.7:
 		return 0.5

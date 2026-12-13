@@ -1,15 +1,16 @@
 class_name IsoCityView
 extends Node2D
 ## Draws the isometric city in view pixels (the baked picture at 1x), as a
-## child of the MapCamera. From 1/2x in, 256 px chunks record what each pixel
-## is (colour, lights, sun, height) and a shader lights them by the clock, so
-## the city flickers, glints and drifts under clouds. At 1/4x, a picture at a
-## quarter of the size that the baker lit at four times of day is blended
-## instead; it is always loaded, so there is never a hole. Chunks load in the
-## background as the camera moves (half-size pictures stand in meanwhile), the
-## least recently seen are let go over a budget, and open water with no chunk
-## is drawn by the same shaders from tiny made-up chunks. Over the top: gates
-## on causeways that are closed and the lighthouse beam. Cars and boats
+## child of the MapCamera, at any zoom. From about 1/2x in, 256 px chunks
+## record what each pixel is (colour, lights, sun, height) and a shader lights
+## them by the clock, so the city flickers, glints and drifts under clouds.
+## Further out, pictures at a half size that the baker lit at four times of day
+## are blended instead, and between the two the chunks fade out, so zooming
+## never pops. A quarter-size picture is always loaded underneath, so there is
+## never a hole. Chunks load in the background as the camera moves, the least
+## recently seen are let go over a budget, and open water with no chunk is
+## drawn by the same shaders from tiny made-up chunks. Over the top: gates on
+## causeways that are closed, gulls and the lighthouse beam. Cars and boats
 ## (IsoTraffic) are drawn each frame into a picture the size of the view,
 ## which the chunk shader hides behind anything nearer and lights.
 
@@ -21,7 +22,10 @@ const DISTRICTS := preload("res://assets/iso/districts.png")
 const MOVERS := preload("res://assets/iso/movers.png")
 const MOVER_SHADER := preload("res://game/world/iso_movers.gdshader")
 ## Chunks kept in memory close up and at half size; each is about a megabyte.
-const KEEP := [40, 16]
+const KEEP := [48, 28]
+## The lit chunks fade in between these zooms; further out only the overviews show.
+const NEAR_FROM := 0.4
+const NEAR_FULL := 0.5
 ## How high over the ground, at most, pins float at the overview.
 const LOW_PIN := 24.0
 const GOLD := Color("#ffd59d")
@@ -68,8 +72,10 @@ var sync_loading := false
 var camera: MapCamera
 ## The city's neighbourhood outlines on land, for the veil and area names.
 var areas: Array
-## 0 for the lit chunks, 2 for the quarter-size overview.
+## 0 while the lit chunks show (fading in from NEAR_FROM), 1 for the overviews alone.
 var lod := 0
+## How opaque the lit chunks are over the overviews.
+var near_alpha := 1.0
 var light: IsoLight
 var traffic: IsoTraffic
 ## The animation clock in seconds.
@@ -130,7 +136,8 @@ static func anchor(p: PlaceDef, zoom := 1.0) -> Vector2:
 	if info.is_empty():
 		return projection() * p.position
 	var w: Array = info.world
-	var z := float(info.top) if zoom >= 0.5 else minf(float(info.top), LOW_PIN)
+	var roof := float(info.top)
+	var z := lerpf(minf(roof, LOW_PIN), roof, clampf((zoom - 0.35) / 0.2, 0.0, 1.0))
 	return Vector2(float(w[0]) - float(w[1]) + float(m.OX), (float(w[0]) + float(w[1])) * 0.5 - z + float(m.OY)).round()
 
 
@@ -239,9 +246,12 @@ static func _sea_overview(m: Dictionary) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
-## Picks the pictures for a zoom: lit chunks from 1/2x, the overview below.
+## Picks the pictures for a zoom: lit chunks from about 1/2x in, the
+## overviews further out, and the chunks fading over them in between.
 func show_zoom(zoom: float) -> void:
-	lod = 0 if zoom >= 0.5 else 2
+	near_alpha = clampf((zoom - NEAR_FROM) / (NEAR_FULL - NEAR_FROM), 0.0, 1.0)
+	lod = 0 if near_alpha > 0.0 else 1
+	_near_mat.set_shader_parameter("fade", near_alpha)
 	_stream()
 	_far.queue_redraw()
 	_near.queue_redraw()
@@ -310,10 +320,10 @@ func _stream() -> void:
 	var rect := _visible()
 	for cell in cells(2, rect):
 		_want(2, cell)
+	if camera.zoom_level < 1.0:
+		for cell in cells(1, rect):
+			_want(1, cell)
 	if lod == 0:
-		if camera.zoom_level < 1.0:
-			for cell in cells(1, rect):
-				_want(1, cell)
 		for cell in cells(0, rect.grow(96.0)):
 			_want(0, cell)
 	for path: String in _loading.keys():
@@ -379,8 +389,6 @@ func _paint_far(ci: CanvasItem) -> void:
 			ci.draw_texture_rect_region(tex, at, Rect2(0, 0, CHUNK, CHUNK))
 		else:
 			ci.draw_texture_rect_region(_sea_far, at, Rect2(0, 0, 1, 1))
-	if lod == 2:
-		return
 	var half := float(CHUNK << 1)
 	for cell in cells(1, rect):
 		var tex: Texture2D = _tex[1].get(cell)

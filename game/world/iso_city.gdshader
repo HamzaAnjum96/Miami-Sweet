@@ -1,5 +1,5 @@
 shader_type canvas_item;
-render_mode blend_disabled;
+render_mode blend_mix;
 // Lights the close-up chunks of the isometric city by the clock. A chunk is a
 // picture of four layers, one per quadrant (tools/iso/bake.js):
 //   A  colour with contact shadow;   alpha 255 - place index
@@ -28,6 +28,8 @@ uniform sampler2D clouds_tex : filter_linear, repeat_enable;
 const float CLOUD_CELLS = 32.0;
 // Seconds, for flicker, blinking lights, drifting clouds and the water.
 uniform float clock = 0.0;
+// How opaque the chunks are over the overviews (they fade out as the map zooms out).
+uniform float fade = 1.0;
 // Towards the sun, for things that move.
 uniform vec3 sun_dir = vec3(0.48, 0.26, 0.84);
 // The place index to outline (0 for none), and the view pixels its building covers.
@@ -215,5 +217,5 @@ void fragment() {
 			col = rim;
 		}
 	}
-	COLOR = vec4(mover ? mover_col : min(veil(col, world), vec3(1.0)), 1.0);
+	COLOR = vec4(mover ? mover_col : min(veil(col, world), vec3(1.0)), fade);
 }

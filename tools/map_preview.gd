@@ -1,7 +1,7 @@
 extends SceneTree
 ## Renders previews of the map with the real job board, using the same
 ## MapBoard the Maps app uses: the whole city mid-game, phone-sized views at
-## all four zoom levels by day and by night, and every place's building close
+## zooms from the overview to 2x by day and by night, and every place's building close
 ## up. Needs a display (not --headless); on a server:
 ##   xvfb-run godot --rendering-driver opengl3 --script res://tools/map_preview.gd
 ## Writes build/previews/map-*.png.

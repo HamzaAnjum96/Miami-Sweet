@@ -59,7 +59,7 @@ godot --headless --script res://tests/map_camera.gd
 
 To look at one part of the city without writing assets, run `node tools/iso/bake.js --region x,y,w,h --hour 19.3 --preview out.png`.
 
-With a display, run `godot --rendering-driver opengl3 --script res://tools/map_preview.gd` to render the city at all four zoom levels by day and by night. Compare pins and labels against buildings and streets after every map edit.
+With a display, run `godot --rendering-driver opengl3 --script res://tools/map_preview.gd` to render the city from the overview to 2x, by day and by night. Compare pins and labels against buildings and streets after every map edit.
 
 ## Project structure
 
@@ -72,7 +72,7 @@ With a display, run `godot --rendering-driver opengl3 --script res://tools/map_p
 | `game/jobs/` | The job system: an abstract `Job` with one subclass per kind (meeting, pickup, sale, steal, attack, den work, buy), plus `Requirement` gates and `AssetDef` tools. |
 | `game/inventory/` | `ItemDef` and `PerkDef` data types, `Inventory` (blocks, stack limits, reservations, perk and den bonuses) and `InventoryGrid`, which draws the grid. |
 | `game/core/` | `GameState` (save version 2 and the version 1 migration), `SaveStore` (two checksummed slots), `JobRunner`, `JobBoard`, `Catalog`, `Ledger` and the `GameEvents` signals. |
-| `game/world/` | `IsoCityView` streams the baked chunks, lights them by the clock (`iso_city.gdshader`, with `IsoLight`) and veils locked neighbourhoods. `MapCamera` projects city data into the picture and keeps pins and labels aligned to the zoom grid. `CityGenerator` clips district outlines to land. |
+| `game/world/` | `IsoCityView` streams the baked chunks, lights them by the clock (`iso_city.gdshader`, with `IsoLight`) and veils locked neighbourhoods. `MapCamera` zooms smoothly (pinch and wheel), projects city data into the picture and keeps pins and labels on whole pixels. `CityGenerator` clips district outlines to land. |
 | `game/events/`, `game/messages/` | `EventDef` and `EventCalendar` for time-limited events; `ContactDef`, `MessageDef` and `Messenger` for texts. |
 | `data/` | Jobs, gates, tools, items, perks, contacts, texts and events as `.tres` files, and `city/miami.tres`, the hand-placed outline of the city. |
 | `tools/` | `starter_content.gd` and `miami_city.gd` rewrite the data files; `iso/` bakes the map; `map_preview.gd` and `phone_preview.gd` render previews to `build/previews/`. |

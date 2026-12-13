@@ -2,13 +2,17 @@ class_name MapCamera
 extends Node2D
 ## The city is drawn beneath this node in view pixels: the isometric picture at
 ## 1x. City data in map units is projected into view pixels at ground level.
+## Zoom is continuous: a pinch scales the map about the fingers and pans with
+## them, and the mouse wheel eases in or out by a notch about the pointer.
 ## Keep the translation pixel-aligned and place pins through that same
 ## transform, even during an inertial drag.
 
 signal moved
 
-const STEPS := [0.25, 0.5, 1.0, 2.0]
-const PINCH_STEP := 1.3
+## How much one notch of the mouse wheel zooms.
+const NOTCH := 1.3
+## How long a wheel notch takes to ease in, in seconds.
+const NOTCH_SECONDS := 0.16
 ## How far past the city's edge, in map units, the middle of the view may go.
 const MARGIN := 60.0
 
@@ -39,11 +43,12 @@ var center := Vector2(3000, 1710):
 		center = _clamped(value)
 		_apply()
 var _zoom := 0.5
+## Any zoom between min_zoom and max_zoom; setting it keeps the middle of the view.
 var zoom_level: float:
 	get:
 		return _zoom
 	set(value):
-		_zoom = _nearest_step(value)
+		_zoom = clampf(value, min_zoom, max_zoom)
 		center = center
 var reduce_motion := false:
 	set(value):
@@ -51,6 +56,9 @@ var reduce_motion := false:
 		if value:
 			if _glide and _glide.is_running():
 				snap_to(_destination)
+			if _easing and _easing.is_running():
+				_easing.kill()
+				zoom_about(_goal, _goal_at)
 			_velocity = Vector2.ZERO
 
 var _unproject := projection.affine_inverse()
@@ -58,7 +66,15 @@ var _velocity := Vector2.ZERO
 var _touches: Dictionary = {}
 var _glide: Tween
 var _destination: Vector2
-var _pinch := 1.0
+## A wheel notch being eased in: the tween, the zoom it ends at and the point it keeps still.
+var _easing: Tween
+var _goal := 0.5
+var _goal_at := Vector2.ZERO
+## Where the last pinch sample was centred (x < 0 when no pinch is on), and
+## the view point that was under the fingers when the pinch began: it stays
+## under them, so a pinch also pans.
+var _pinch_at := Vector2(-1, -1)
+var _pinch_view := Vector2.ZERO
 
 
 func _init() -> void:
@@ -85,11 +101,12 @@ func screen_to_map(screen_point: Vector2) -> Vector2:
 	return _unproject * to_view(screen_point)
 
 
-## Android sends incremental scale factors. Only commit whole steps, so
-## another gesture sample can never cancel a partially animated zoom.
+## Android sends a pinch as a run of small scale factors, each centred
+## between the fingers. Every sample zooms about that centre and pans by how
+## far the centre moved since the last one.
 func handle(event: InputEvent) -> bool:
 	if event is InputEventScreenTouch:
-		_pinch = 1.0
+		_pinch_at = Vector2(-1, -1)
 		if event.pressed:
 			_touches[event.index] = true
 			_stop()
@@ -109,7 +126,7 @@ func handle(event: InputEvent) -> bool:
 		pan(event.relative)
 		return true
 	if event is InputEventMagnifyGesture:
-		zoom_at(event.factor, event.position)
+		pinch(event.factor, event.position)
 		return true
 	if event is InputEventPanGesture:
 		_stop()
@@ -126,28 +143,45 @@ func pan(screen_delta: Vector2) -> void:
 	center -= screen_delta / zoom_level
 
 
-func zoom_at(factor: float, screen_point: Vector2) -> void:
+## One sample of a pinch: scale about the fingers and follow them.
+func pinch(factor: float, screen_point: Vector2) -> void:
 	_stop()
-	_pinch *= factor
-	if _pinch >= PINCH_STEP or _pinch <= 1.0 / PINCH_STEP:
-		step(1 if _pinch > 1.0 else -1, screen_point)
-		_pinch = 1.0
+	if _pinch_at.x < 0.0:
+		_pinch_view = to_view(screen_point)
+	_pinch_at = screen_point
+	_keep(_zoom * factor, _pinch_view, screen_point)
 
 
-## Keep the view point under the cursor or pinch centre, subject to bounds.
+## Zooms to a level, keeping the city under a screen point where it is (as far
+## as the bounds allow).
+func zoom_about(to_zoom: float, screen_point: Vector2) -> void:
+	_keep(to_zoom, to_view(screen_point), screen_point)
+
+
+## Zooms to a level with a view point at a screen point. Working from the same
+## view point for a whole gesture keeps rounding from creeping in.
+func _keep(to_zoom: float, view_point: Vector2, screen_point: Vector2) -> void:
+	_zoom = clampf(to_zoom, min_zoom, max_zoom)
+	center = view_point - (screen_point - view_size * 0.5) / _zoom
+
+
+## A notch in (1) or out (-1) about a point, or the middle of the visible map,
+## eased over a moment unless motion is reduced. Notches add up while easing.
 func step(direction: int, screen_point := Vector2(-1, -1)) -> void:
-	_stop()
-	var index := clampi(STEPS.find(zoom_level) + direction, 0, STEPS.size() - 1)
-	var target := _nearest_step(STEPS[index])
-	if target == zoom_level:
-		return
 	var anchor := screen_point if screen_point.x >= 0.0 else (view_size - Vector2(0, inset_bottom)) * 0.5
+	var from := _goal if _easing and _easing.is_running() else _zoom
+	_stop()
+	_goal = clampf(from * pow(NOTCH, direction), min_zoom, max_zoom)
+	_goal_at = anchor
+	if reduce_motion or is_equal_approx(_goal, _zoom):
+		zoom_about(_goal, anchor)
+		return
 	var point := to_view(anchor)
-	_zoom = target
-	center = point - (anchor - view_size * 0.5) / zoom_level
+	_easing = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_easing.tween_method(func(z: float) -> void: _keep(z, point, anchor), _zoom, _goal, NOTCH_SECONDS)
 
 
-## Glides to a view point.
+## Glides to a view point, and to a zoom if one is given.
 func focus(point: Vector2, to_zoom := -1.0, seconds := 0.45) -> void:
 	_stop()
 	if to_zoom > 0.0:
@@ -175,16 +209,9 @@ func snap_to(point: Vector2) -> void:
 func _stop() -> void:
 	if _glide and _glide.is_valid():
 		_glide.kill()
+	if _easing and _easing.is_valid():
+		_easing.kill()
 	_velocity = Vector2.ZERO
-
-
-func _nearest_step(value: float) -> float:
-	var target := clampf(value, min_zoom, max_zoom)
-	var best: float = STEPS[0]
-	for candidate: float in STEPS:
-		if absf(candidate - target) < absf(best - target):
-			best = candidate
-	return best
 
 
 ## Keeps the ground under the middle of the view over the city. Moving the
