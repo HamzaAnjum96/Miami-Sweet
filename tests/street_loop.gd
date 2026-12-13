@@ -150,11 +150,29 @@ func _run() -> void:
 		night.pressed.emit()
 		await frames()
 		check(maps.selected == "night_window" and maps.action_button.text == "Meet Lio", "a shortcut restores the first offer")
-	for k in 3:
+	# Each step ends with Lio's next stop as the main button. The map stays put
+	# until the player takes it.
+	var aim: Vector2 = maps.board.camera.center
+	maps.action_button.pressed.emit()
+	await frames(1)
+	check(ui.state.flags.get("done:tut_meet", false) and maps.selected == "night_window" and maps.board.camera.center == aim,
+		"meeting Lio leaves the map where it is")
+	check(maps.action_button.name == "NextStop" and maps.action_button.text == "Go to Tide Pier"
+		and maps.sheet_content.find_child("Row_lio_catch_up", true, false) != null,
+		"the sheet offers Lio's next stop, with this place's other offers under it")
+	var stops := []
+	for k in 4:
 		maps.action_button.pressed.emit()
 		await frames(1)
+		stops.append(maps.selected)
 	check(ui.state.cash == 45 and ui.state.count("baggie") == 0 and ui.state.flags.get("done:tut_sale", false),
 		"real buttons finish the tutorial with a $45 sale")
+	check(stops == ["tide_pier", "tide_pier", "palm_arcade", "palm_arcade"],
+		"the map only moves when the player takes the next stop")
+	check(maps.action_button.name == "NextStop" and maps.action_button.text == "Go to Tide Pier",
+		"after the sale, Lio points back to the pier")
+	maps.action_button.pressed.emit()
+	await frames(1)
 	check(maps.selected == "tide_pier" and maps.action_button.text == "Start pickup", "the pier is suggested next")
 	maps.action_button.pressed.emit()
 	await frames(1)
@@ -416,6 +434,7 @@ func _run() -> void:
 		ui.follow("maps:violet_yard")
 		await frames(4)
 		maps = ui.apps["maps"]
+		check(ui.state.flags.get(Guide.seen_flag("violet_yard"), false), "opening a place in Maps counts as having looked at it")
 		var marker: Rect2 = maps.board.markers["violet_yard"].get_global_rect()
 		check(maps.board.is_visible_on_map("violet_yard") and marker.end.y <= maps.sheet.get_global_rect().position.y,
 			"first open keeps the entire Violet Yard pin above the sheet at %s" % dimensions)

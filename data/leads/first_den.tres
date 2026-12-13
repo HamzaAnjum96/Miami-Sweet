@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="LeadDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/lead_def.gd" id="1_lead"]
+
+[resource]
+script = ExtResource("1_lead")
+id = "first_den"
+order = 100
+title = "Rent the Stash Flat for a den"
+text = "A brick splits into twenty baggies, but you need a den for it. Dina Reyes has the Stash Flat in Overtown."
+link = "estate:buy_stash_flat"
+link_label = "View listing"
+min_level = 4
+needs = Array[String](["met_marco"])
+done_owns = "stash_flat"
+done_level = 5
+quiet = true

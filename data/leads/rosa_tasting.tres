@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="LeadDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/lead_def.gd" id="1_lead"]
+
+[resource]
+script = ExtResource("1_lead")
+id = "rosa_tasting"
+order = 50
+title = "{job} at {place}"
+text = "Tía Rosa runs the bake sales, and she's after a market table. Hear her out at the Night Window."
+jobs = Array[String](["sample_brief", "sample_stock", "sample_tasting"])
+min_level = 2
+done_level = 3

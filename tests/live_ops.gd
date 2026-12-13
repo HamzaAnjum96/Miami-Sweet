@@ -105,7 +105,7 @@ func _initialize() -> void:
 	var fresh := GameState.new()
 	var phone := JobRunner.new(fresh, catalog, events, saves)
 	var first := phone.tick(friday)
-	check(first.size() == 1 and first[0].contact == "lio" and first[0].link == "maps:night_window",
+	check(first.size() == 1 and first[0].contact == "lio" and first[0].link == "maps:night_window:tut_meet",
 		"a new game starts with one text from Lio pointing at the Night Window")
 	check(phone.tick(friday + 60).is_empty(), "and it arrives once")
 	for id in ["tut_meet", "tut_pickup", "tut_sale"]:

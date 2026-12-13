@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="LeadDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/lead_def.gd" id="1_lead"]
+
+[resource]
+script = ExtResource("1_lead")
+id = "warehouse"
+order = 280
+title = "See the Port Warehouse listing"
+text = "Dina is selling the Port Warehouse on Dodge Island. That's the big league."
+link = "estate:buy_warehouse"
+link_label = "View listing"
+min_level = 10
+done_owns = "warehouse"
+quiet = true

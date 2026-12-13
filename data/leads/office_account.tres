@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="LeadDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/lead_def.gd" id="1_lead"]
+
+[resource]
+script = ExtResource("1_lead")
+id = "office_account"
+order = 70
+title = "{job} at {place}"
+text = "An office in Brickell wants taffy for its counter. Pick up the trial batch at Tide Pier and I'll set up the rest."
+jobs = Array[String](["account_pickup", "account_trial", "account_signoff"])
+min_level = 3
+done_level = 4

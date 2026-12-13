@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="LeadDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/lead_def.gd" id="1_lead"]
+
+[resource]
+script = ExtResource("1_lead")
+id = "hotel_round"
+order = 190
+title = "{job} at {place}"
+text = "Nico's taking beach orders, a club and a hotel. Meet him at Club Azul."
+jobs = Array[String](["round_brief", "round_club", "round_hotel"])
+min_level = 7
+done_level = 8

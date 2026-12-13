@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="LeadDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/lead_def.gd" id="1_lead"]
+
+[resource]
+script = ExtResource("1_lead")
+id = "targets"
+order = 900
+title = "Check your targets in Stash"
+text = "You know your way around now. Your targets are in Stash, and the Calendar shows when sweets sell for more."
+link = "stash"
+link_label = "Open Stash"
+needs = Array[String](["done:tut_sale"])

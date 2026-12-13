@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="LeadDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/lead_def.gd" id="1_lead"]
+
+[resource]
+script = ExtResource("1_lead")
+id = "first_sale"
+order = 30
+title = "Optional $45 buyer at Palm Arcade"
+text = "One buyer at Palm Arcade offers $45 for a baggie. Take it if you feel like selling."
+jobs = Array[String](["tut_sale"])
+needs = Array[String](["done:tut_pickup"])
+done_level = 2
+replaces = "tut_sale"

@@ -41,6 +41,7 @@ func deliver(state: GameState, catalog: Dictionary, now: int) -> Array[Dictionar
 	for m in messages:
 		if not state.flags.get("msg:" + m.id, false) and _due(m, state):
 			_send(state, "msg:" + m.id, m.contact, m.text, m.link, m.link_label, now, fresh)
+	_lead(state, catalog, now, fresh)
 	for job in _recommendable(catalog):
 		if not state.flags.get("msg:job:" + job.id, false) and _can_recommend(job, state):
 			_send(state, "msg:job:" + job.id, job.contact, pitch(job, state), _job_link(job), _job_label(job), now, fresh)
@@ -156,8 +157,29 @@ func _seed(state: GameState, catalog: Dictionary, now: int, fresh: Array[Diction
 	for job in _recommendable(catalog):
 		if _can_recommend(job, state):
 			state.flags["msg:job:" + job.id] = true
+	# The catch-up text stands for Lio's current lead too.
+	var lead := Guide.current(state, catalog)
+	if not lead.is_empty():
+		state.flags[lead.flag] = true
 	_send(state, "msg:new_phone", "lio", "New phone, same number. When new work comes up, you'll hear it here first.",
 		"", "", now, fresh)
+
+
+## Lio texts her current lead once, when it becomes the lead. Her own pitch
+## for the same job would say it twice, so the lead stands in for it.
+func _lead(state: GameState, catalog: Dictionary, now: int, fresh: Array[Dictionary]) -> void:
+	var lead := Guide.current(state, catalog)
+	if lead.is_empty():
+		return
+	var job: Job = catalog.get(lead.job)
+	if job and job.contact == "lio":
+		state.flags["msg:job:" + job.id] = true
+	if state.flags.get(lead.flag, false):
+		return
+	if lead.quiet:
+		state.flags[lead.flag] = true
+	else:
+		_send(state, lead.flag, "lio", lead.text, lead.link, lead.link_label, now, fresh)
 
 
 func _send(state: GameState, key: String, contact: String, text: String, link: String, label: String,

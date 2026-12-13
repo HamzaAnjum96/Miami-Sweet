@@ -58,6 +58,8 @@ var _choices := {}
 ## Where a link from the sheet came from, so Back can return to it.
 var _trail: Array[Dictionary] = []
 var _last_start := {}
+## Lio's next stop, offered after the player finishes the step she pointed at.
+var _next_stop := {}
 var _choice_open := false
 ## Folded down to its title and button, to give the map more room.
 var collapsed := false
@@ -200,11 +202,14 @@ func _floating_button(id: String, at: Vector2, glyph: Callable, action: Callable
 	return b
 
 
+## Maps opens where the player left it. Only the first opening, with nothing
+## to show yet, starts at the next step; links and the locate button move the
+## map because the player asked.
 func opened(payload: Dictionary) -> void:
 	_trail.clear()
 	var place: String = payload.get("place", "")
 	var job: String = payload.get("job", "")
-	if place.is_empty() and selected.is_empty():
+	if place.is_empty() and selected.is_empty() and not _opened_once:
 		place = phone.next_step(phone.now()).place
 	if not place.is_empty():
 		select(place, job, not _opened_once)
@@ -223,6 +228,7 @@ func reset() -> void:
 	_choices.clear()
 	_trail.clear()
 	_last_start = {}
+	_next_stop = {}
 
 
 ## Back returns to the offer a supplier or vehicle link was followed from,
@@ -250,10 +256,12 @@ func _show_place(id: String, job := "", instant := false) -> void:
 	collapsed = false
 	_expanded_ticket_uid = ""
 	_offer_details = false
+	_next_stop = {}
 	phone.buzz(8)
 	refresh(phone.now())
 	sheet_scroll.scroll_vertical = 0
 	board.focus(id, instant)
+	phone.saw_place(id)
 
 
 func refresh(now: int) -> void:
@@ -341,6 +349,9 @@ func _build_sheet(now: int) -> void:
 	if not notice.is_empty():
 		var ink := StreetStyle.MINT if notice.begins_with("Collected") else StreetStyle.GOLD
 		sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(notice, 12, ink), width))
+	if not _next_stop.is_empty():
+		_next_sheet(now, width)
+		return
 	var rows := JobBoard.at(selected, phone.state, phone.catalog, now)
 	if rows.is_empty():
 		sheet_content.add_child(_place_rail(place))
@@ -384,6 +395,23 @@ func _build_sheet(now: int) -> void:
 	_actions(row, now, deal)
 	if not phone.store.error.is_empty():
 		sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(phone.store.error, 12, StreetStyle.GOLD), width))
+
+
+## After the player finishes the step Lio pointed at: her next stop is the main
+## action, with this place's other offers under it.
+func _next_sheet(now: int, width: float) -> void:
+	var stop := _next_stop
+	sheet_content.add_child(StreetStyle.kicker("Lio  ·  next stop", StreetStyle.CORAL, 13))
+	var title := StreetStyle.wrap(StreetStyle.label(str(stop.title), 16, StreetStyle.PAPER, StreetStyle.PIXEL), width)
+	title.name = "NextStopTitle"
+	sheet_content.add_child(title)
+	for row in JobBoard.at(selected, phone.state, phone.catalog, now):
+		_compact(row)
+	var link: String = stop.link
+	var target: PlaceDef = board.city.place(str(stop.place)) if not str(stop.place).is_empty() else null
+	var caption := "Go to " + target.title if link.begins_with("maps:") and target else str(stop.link_label)
+	_primary(caption, StreetStyle.CORAL, func() -> void: _take_next(link))
+	action_button.name = "NextStop"
 
 
 func _build_ticket(row: Dictionary, place: PlaceDef, width: float) -> void:
@@ -934,6 +962,7 @@ func _compact(row: Dictionary) -> void:
 	b.pressed.connect(func() -> void:
 		focus_job = job.id
 		notice = ""
+		_next_stop = {}
 		refresh(phone.now()))
 	sheet_content.add_child(b)
 
@@ -1099,7 +1128,7 @@ func _start(id: String, offer: Dictionary) -> void:
 	if is_instance_valid(action_button):
 		action_button.disabled = true
 	var level_before: int = phone.state.level()
-	var suggested: int = phone.tutorial_step()
+	var lead_before: Dictionary = phone.guide_lead()
 	notice = ""
 	var why: String = phone.start_job(id, offer)
 	if not why.is_empty():
@@ -1108,13 +1137,9 @@ func _start(id: String, offer: Dictionary) -> void:
 		refresh(phone.now())
 		return
 	_last_start = {"job": id, "at": tapped}
-	if suggested >= 0 and id == TUTORIAL[suggested]:
-		var step: int = phone.tutorial_step()
-		var next_job: String = TUTORIAL[step] if step >= 0 else "pier_pickup"
-		select(phone.catalog[next_job].place, next_job)
-	else:
-		focus_job = id
-		refresh(phone.now())
+	focus_job = id
+	_offer_next(lead_before, id)
+	refresh(phone.now())
 	if phone.state.level() > level_before:
 		notice = "Level %d! A perk point is waiting in Stash." % phone.state.level()
 
@@ -1130,7 +1155,31 @@ func _follow(link: String) -> void:
 
 
 func _collect(uid: String) -> void:
+	var job_id := str(_contract(uid).get("job", ""))
+	var lead_before: Dictionary = phone.guide_lead()
 	var outcome: Dictionary = phone.collect(uid)
 	if not outcome.is_empty():
 		notice = "Collected  ·  " + phone.state.receipt
+		_offer_next(lead_before, job_id)
 	refresh(phone.now())
+
+
+## When the player's action finishes the step Lio pointed at, the sheet offers
+## her next stop. Nothing moves until they take it; a next step at this same
+## place just comes to the front.
+func _offer_next(before: Dictionary, job_id: String) -> void:
+	_next_stop = {}
+	if before.is_empty() or str(before.get("job", "")) != job_id:
+		return
+	var after: Dictionary = phone.guide_lead()
+	if after.is_empty() or (after.id == before.id and after.job == before.job):
+		return
+	if after.place == selected and str(after.link).begins_with("maps:"):
+		focus_job = str(after.job)
+		return
+	_next_stop = after
+
+
+func _take_next(link: String) -> void:
+	_next_stop = {}
+	_follow(link)

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="LeadDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/lead_def.gd" id="1_lead"]
+
+[resource]
+script = ExtResource("1_lead")
+id = "van"
+order = 220
+title = "Buy a van at Sunset Motors"
+text = "Freight runs need a van. Sunset Motors has one, if you've got a free garage bay."
+link = "maps:sunset_motors:buy_van"
+min_level = 8
+done_owns = "van"

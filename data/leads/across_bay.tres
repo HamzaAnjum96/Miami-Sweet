@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="LeadDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/lead_def.gd" id="1_lead"]
+
+[resource]
+script = ExtResource("1_lead")
+id = "across_bay"
+order = 150
+title = "{job} at {place}"
+text = "Club Azul on South Beach wants a delivery. Marco knows their service entrance, so start with him at the wharf."
+jobs = Array[String](["bay_brief", "bay_loading", "bay_delivery"])
+min_level = 5
+done_level = 6

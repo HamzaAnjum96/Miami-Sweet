@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="LeadDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/lead_def.gd" id="1_lead"]
+
+[resource]
+script = ExtResource("1_lead")
+id = "star_island"
+order = 250
+title = "Check out Starling Estate"
+text = "There's money on Star Island. Starling Estate throws parties, and they pay for sweets."
+link = "maps:starling_estate"
+min_level = 9
+done_seen = "starling_estate"
+done_level = 10

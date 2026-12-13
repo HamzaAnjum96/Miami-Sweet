@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="LeadDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/lead_def.gd" id="1_lead"]
+
+[resource]
+script = ExtResource("1_lead")
+id = "prep_room"
+order = 110
+title = "{job} at {place}"
+text = "Rosa's vendor wants a bulk order. Buy a brick from Marco, split it at your den and deliver at Palm Arcade."
+jobs = Array[String](["prep_brick", "prep_split", "prep_bulk"])
+min_level = 4
+done_level = 5

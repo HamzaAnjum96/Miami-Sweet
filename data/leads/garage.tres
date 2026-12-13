@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="LeadDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/lead_def.gd" id="1_lead"]
+
+[resource]
+script = ExtResource("1_lead")
+id = "garage"
+order = 130
+title = "Rent the Lock-up for a garage"
+text = "Beach work needs a car, and a car needs a garage. Dina is renting a Lock-up in Wynwood."
+link = "estate:buy_lockup"
+link_label = "View listing"
+min_level = 5
+done_owns = "lockup"

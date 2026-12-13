@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="LeadDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/lead_def.gd" id="1_lead"]
+
+[resource]
+script = ExtResource("1_lead")
+id = "port_contract"
+order = 230
+title = "{job} at {place}"
+text = "Marco's booking freight windows at the wharf: wholesale bricks to the Body Shop. Ask him how it works."
+jobs = Array[String](["freight_brief", "freight_load", "freight_delivery"])
+min_level = 8
+done_level = 9

@@ -320,18 +320,19 @@ func next_step(t: int) -> Dictionary:
 			var job := Job.of(catalog, deal)
 			return {"text": "Collect %s" % (job.title if job else "your job"), "link": "maps:%s:%s" % [deal.place, deal.job],
 				"place": str(deal.place)}
-	var step := tutorial_step()
-	if step >= 0:
-		var job: Job = catalog[TUTORIAL[step]]
-		var titles := ["Meet Lio at the Night Window", "Free sample at Tide Pier", "Optional $45 buyer at Palm Arcade"]
-		return {"text": titles[step], "link": "maps:%s:%s" % [job.place, job.id], "place": job.place}
-	if state.perk_points() > 0:
+	if state.perk_points() > 0 and tutorial_step() < 0:
 		return {"text": "Spend your perk point in Stash", "link": "stash", "place": ""}
-	if not state.contracts.is_empty():
-		var deal: Dictionary = state.contracts[0]
+	# Lio's lead, or its countdown once the player has started that step.
+	var lead := guide_lead()
+	var running := state.contracts.filter(func(deal: Dictionary) -> bool:
+		return lead.is_empty() or deal.job == lead.job)
+	if not running.is_empty():
+		var deal: Dictionary = running[0]
 		var job := Job.of(catalog, deal)
 		return {"text": "%s · ready in %s" % [job.title if job else "Job", Ledger.duration(maxi(0, int(deal.due) - t))],
 			"link": "maps:%s:%s" % [deal.place, deal.job], "place": str(deal.place)}
+	if not lead.is_empty():
+		return {"text": lead.title, "link": lead.link, "place": lead.place, "lead": lead.id}
 	var best_sale := ""
 	var best_pickup := ""
 	for job: Job in catalog.values():
@@ -348,6 +349,23 @@ func next_step(t: int) -> Dictionary:
 		return {"text": "Buy stock at %s" % places.place(best_pickup).title, "link": "maps:" + best_pickup,
 			"place": best_pickup}
 	return {"text": "Open Maps and pick a place", "link": "maps", "place": ""}
+
+
+## Lio's current lead (see Guide), or {}.
+func guide_lead() -> Dictionary:
+	return Guide.current(state, catalog)
+
+
+## The player looked at a place in Maps. Lio's "take a look" leads finish on
+## it; if that brings her next lead, she texts it and the game saves.
+func saw_place(id: String) -> void:
+	var flag := Guide.seen_flag(id)
+	if id.is_empty() or state.flags.get(flag, false):
+		return
+	var before := guide_lead()
+	state.flags[flag] = true
+	if guide_lead().get("id", "") != before.get("id", ""):
+		runner.tick(now())
 
 
 # ------------------------------------------------------------------ playing

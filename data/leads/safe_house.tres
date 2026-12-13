@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="LeadDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/lead_def.gd" id="1_lead"]
+
+[resource]
+script = ExtResource("1_lead")
+id = "safe_house"
+order = 200
+title = "See the Safe House listing"
+text = "Dina has a Safe House in Allapattah. A bigger den, more room to work."
+link = "estate:buy_safe_house"
+link_label = "View listing"
+min_level = 7
+done_owns = "safe_house"
+done_level = 8
+quiet = true

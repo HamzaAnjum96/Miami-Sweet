@@ -45,6 +45,7 @@ jobs:
           godot --headless --script res://tests/job_system.gd
           godot --headless --script res://tests/mission_loop.gd
           godot --headless --script res://tests/live_ops.gd
+          godot --headless --script res://tests/guide.gd
       - name: Export and verify debug APK
         env:
           # The project's signing key, a base64 PKCS12 file, and its password are
