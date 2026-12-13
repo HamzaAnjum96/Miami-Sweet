@@ -270,7 +270,7 @@ def save_thread():
             return True
         img = screenshot()
         rows = [b for b in colour_boxes(img, LIO_UNREAD)
-                if b[3] - b[1] > img.width * .72 and b[4] - b[2] > 70 and b[2] < img.height * .3]
+                if b[3] - b[1] > img.width * .72 and b[4] - b[2] > 70]
         if rows:
             _, x1, y1, x2, y2 = min(rows, key=lambda row: row[2])
             press_at(((x1 + x2) // 2, (y1 + y2) // 2))
