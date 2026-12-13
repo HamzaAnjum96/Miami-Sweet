@@ -176,6 +176,20 @@ void fragment() {
 	}
 	vec3 light = amb * amb_i * (0.7 + 0.3 * n.z) + MOON_C * moon * max(0.0, dot(n, MOON_D))
 		+ LAMP_C * lamp * float(ls_lamp) / 7.0 + SHOP_C * shop * float(ls_shop) / 7.0 + sun_c * sun;
+	// palm fronds and leaves sway: inside their outline the leaves shift a pixel to one side and
+	// back, each patch of trees on its own beat
+	if ((code & 15) == 8 && a.g > a.r && a.g > a.b) {
+		ivec2 patch = ivec2(floor(view_px / 16.0)) + 4096;
+		float sway = sin(clock * 1.3 + hh(patch.x, patch.y, 31) * 6.283);
+		int dx = sway > 0.6 ? 1 : (sway < -0.6 ? -1 : 0);
+		if (dx != 0) {
+			ivec2 q = ivec2(clamp(t.x + dx, 0, half_size.x - 1), t.y);
+			vec4 a2 = texelFetch(TEXTURE, q, 0);
+			if (((255 - byte(texelFetch(TEXTURE, q + ivec2(half_size.x, 0), 0).a)) & 15) == 8 && a2.g > a2.r && a2.g > a2.b) {
+				a.rgb = a2.rgb;
+			}
+		}
+	}
 	vec3 glow = b.rgb;
 	vec3 col = a.rgb * light;
 	if (kind == 14) {

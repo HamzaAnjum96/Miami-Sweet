@@ -208,7 +208,8 @@ function bake(opt) {
 // Each pixel holds its colour and, in alpha, (face << 6) | (1 + height code), where face is
 // 0 top, 1 facing +X, 2 facing +Y, 3 a light, and the height code is (Z + 2) * 2 as in the
 // chunks, so the game can hide them behind whatever stands nearer and light them the same way.
-const MOVER_CELL = [24, 20], MOVER_ANCHOR = [12, 13];
+const MOVER_CELL = [24, 20], MOVER_ANCHOR = [12, 13], WALKER_CELL = [4, 7];
+const SHIRTS = ['#ff6f91', '#f6f1e6', '#4fc3cf', '#f2c14e', '#7fe08a', '#b48cff'], SKINS = ['#e8b48a', '#a8724c', '#f2cfae', '#6e4a33'];
 const CAR_COLS = ['#c94d4d', '#e8e1d2', '#4d78c9', '#3f9c7a', '#f2c14e', '#2f2c3a', '#ff8fb3', '#5fc2c9'], VAN_COLS = ['#f2f0ea', '#e8574a'];
 const HEADINGS = [['E', 'X', 1], ['W', 'X', -1], ['S', 'Y', 1], ['N', 'Y', -1]];
 function boatParts(X, Y, axis, dir, yacht) {
@@ -231,7 +232,8 @@ function bakeMovers(outDir) {
     sprites.push([`boat_${h}`, boatParts(X, Y, axis, dir, false)]);
     sprites.push([`yacht_${h}`, boatParts(X, Y, axis, dir, true)]);
   }
-  const cols = 8, rows = Math.ceil(sprites.length / cols), [cw, ch] = MOVER_CELL, W = cols * cw, H = rows * ch, png = Buffer.alloc(W * H * 4), names = {};
+  const cols = 8, rows = Math.ceil(sprites.length / cols), [cw, ch] = MOVER_CELL, W = cols * cw, walkers = SHIRTS.length * SKINS.length * 2;
+  const H = rows * ch + Math.ceil(walkers * WALKER_CELL[0] / W) * WALKER_CELL[1], png = Buffer.alloc(W * H * 4), names = {};
   const ax = X - Y + sc.OX, ay = (X + Y) / 2 + sc.OY;
   sprites.forEach(([name, parts], k) => {
     const vx = ax - MOVER_ANCHOR[0], vy = ay - MOVER_ANCHOR[1], R = new M.Raster(sc, vx, vy, cw, ch);
@@ -244,10 +246,22 @@ function bakeMovers(outDir) {
       for (let k = 0; k < 3; k++) png[o + k] = Math.max(0, Math.min(255, Math.round(light ? R.emi[i * 3 + k] : R.alb[i * 3 + k])));
       png[o + 3] = (face << 6) | zc;
     }
-    names[name] = [ox, oy];
+    names[name] = [ox, oy, cw, ch, MOVER_ANCHOR[0], MOVER_ANCHOR[1]];
   });
+  // people on the pavements: a shirt, a skin tone and two steps each, one pixel per pixel
+  let n = 0;
+  SHIRTS.forEach((shirt, si) => SKINS.forEach((skin, ki) => [0, 1].forEach(frame => {
+    const sp = M.walkerSprite(M.C(shirt), frame, M.C(skin)), per = Math.floor(W / WALKER_CELL[0]);
+    const ox = (n % per) * WALKER_CELL[0], oy = rows * ch + Math.floor(n / per) * WALKER_CELL[1]; n++;
+    for (let y = 0; y < sp.h; y++) for (let x = 0; x < sp.w; x++) {
+      const i = y * sp.w + x; if (!sp.c[i * 4 + 3]) continue;
+      const o = ((oy + y) * W + ox + x) * 4, zc = Math.max(1, Math.min(63, 1 + Math.round((sp.ay - y + 2) * 2)));
+      png[o] = sp.c[i * 4]; png[o + 1] = sp.c[i * 4 + 1]; png[o + 2] = sp.c[i * 4 + 2]; png[o + 3] = zc;
+    }
+    names[`walker${si}_${ki}_${frame}`] = [ox, oy, sp.w, sp.h, sp.ax, sp.ay];
+  })));
   savePicture(path.join(outDir, 'movers.png'), W, H, 4, png);
-  return { cell: MOVER_CELL, anchor: MOVER_ANCHOR, sprites: names, cars: CAR_COLS.length, vans: VAN_COLS.length };
+  return { sprites: names, cars: CAR_COLS.length, vans: VAN_COLS.length, shirts: SHIRTS.length, skins: SKINS.length };
 }
 
 // Height of the shadow over each world cell for one sun: a running maximum swept along

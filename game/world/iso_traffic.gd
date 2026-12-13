@@ -1,11 +1,12 @@
 class_name IsoTraffic
 extends RefCounted
-## Cars on the city's named roads and causeways and boats on the water, placed
-## by the clock so nothing needs saving. Each lane keeps to the right of its
-## road at a steady speed, so cars on a lane never meet; boats run their
-## routes out and back. Draws them, back to front, from the baked sprite sheet
-## (assets/iso/movers.png), whose alpha says which face each pixel is on and
-## how high it stands, for the map shader to hide and light them.
+## Cars on the city's named roads and causeways, people on the pavements of
+## its main streets and boats on the water, placed by the clock so nothing
+## needs saving. Each lane keeps to the right of its road at a steady speed, so
+## cars on a lane never meet; people and boats go out and back. Draws them,
+## back to front, from the baked sprite sheet (assets/iso/movers.png), whose
+## alpha says which face each pixel is on and how high it stands, for the map
+## shader to hide and light them.
 
 ## Boats under way: a path in map units, a speed in map units a second and the boat.
 const ROUTES := [
@@ -22,12 +23,15 @@ const MAIN_GAP := 70.0
 const HIGHWAY_GAP := 46.0
 ## A boat's wake: white water at this height, just above the sea.
 const WAKE := Color(0.93, 0.97, 1.0, 2.0 / 255.0)
+## People walk the pavements of main streets this far from the middle, about this far apart.
+const PAVEMENT := 5.0
+const WALK_GAP := 45.0
 
 var lanes: Array[Dictionary] = []
 var boats: Array[Dictionary] = []
+var pavements: Array[Dictionary] = []
 var sheet: Texture2D
-var cell: Vector2
-var anchor: Vector2
+## Sprite name -> [x, y, width, height, anchor x, anchor y] in the sheet.
 var sprites: Dictionary
 var projection: Transform2D
 
@@ -36,8 +40,6 @@ func _init(city: CityData, manifest: Dictionary, p_projection: Transform2D, p_sh
 	projection = p_projection
 	sheet = p_sheet
 	var movers: Dictionary = manifest.movers
-	cell = Vector2(movers.cell[0], movers.cell[1])
-	anchor = Vector2(movers.anchor[0], movers.anchor[1])
 	sprites = movers.sprites
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 79
@@ -47,6 +49,8 @@ func _init(city: CityData, manifest: Dictionary, p_projection: Transform2D, p_sh
 		var highway := road.kind == RoadDef.Kind.HIGHWAY
 		_add_road(road.path, HIGHWAY_LANES if highway else MAIN_LANES, HIGHWAY_GAP if highway else MAIN_GAP,
 			(24.0 if highway else 15.0), rng, cars, vans, null)
+		if not highway:
+			_add_pavements(road.path, rng, int(movers.shirts), int(movers.skins))
 	for bridge in city.causeways:
 		if bridge.path.size() > 1 and bridge.title != "Tide Pier":
 			_add_road(bridge.path, MAIN_LANES, MAIN_GAP, 17.0, rng, cars, vans, bridge)
@@ -74,11 +78,25 @@ func _add_road(path: PackedVector2Array, offsets: Array, gap: float, speed: floa
 				"speed": lane_speed, "cars": phases, "box": _bounds(path), "gate": gate})
 
 
+func _add_pavements(path: PackedVector2Array, rng: RandomNumberGenerator, shirts: int, skins: int) -> void:
+	if path.size() < 2:
+		return
+	var cum := _cumulative(path)
+	var length: float = cum[-1]
+	for side in [-1.0, 1.0]:
+		var people: Array[Array] = []
+		for k in maxi(1, floori(length / WALK_GAP)):
+			people.append([rng.randf() * length * 2.0, rng.randf_range(1.0, 1.8),
+				"walker%d_%d" % [rng.randi_range(0, shirts - 1), rng.randi_range(0, skins - 1)]])
+		pavements.append({"path": path, "cum": cum, "length": length, "offset": PAVEMENT * side,
+			"people": people, "box": _bounds(path)})
+
+
 ## Draws everything that moves within a rect of view pixels at a time in
 ## seconds. Causeways the player can't use yet have no traffic past the gate.
 func draw(ci: CanvasItem, rect: Rect2, t: float, level := 99, has_car := true) -> void:
 	var shown: Array[Array] = []
-	var near := rect.grow(cell.x)
+	var near := rect.grow(24.0)
 	for lane in lanes:
 		if not near.intersects(lane.box):
 			continue
@@ -96,6 +114,19 @@ func draw(ci: CanvasItem, rect: Rect2, t: float, level := 99, has_car := true) -
 			var view := projection * p
 			if near.has_point(view):
 				shown.append([p.x + p.y, view, "%s_%s" % [car[1], _heading(d)]])
+	for walk in pavements:
+		if not near.intersects(walk.box):
+			continue
+		var length: float = walk.length
+		for person: Array in walk.people:
+			var travelled := fposmod(float(person[0]) + float(person[1]) * t, length * 2.0)
+			var s := travelled if travelled <= length else length * 2.0 - travelled
+			var at := _at(walk.path, walk.cum, s)
+			var d: Vector2 = at[1]
+			var p: Vector2 = at[0] + Vector2(-d.y, d.x) * float(walk.offset)
+			var view := projection * p
+			if near.has_point(view):
+				shown.append([p.x + p.y, view, "%s_%d" % [person[2], int(t * 4.0 + float(person[0])) & 1]])
 	var wakes: Array[Vector2] = []
 	for boat in boats:
 		if not near.intersects(boat.box):
@@ -120,7 +151,9 @@ func draw(ci: CanvasItem, rect: Rect2, t: float, level := 99, has_car := true) -
 		if src.is_empty():
 			continue
 		var at_view: Vector2 = item[1]
-		ci.draw_texture_rect_region(sheet, Rect2((at_view - anchor).round(), cell), Rect2(Vector2(src[0], src[1]), cell))
+		var size := Vector2(src[2], src[3])
+		ci.draw_texture_rect_region(sheet, Rect2((at_view - Vector2(src[4], src[5])).round(), size),
+			Rect2(Vector2(src[0], src[1]), size))
 
 
 ## The heading of a direction on the map, as the sprite sheet names it.
