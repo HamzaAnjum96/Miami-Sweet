@@ -176,9 +176,20 @@ def app_tile(colour, trim=None):
 
 
 def open_app(colour, trim=None):
-    x, y = wait_for(lambda: app_tile(colour, trim), 45)
-    adb("shell", "input", "tap", str(x), str(y))
+    point = wait_for(lambda: app_tile(colour, trim), 45)
+    press_at(point)
     time.sleep(1.2)
+
+    def app_opened():
+        point = app_tile(colour, trim)
+        if point is None:
+            return True
+        # The software renderer can leave the launcher visible after a missed touch.
+        press_at(point)
+        time.sleep(1.2)
+        return None
+
+    wait_for(app_opened, 30)
 
 
 def map_pins(img):
