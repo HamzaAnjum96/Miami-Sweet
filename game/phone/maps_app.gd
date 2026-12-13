@@ -66,6 +66,7 @@ func build() -> void:
 	_ticket_skin = StreetStyle.box(StreetStyle.PANEL, 12, StreetStyle.FRAME, 1, 4, StreetStyle.INK)
 	sheet.add_theme_stylebox_override("panel", _drawer_skin)
 	_stage.add_child(sheet)
+	sheet.minimum_size_changed.connect(_size_sheet)
 	var column := StreetStyle.column(6)
 	sheet.add_child(StreetStyle.margin(column, SHEET_PADDING, 4, SHEET_PADDING, 12))
 	_handle = Button.new()
@@ -613,9 +614,15 @@ func _fit_sheet() -> void:
 				core_height += sheet_content.get_theme_constant("separation")
 		limit = minf(limit, maxf(_stage.size.y * OFFER_SHARE - SHEET_BOTTOM, core_height))
 	sheet_scroll.custom_minimum_size.y = clampf(wanted, 40.0, maxf(40.0, limit - fixed)) if details else 0.0
-	sheet.reset_size()
-	sheet.size.x = _stage.size.x - SHEET_INSET * 2.0
-	var covered := sheet.get_combined_minimum_size().y + SHEET_BOTTOM
+	_size_sheet()
+
+
+## A hidden app can receive its final font and control sizes after it opens.
+func _size_sheet() -> void:
+	if _stage.size.x <= SHEET_INSET * 2.0 or _stage.size.y <= 0.0:
+		return
+	sheet.size = Vector2(_stage.size.x - SHEET_INSET * 2.0, 0.0)
+	var covered := sheet.size.y + SHEET_BOTTOM
 	sheet.position = Vector2(SHEET_INSET, _stage.size.y - covered)
 	board.inset_bottom = covered
 

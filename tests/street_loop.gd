@@ -494,6 +494,8 @@ func _check_ticket(ui: Control, now: int) -> void:
 		"the ready sale automatically opens the smaller ticket with Large text")
 	check(maps.action_button != null and maps.action_button.text == "Collect $20" and overflow(ui, 320.0).is_empty(),
 		"the quoted payout appears on the collection button and the ticket fits the compact phone")
+	check(absf(maps.sheet.position.y + maps.board.inset_bottom - maps.board.size.y) < 1.0
+		and maps.board.inset_bottom < 86.0, "the compact ticket leaves the map open and stays at the bottom")
 	if details:
 		details.pressed.emit()
 		await frames(3)

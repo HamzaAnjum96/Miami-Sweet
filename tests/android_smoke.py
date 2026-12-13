@@ -130,7 +130,7 @@ def locate_control(kind, colour=CORAL):
     """Find the drawer action or the collect button on the ticket."""
     img = screenshot()
     minimum_width = .28 if kind == "ticket" else .55
-    minimum_y = .82 if kind == "ticket" else .4
+    minimum_y = .70 if kind == "ticket" else .4
     found = [b for b in colour_boxes(img, colour)
              if b[3]-b[1] > img.width*minimum_width and b[4]-b[2] > 23 and b[2] > img.height*minimum_y]
     if found:
