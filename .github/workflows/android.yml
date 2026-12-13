@@ -64,6 +64,8 @@ jobs:
           sed -i -e "s|^version/code=.*|version/code=$GITHUB_RUN_NUMBER|" \
             -e "s|^version/name=\"\(.*\)\"|version/name=\"\1 ($GITHUB_RUN_NUMBER)\"|" export_presets.cfg
           store="$RUNNER_TEMP/miami-sweet.p12"
+          # Secrets pasted from a phone can pick up spaces or line breaks.
+          SIGNING_PASSWORD=$(printf '%s' "$SIGNING_PASSWORD" | tr -d '[:space:]')
           project_key=$([ -n "$SIGNING_KEY" ] && [ -n "$SIGNING_PASSWORD" ] && echo yes || echo no)
           if [ "$project_key" = yes ]; then
             printf '%s' "$SIGNING_KEY" | tr -d '[:space:]' | base64 -d > "$store"
