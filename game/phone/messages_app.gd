@@ -184,9 +184,11 @@ func _chat(now: int) -> void:
 
 
 func _reveal_latest(message: Control) -> void:
-	# A newly wrapped bubble only has its final bounds on the next frame.
+	# A notification can open a thread before the app's transition shows it.
+	if not is_visible_in_tree():
+		await visibility_changed
 	await get_tree().process_frame
-	if is_instance_valid(message) and _scroll.is_ancestor_of(message):
+	if is_visible_in_tree() and is_instance_valid(message) and _scroll.is_ancestor_of(message):
 		_scroll.ensure_control_visible(message)
 
 

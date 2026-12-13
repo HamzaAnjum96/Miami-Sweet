@@ -427,6 +427,15 @@ func _run() -> void:
 	ui.set_setting("large_text", false)
 	check(StreetStyle.text_scale == 1.0, "Large text turns off again")
 	await _check_ticket(ui, friday)
+	ui.go_home()
+	ui.set_setting("reduce_motion", false)
+	ui.follow("messages:lio")
+	await create_timer(0.4).timeout
+	var notified_chat = ui.apps["messages"]
+	var latest_text: Control = notified_chat._content.get_child(-1)
+	check(ui.current == "messages" and latest_text.get_global_rect().end.y <= notified_chat._scroll.get_global_rect().end.y + 1.0,
+		"a notification deep link reveals the latest message after the transition")
+	ui.set_setting("reduce_motion", true)
 	root.size = Vector2i(360, 800)
 	ui.size = Vector2(360, 800)
 
