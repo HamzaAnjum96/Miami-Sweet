@@ -6,5 +6,8 @@
 script = ExtResource("1")
 id = "big_table"
 title = "The Big Table"
-steps = PackedStringArray("table_brief", "table_taffy", "table_showcase")
-follow_up = "market_assortment"
+description = "Sell twenty-four baggies and twelve taffy packs across any orders."
+min_level = 10
+measure = 1
+items = Dictionary[String, int]({"baggie": 24, "taffy": 12})
+cash_bonus = 150

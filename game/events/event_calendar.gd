@@ -67,7 +67,7 @@ func active(now: int) -> Array[Dictionary]:
 ## What events do to a job right now: {price, cut, events}, or {} if none.
 ## The tutorial and one-off story jobs are never boosted.
 func boost(job: Job, state: GameState) -> Dictionary:
-	if not enabled or job.once or not state.flags.get("done:tut_sale", false):
+	if not enabled or job.once or not state.events_available():
 		return {}
 	var kind := job.kind()
 	if kind in NO_BOOST:

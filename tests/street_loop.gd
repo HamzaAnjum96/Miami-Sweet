@@ -64,7 +64,7 @@ func _run() -> void:
 	var old_run := JobRunner.new(old, catalog, events, old_store.save)
 	check(not old_run.settle(old.contracts[0].uid, 1016).is_empty() and old.cash == 57 and old.count("baggie") == 2,
 		"and pays the quoted $12 and 2 baggies")
-	check(int(SaveStore.new(folders[1]).load_state().to_dict().version) == GameState.VERSION, "it is saved back as version 2")
+	check(int(SaveStore.new(folders[1]).load_state().to_dict().version) == GameState.VERSION, "it is written with the current schema")
 	_write(folders[2].path_join("street-0.save"), {"version": 2, "cash": "lots"})
 	var bad := SaveStore.new(folders[2])
 	bad.load_state()
@@ -97,8 +97,8 @@ func _run() -> void:
 	check(maps.board.view.reduce_motion and maps.board.view.local_hour == 21, "the map uses local light with motion off")
 	check(ui.current == "maps" and maps.selected == "night_window" and maps.action_button.text == "Meet Lio",
 		"Maps opens on the first job at the Night Window")
-	check(maps.board.markers["night_window"].visible and not maps.board.markers["tide_pier"].visible,
-		"during the tutorial the map shows only the next stop")
+	check(maps.board.markers["night_window"].visible and maps.board.markers["tide_pier"].visible,
+		"the map offers the suggested stop and independent trades together")
 	for k in 3:
 		maps.action_button.pressed.emit()
 		await frames(1)

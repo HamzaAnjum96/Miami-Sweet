@@ -1,11 +1,9 @@
 [gd_resource type="Resource" script_class="PickupJob" format=3]
 
 [ext_resource type="Script" path="res://game/jobs/pickup_job.gd" id="1"]
-[ext_resource type="Resource" path="res://data/missions/port_contract.tres" id="mission"]
 
 [resource]
 script = ExtResource("1")
-mission = ExtResource("mission")
 id = "freight_load"
 title = "Load two wholesale bricks"
 blurb = "Pay for two sugar bricks at the loading bay. Check that your van is free and leave two blocks open in Stash at the base stack limit."

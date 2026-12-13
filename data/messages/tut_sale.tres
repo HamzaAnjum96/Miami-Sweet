@@ -6,8 +6,8 @@
 script = ExtResource("1_fm47h")
 id = "tut_sale"
 contact = "lio"
-text = "Buyer's at Palm Arcade downtown. Sell it for $45."
+text = "One buyer at Palm Arcade offers $45 for a baggie. Take it if you feel like selling."
 trigger = 1
 flag = "done:tut_pickup"
-link = "maps:palm_arcade"
+link = "maps:palm_arcade:tut_sale"
 link_label = "Open in Maps"

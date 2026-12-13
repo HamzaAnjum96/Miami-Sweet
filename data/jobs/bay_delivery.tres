@@ -1,7 +1,6 @@
 [gd_resource type="Resource" script_class="SaleJob" format=3]
 
 [ext_resource type="Script" path="res://game/jobs/sale_job.gd" id="1"]
-[ext_resource type="Resource" path="res://data/missions/across_bay.tres" id="2"]
 
 [resource]
 script = ExtResource("1")
@@ -13,7 +12,6 @@ min_level = 5
 seconds = 110
 rep = 28
 once = true
-mission = ExtResource("2")
 placement_notes = "Nightclub or entertainment venue on the beach side of a vehicle crossing. Choose a pin near its service entrance with a clear path back to the mainland bridge."
 item = "baggie"
 amount = 6

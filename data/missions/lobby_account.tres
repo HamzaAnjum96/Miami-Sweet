@@ -5,6 +5,9 @@
 [resource]
 script = ExtResource("1")
 id = "lobby_account"
-title = "A Regular Account"
-steps = PackedStringArray("account_pickup", "account_trial", "account_signoff")
-follow_up = "office_restock"
+title = "Taffy Trade"
+description = "Sell six taffy packs across any orders."
+min_level = 3
+measure = 1
+items = Dictionary[String, int]({"taffy": 6})
+cash_bonus = 45

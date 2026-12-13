@@ -2,8 +2,8 @@ class_name SaveStore
 extends RefCounted
 ## Two alternating, checksummed save slots, as in the first playable. Each
 ## save writes the older slot, reads it back and only then counts as done, so
-## a damaged write falls back to the previous slot. Opens version 1 saves and
-## writes them back as version 2.
+## a damaged write falls back to the previous slot. Opens older versions and
+## writes them back with the current schema.
 
 var directory: String
 ## The slot holding the newest good save, or -1.
@@ -74,8 +74,8 @@ func _read(path: String) -> Dictionary:
 	match int(record.get("version", 0)):
 		1:
 			return record if _valid_v1(record) else {}
-		GameState.VERSION:
-			return record if _valid_v2(record) else {}
+		2, GameState.VERSION:
+			return record if _valid_state(record) else {}
 	return {}
 
 
@@ -98,7 +98,7 @@ static func _valid_v1(r: Dictionary) -> bool:
 		return job.get(k) is int or job.get(k) is float)
 
 
-static func _valid_v2(r: Dictionary) -> bool:
+static func _valid_state(r: Dictionary) -> bool:
 	for key in ["revision", "cash", "rep", "street_slots", "next_uid"]:
 		if not _number(r.get(key)):
 			return false
@@ -111,6 +111,12 @@ static func _valid_v2(r: Dictionary) -> bool:
 		return false
 	if not r.get("inbox", []) is Array:
 		return false
+	var progress: Variant = r.get("target_progress", {})
+	if not progress is Dictionary:
+		return false
+	for quantities: Variant in progress.values():
+		if not quantities is Dictionary or not quantities.values().all(_number):
+			return false
 	for text: Variant in r.get("inbox", []):
 		if not text is Dictionary or not text.get("uid") is String or not text.get("contact") is String \
 				or not text.get("text") is String:

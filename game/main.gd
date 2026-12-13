@@ -85,7 +85,7 @@ func _ready() -> void:
 	_load_settings()
 	events = GameEvents.new()
 	add_child(events)
-	runner = JobRunner.new(state, catalog, events, store.save)
+	runner = JobRunner.new(state, catalog, events, store.save, Catalog.load_targets())
 	events.cash_changed.connect(_on_cash)
 	events.job_settled.connect(_on_settled)
 	events.level_up.connect(_on_level)
@@ -143,6 +143,8 @@ func now() -> int:
 
 
 func tutorial_step() -> int:
+	if state.level() > 1:
+		return -1
 	for k in TUTORIAL.size():
 		if not state.flags.get("done:" + TUTORIAL[k], false):
 			return k
@@ -166,7 +168,7 @@ func refresh() -> void:
 			if boundary > t:
 				_next_calendar_change = mini(_next_calendar_change, boundary)
 	var on := calendar.active(t)
-	wallpaper.season = str(on[0].event.id) if not on.is_empty() and state.flags.get("done:tut_sale", false) else ""
+	wallpaper.season = str(on[0].event.id) if not on.is_empty() and state.events_available() else ""
 	home.refresh(t)
 	if current != "home":
 		apps[current].refresh(t)
@@ -227,15 +229,17 @@ func follow(link: String) -> void:
 			var place := parts[1] if parts.size() > 1 else ""
 			var job_id := parts[2] if parts.size() > 2 else ""
 			var job: Job = catalog.get(job_id)
-			# Old texts can contain a provisional place. The mission job ID is stable.
-			if job and job.mission:
+			# Texts can outlive a move. The job ID identifies the current place.
+			if job:
 				place = job.place
 			open_app("maps", {"place": place, "job": job_id})
 		"estate":
 			open_app("estate", {"listing": parts[1] if parts.size() > 1 else ""})
 		"messages":
 			open_app("messages", {"contact": parts[1] if parts.size() > 1 else ""})
-		"stash", "calendar", "settings":
+		"stash":
+			open_app("stash", {"targets": parts.size() > 1 and parts[1] == "targets"})
+		"calendar", "settings":
 			open_app(parts[0])
 
 
@@ -310,8 +314,8 @@ func next_step(t: int) -> Dictionary:
 	var step := tutorial_step()
 	if step >= 0:
 		var job: Job = catalog[TUTORIAL[step]]
-		var titles := ["Meet Lio at the Night Window", "Collect your baggie at Tide Pier", "Sell it at Palm Arcade"]
-		return {"text": titles[step], "link": "maps:" + job.place, "place": job.place}
+		var titles := ["Meet Lio at the Night Window", "Free sample at Tide Pier", "Optional $45 buyer at Palm Arcade"]
+		return {"text": titles[step], "link": "maps:%s:%s" % [job.place, job.id], "place": job.place}
 	if state.perk_points() > 0:
 		return {"text": "Spend your perk point in Stash", "link": "stash", "place": ""}
 	if not state.contracts.is_empty():

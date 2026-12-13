@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = "account_thanks"
 contact = "lio"
-text = "The account's open. Restock the office counter with three packs whenever you have them. Tap below to find the regular order."
+text = "The office counter takes three packs whenever you have them. Tap below to find its regular order."
 trigger = 1
 flag = "done:account_signoff"
 link = "maps:halo_lobby:office_restock"

@@ -1,17 +1,12 @@
 class_name JobBoard
 extends RefCounted
-## What each place on the map offers this player right now. Missions appear
-## as your level allows: the next level's jobs show as locked teasers, later
-## ones stay hidden, and story jobs appear only when their turn comes.
+## What each place offers right now, including the next level's teasers.
 
 enum Status { READY, AVAILABLE, RUNNING, BLOCKED, LOCKED }
-## Until the first sale, the map shows only the next tutorial step.
-const TUTORIAL_DONE := "done:tut_sale"
 
 
 static func at(place: String, state: GameState, catalog: Dictionary, now: int) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
-	var teasers: bool = state.flags.get(TUTORIAL_DONE, false)
 	var running := {}
 	for contract in state.contracts:
 		if contract.place == place and catalog.has(contract.job):
@@ -24,7 +19,7 @@ static func at(place: String, state: GameState, catalog: Dictionary, now: int) -
 			continue
 		var locked := job.lock(state)
 		if not locked.is_empty():
-			if locked.tease and teasers:
+			if locked.tease:
 				rows.append({"job": job, "status": Status.LOCKED, "reason": locked.reason})
 			continue
 		var why := job.blocked_reason(state)
@@ -36,8 +31,8 @@ static func at(place: String, state: GameState, catalog: Dictionary, now: int) -
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if a.status != b.status:
 			return a.status < b.status
-		# A playable story step should lead over another job with the same status.
-		return a.job.mission != null and b.job.mission == null)
+		# Keep starter offers easy to find among equally available jobs.
+		return a.job.id.begins_with("tut_") and not b.job.id.begins_with("tut_"))
 	return rows
 
 

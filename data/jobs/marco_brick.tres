@@ -1,7 +1,5 @@
 [gd_resource type="Resource" script_class="PickupJob" format=3]
 
-[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="1_5vf5b"]
-[ext_resource type="Resource" path="res://data/gates/met_marco.tres" id="2_6xn8x"]
 [ext_resource type="Script" path="res://game/jobs/pickup_job.gd" id="3_idk8j"]
 
 [resource]
@@ -15,6 +13,5 @@ place = "marco_wharf"
 min_level = 4
 seconds = 180
 rep = 15
-requirements = Array[ExtResource("1_5vf5b")]([ExtResource("2_6xn8x")])
 contact = "marco"
 pitch = "Bricks are in. {pay} each. Split one in a den and it's 20 baggies."

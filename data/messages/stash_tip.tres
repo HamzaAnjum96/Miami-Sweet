@@ -6,7 +6,7 @@
 script = ExtResource("1_4uxfu")
 id = "stash_tip"
 contact = "nico"
-text = "Lio says you're new. Tip: what you carry takes blocks in your Stash. Keep an eye on it."
+text = "Your stock shares one Stash. Open Targets there to see what you're working toward across town."
 trigger = 1
 flag = "done:tut_sale"
 link = "stash"

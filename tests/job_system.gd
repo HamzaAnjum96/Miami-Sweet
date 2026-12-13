@@ -36,9 +36,9 @@ func _initialize() -> void:
 		check(job.quote(state).has("reward"), job.id + " quotes a reward")
 	check(kinds.size() == 8, "eight kinds on the board: " + str(kinds.keys()))
 
-	# Tutorial: only Lio is on the map at the start.
+	# The optional starter offers are available on the map together.
 	check(JobBoard.pin("night_window", state, catalog, 0) == JobBoard.Status.AVAILABLE, "Lio is available")
-	check(JobBoard.pin("tide_pier", state, catalog, 0) == -1, "pier hidden until you meet Lio")
+	check(JobBoard.pin("tide_pier", state, catalog, 0) == JobBoard.Status.AVAILABLE, "the pier opens before meeting Lio")
 	check(run.start("tut_meet", 100) == "", "meet Lio")
 	check(not run.settle(_uid(state, "tut_meet"), 100).is_empty(), "instant meeting settles")
 	check(run.start("tut_pickup", 101) == "" and not run.settle(_uid(state, "tut_pickup"), 101).is_empty(), "fronted pickup")
@@ -49,7 +49,8 @@ func _initialize() -> void:
 
 	# Level 1: pickups cost cash and pay out stock.
 	var pier := JobBoard.at("tide_pier", state, catalog, 200)
-	check(pier.size() == 2 and pier[0].job.id == "pier_pickup" and pier[1].status == JobBoard.Status.LOCKED,
+	check(pier[0].job.id == "pier_pickup"
+		and pier.any(func(row: Dictionary) -> bool: return row.job.id == "pier_ten" and row.status == JobBoard.Status.LOCKED),
 		"pier offers the pickup and teases the level 2 ten-pack")
 	check(run.start("pier_pickup", 200) == "" and state.cash == 15, "pickup costs $30 up front")
 	check(run.start("arcade_sale", 201) == "You're already on a job", "one street job at a time")
@@ -90,11 +91,8 @@ func _initialize() -> void:
 	state.rep = 200
 	state.cash = 5000
 	state.stock["baggie"] = 0
-	check(run.start("marco_brick", 2000) == "Meet Marco at the wharf", "Marco's bricks need the meeting")
-	check(JobBoard.at("marco_wharf", state, catalog, 2000).size() == 1, "brick deal hidden until met")
-	run.start("meet_marco", 2000)
-	run.settle(_uid(state, "meet_marco"), 2030)
-	check(run.start("marco_brick", 2030) == "" and state.cash == 4860, "a brick costs $140")
+	check(run.start("marco_brick", 2030) == "" and state.cash == 4860 and not state.flags.has("met_marco"),
+		"a brick costs $140 and can be bought directly")
 	run.settle(_uid(state, "marco_brick"), 2210)
 	check(state.count("brick") == 1, "brick delivered")
 	var den_rows := JobBoard.at("stash_flat", state, catalog, 2210)
@@ -216,13 +214,10 @@ func _initialize() -> void:
 	check(saved.rank("deep_pockets") == 1 and saved.perk_points() == bag.perk_points() and inv.capacity(saved) == 45,
 		"perks survive a save")
 
-	# Taffy joins the catalogue at level 3, after the sugar tutorial.
+	# Taffy joins the catalogue at level 3.
 	var sweets := GameState.new()
 	sweets.cash = 100
-	sweets.rep = GameState.LEVELS[2]
 	var sweets_run := JobRunner.new(sweets, catalog, events, _store)
-	check(not sweets_run.start("pier_taffy", 10000).is_empty(), "taffy waits for the sugar tutorial")
-	sweets.flags["done:tut_sale"] = true
 	sweets.rep = GameState.LEVELS[1]
 	check(sweets_run.start("pier_taffy", 10000) == "Reach level 3", "taffy waits for level 3")
 	sweets.rep = GameState.LEVELS[2]

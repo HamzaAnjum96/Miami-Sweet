@@ -5,5 +5,9 @@
 [resource]
 script = ExtResource("1")
 id = "across_bay"
-title = "Across the Bay"
-steps = PackedStringArray("bay_brief", "bay_loading", "bay_delivery")
+title = "Baggie Business"
+description = "Sell eighteen sugar baggies to customers around town."
+min_level = 5
+measure = 1
+items = Dictionary[String, int]({"baggie": 18})
+cash_bonus = 75

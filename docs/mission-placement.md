@@ -1,10 +1,10 @@
-# Mission placement
+# Trade offer placement
 
-Mission steps play through Maps, Messages, and the existing job timers. Each `MissionDef` lists its steps in order. The script uses the step's job ID to unlock the next step after collection.
+These themed offers appear independently in Maps and Messages. Citywide targets use the player's stock, collected sales and den output. [Mission targets](mission-targets.md)
 
 Treat `place` in each job resource as the current pin. `placement_notes` records what the final map needs to communicate, including the kind of frontage, nearby landmarks, or a transport requirement. The job's `blurb` and message `pitch` describe the work to the player. In the pitch, `{place}` inserts the current pin's name.
 
-To move a mission step, point its job at a valid `PlaceDef` on the new map. Keep the job ID and mission step order stable for existing saves. On reopening the game, a running mission contract adopts the current pin and retains the original due time, payout and assigned vehicle. Old mission messages resolve the current pin through the job ID.
+To move an offer, point its job at a valid `PlaceDef` and retain its stable job ID and placement notes. On reopening the game, its running contract adopts the current pin and retains the original due time, payout and assigned vehicle. Old messages resolve the current pin through the job ID.
 
 ## Provisional stops
 
@@ -33,9 +33,9 @@ To move a mission step, point its job at a valid `PlaceDef` on the new map. Keep
 | [Load the club order](../data/jobs/bay_loading.tres) | `marco_wharf` | Loading bay at the same dispatch complex as the booking. A visible service road, curb cut or freight canopy should make the pickup point easy to recognise. |
 | [Deliver the club order](../data/jobs/bay_delivery.tres) | `club_azul` | Nightclub or entertainment venue on the beach side of a vehicle crossing. Choose a pin near its service entrance with a clear path back to the mainland bridge. |
 
-The Sample Run grants one box of samples. A finished sample pickup stays finished if the box is sold elsewhere. Buy replacement stock through the regular pickup. A Regular Account unlocks a repeatable taffy order. Across the Bay uses the existing car and garage rules.
+The free sample box is a one-time pickup. Trade what is in Stash at any buyer that takes it. The office counter offers a regular taffy order, and the club delivery uses the existing car and garage rules.
 
-## Later missions
+## Later offers
 
 ### The Prep Room · Level 4
 
@@ -71,6 +71,6 @@ The Sample Run grants one box of samples. A finished sample pickup stays finishe
 | [Deliver the showcase order](../data/jobs/table_showcase.tres) | `starling_estate` | A vendor drop-off at the showcase venue, either on its service edge or the same pin as the opening briefing. |
 | [Restock the market assortment](../data/jobs/market_assortment.tres) | `starling_estate` | Keep the recurring order at the showcase vendor entrance so the return visit feels familiar. |
 
-The Hotel Round requires the final Across the Bay delivery. The Big Table requires the final Hotel Round and Port Contract deliveries. Both the hotel and market unlock recurring mixed orders. The market story is available year-round.
+The hotel and the market offer recurring mixed orders once their job levels are reached. The market is available year-round.
 
 The Prep Room job's `den_asset` links the room to the Stash Flat by asset ID. Its `place` is the temporary selection pin. Moving that pin leaves room reservations at the owned property.

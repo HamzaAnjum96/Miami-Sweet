@@ -6,4 +6,8 @@
 script = ExtResource("1")
 id = "prep_room"
 title = "The Prep Room"
-steps = PackedStringArray("prep_brick", "prep_split", "prep_bulk")
+description = "Collect twenty baggies produced at any den."
+min_level = 4
+measure = 2
+items = Dictionary[String, int]({"baggie": 20})
+cash_bonus = 60

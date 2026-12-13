@@ -5,6 +5,9 @@
 [resource]
 script = ExtResource("1")
 id = "hotel_round"
-title = "The Hotel Round"
-steps = PackedStringArray("round_brief", "round_club", "round_hotel")
-follow_up = "hotel_refill"
+title = "Mixed Orders"
+description = "Sell twelve sugar baggies and six taffy packs across any orders."
+min_level = 7
+measure = 1
+items = Dictionary[String, int]({"baggie": 12, "taffy": 6})
+cash_bonus = 100

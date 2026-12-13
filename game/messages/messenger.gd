@@ -44,7 +44,7 @@ func deliver(state: GameState, catalog: Dictionary, now: int) -> Array[Dictionar
 	for job in _recommendable(catalog):
 		if not state.flags.get("msg:job:" + job.id, false) and _can_recommend(job, state):
 			_send(state, "msg:job:" + job.id, job.contact, pitch(job, state), _job_link(job), _job_label(job), now, fresh)
-	if state.flags.get("done:tut_sale", false):
+	if state.events_available():
 		_event_texts(state, catalog, now, fresh)
 	_prune(state, now)
 	return fresh
@@ -91,10 +91,10 @@ func _recommendable(catalog: Dictionary) -> Array[Job]:
 	return out
 
 
-## A current mission step can explain its missing tool or property in Maps.
+## A featured offer can explain its missing equipment in Maps.
 func _can_recommend(job: Job, state: GameState) -> bool:
 	var locked := job.lock(state)
-	return locked.is_empty() or (job.mission != null and state.level() >= job.min_level and locked.get("tease", false))
+	return locked.is_empty() or (not job.placement_notes.is_empty() and state.level() >= job.min_level and locked.get("tease", false))
 
 
 static func _job_link(job: Job) -> String:

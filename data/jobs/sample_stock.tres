@@ -1,22 +1,20 @@
 [gd_resource type="Resource" script_class="PickupJob" format=3]
 
 [ext_resource type="Script" path="res://game/jobs/pickup_job.gd" id="1"]
-[ext_resource type="Resource" path="res://data/missions/sample_run.tres" id="2"]
 
 [resource]
 script = ExtResource("1")
 id = "sample_stock"
 title = "Pick up the samples"
-blurb = "The supplier set aside three sugar baggies for the tasting. Leave space in Stash for the sample box."
+blurb = "Collect a box of three baggies for your Stash."
 place = "tide_pier"
 min_level = 2
 seconds = 25
 rep = 4
 once = true
-mission = ExtResource("2")
 placement_notes = "A compact market supplier or a bakery's back counter on the mainland. Give the pickup its own recognizable door or awning near the tasting venue."
 item = "baggie"
 amount = 3
 price = 0
 contact = "rosa"
-pitch = "Three samples are waiting at {place}. I covered the cost. Keep them for the market organiser."
+pitch = "Three baggies are waiting at {place}. I covered the cost. Use them wherever you need stock."

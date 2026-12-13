@@ -6,6 +6,6 @@
 script = ExtResource("1_onww7")
 id = "welcome"
 contact = "lio"
-text = "Hey, it's Lio. Heard you need work. Meet me at the Night Window on Calle Ocho."
+text = "Lio here. Stop by the Night Window for leads or paid work. The city's open for business."
 link = "maps:night_window"
 link_label = "Open in Maps"

@@ -1,17 +1,12 @@
 [gd_resource type="Resource" script_class="ContactJob" format=3]
 
 [ext_resource type="Script" path="res://game/jobs/contact_job.gd" id="1"]
-[ext_resource type="Resource" path="res://data/missions/big_table.tres" id="mission"]
-[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="requirement"]
-[ext_resource type="Resource" path="res://data/gates/done_round_hotel.tres" id="gate_1"]
-[ext_resource type="Resource" path="res://data/gates/done_freight_delivery.tres" id="gate_2"]
 
 [resource]
 script = ExtResource("1")
-mission = ExtResource("mission")
 id = "table_brief"
 title = "Plan the market showcase"
-blurb = "The hotel and wholesale contacts can back Rosa's biggest table yet. Agree on a showcase with both sweets."
+blurb = "Rosa is setting up a market table for both sweets. Ask about the vendors and the site."
 place = "starling_estate"
 min_level = 10
 seconds = 0
@@ -19,6 +14,5 @@ rep = 10
 once = true
 verb = "Plan showcase"
 contact = "rosa"
-pitch = "The hotel and port crews put in a good word. See me at {place}. We'll put sugar and saltwater taffy on one table."
+pitch = "See me at {place}. I'll tell you who's buying at the market."
 placement_notes = "An event terrace or civic market plaza with a recognisable canopy or stage. It should feel like a culmination and work at any time of year."
-requirements = Array[ExtResource("requirement")]([ExtResource("gate_1"), ExtResource("gate_2")])

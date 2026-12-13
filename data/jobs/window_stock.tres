@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PickupJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/pickup_job.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "window_stock"
+title = "Night Window two-pack"
+place = "night_window"
+amount = 2
+price = 22
+seconds = 15
+rep = 2
+placement_notes = "Stock is sold from a walk-up window on a mainland street."

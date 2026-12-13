@@ -2,7 +2,7 @@ class_name GameState
 extends RefCounted
 ## Everything that is saved: plain data plus small helpers with no game rules.
 
-const VERSION := 2
+const VERSION := 3
 ## Rep needed for each level; index 0 is level 1. Prototype values.
 const LEVELS: Array[int] = [0, 30, 90, 200, 400, 700, 1100, 1700, 2500, 3600]
 
@@ -15,6 +15,8 @@ var assets: Array[Dictionary] = []
 ## Running jobs: a frozen quote plus uid, started, due, vehicle and seed.
 var contracts: Array[Dictionary] = []
 var flags: Dictionary[String, bool] = {}
+## Target id -> collected quantities by item. Held targets use live stock.
+var target_progress: Dictionary = {}
 ## Rival crew -> unix time until which their turf stays rattled.
 var pressure: Dictionary[String, int] = {}
 var street_slots := 1
@@ -41,6 +43,10 @@ func level() -> int:
 
 func count(item: String) -> int:
 	return stock.get(item, 0)
+
+
+func events_available() -> bool:
+	return level() >= 2 or flags.get("done:tut_sale", false)
 
 
 ## One perk point for every level after the first, minus what's spent.
@@ -144,6 +150,7 @@ func to_dict() -> Dictionary:
 	return {"version": VERSION, "revision": revision, "cash": cash, "rep": rep,
 		"stock": stock.duplicate(), "assets": assets.duplicate(true),
 		"contracts": contracts.duplicate(true), "flags": flags.duplicate(),
+		"target_progress": target_progress.duplicate(true),
 		"pressure": pressure.duplicate(), "street_slots": street_slots,
 		"perks": perks.duplicate(), "perk_points_spent": perk_points_spent,
 		"next_uid": next_uid, "receipt": receipt, "inbox": inbox.duplicate(true)}
@@ -163,6 +170,7 @@ func restore(d: Dictionary) -> void:
 	flags.clear()
 	for flag: String in d.flags:
 		flags[flag] = bool(d.flags[flag])
+	target_progress = d.get("target_progress", {}).duplicate(true)
 	pressure.clear()
 	for crew: String in d.pressure:
 		pressure[crew] = int(d.pressure[crew])
@@ -177,10 +185,18 @@ func restore(d: Dictionary) -> void:
 
 
 static func from_dict(d: Dictionary) -> GameState:
-	if int(d.get("version", 1)) == 1:
+	var version := int(d.get("version", 1))
+	if version == 1:
 		return from_v1(d)
 	var s := GameState.new()
 	s.restore(d)
+	if version == 2:
+		const OLD_FINAL_JOBS := {"sample_run": "sample_tasting", "lobby_account": "account_signoff",
+			"prep_room": "prep_bulk", "across_bay": "bay_delivery", "hotel_round": "round_hotel",
+			"port_contract": "freight_delivery", "big_table": "table_showcase"}
+		for target: String in OLD_FINAL_JOBS:
+			if s.flags.get("done:" + str(OLD_FINAL_JOBS[target]), false):
+				s.flags["target:" + target] = true
 	return s
 
 

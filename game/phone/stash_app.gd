@@ -7,10 +7,37 @@ var grid: InventoryGrid
 var perk_buttons: Dictionary = {}
 var _content: VBoxContainer
 var job_buttons: Dictionary = {}
+var _scroll: ScrollContainer
+var _targets_button: Button
+var _view_targets := false
 
 
 func build() -> void:
-	_content = scroll_page()[1]
+	var page := scroll_page()
+	_scroll = page[0]
+	_content = page[1]
+	_targets_button = StreetStyle.button("Targets", StreetStyle.SURFACE, StreetStyle.PAPER, 16)
+	_targets_button.name = "Targets"
+	_targets_button.custom_minimum_size = Vector2(88, 44)
+	_targets_button.pressed.connect(func() -> void: phone.open_app("stash", {"targets": true}))
+	header.add_child(_targets_button)
+
+
+func opened(payload: Dictionary) -> void:
+	_view_targets = payload.get("targets", false)
+	_scroll.scroll_vertical = 0
+
+
+func handle_back() -> bool:
+	if not _view_targets:
+		return false
+	opened({})
+	refresh(phone.now())
+	return true
+
+
+func reset() -> void:
+	opened({})
 
 
 func refresh(now: int) -> void:
@@ -18,6 +45,11 @@ func refresh(now: int) -> void:
 	perk_buttons.clear()
 	job_buttons.clear()
 	var state: GameState = phone.state
+	title_label.text = "Targets" if _view_targets else title
+	_targets_button.visible = not _view_targets
+	if _view_targets:
+		_show_targets(state)
+		return
 	var inv := state.inventory
 	var width := text_width()
 	var items := PackedStringArray(["baggie", "brick"])
@@ -99,16 +131,42 @@ func refresh(now: int) -> void:
 			_content.add_child(b)
 		tick(now)
 	_content.add_child(StreetStyle.kicker("LAST RECEIPT", StreetStyle.CORAL, 14))
-	var receipt := "Your first job starts at the Night Window." if state.receipt.is_empty() else state.receipt
+	var receipt := "Take a job from Maps to see its receipt here." if state.receipt.is_empty() else state.receipt
 	_content.add_child(StreetStyle.wrap(StreetStyle.label(receipt, 15), width))
 
 
 func tick(now: int) -> void:
+	if _view_targets:
+		return
 	for deal in phone.state.contracts:
 		var job: Job = phone.catalog.get(deal.job)
 		var left := int(deal.due) - now
 		job_buttons[deal.uid].text = "%s  ·  %s" % [job.title if job else str(deal.job),
 			"ready" if left <= 0 else Ledger.duration(left)]
+
+
+func _show_targets(state: GameState) -> void:
+	var width := text_width(58)
+	_content.add_child(StreetStyle.wrap(StreetStyle.label(
+		"Trade anywhere. All your available targets progress together.", 14, StreetStyle.MUTED), text_width()))
+	for target: MissionDef in phone.runner.targets:
+		var completed := target.complete(state)
+		if state.level() < target.min_level and not completed:
+			continue
+		var card := StreetStyle.column(4)
+		card.add_child(StreetStyle.wrap(StreetStyle.label(target.title, 19, StreetStyle.PAPER, StreetStyle.DISPLAY), width))
+		card.add_child(StreetStyle.wrap(StreetStyle.label(target.description, 14, StreetStyle.MUTED), width))
+		var counts := PackedStringArray()
+		for item: String in target.items:
+			counts.append("%d / %s" % [target.amount(state, item), Ledger.label(item, target.items[item])])
+		var progress := StreetStyle.wrap(StreetStyle.label("\n".join(counts), 15), width)
+		progress.name = "Progress"
+		card.add_child(progress)
+		var status := "Complete" if completed else "$%d bonus" % target.cash_bonus
+		card.add_child(StreetStyle.kicker(status.to_upper(), StreetStyle.MINT if completed else StreetStyle.GOLD, 12))
+		var target_card := panel(card)
+		target_card.name = "Target_" + target.id
+		_content.add_child(target_card)
 
 
 ## Shapes as well as colour: a filled block, a dashed block on its way, an

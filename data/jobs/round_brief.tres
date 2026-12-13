@@ -1,16 +1,12 @@
 [gd_resource type="Resource" script_class="ContactJob" format=3]
 
 [ext_resource type="Script" path="res://game/jobs/contact_job.gd" id="1"]
-[ext_resource type="Resource" path="res://data/missions/hotel_round.tres" id="mission"]
-[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="requirement"]
-[ext_resource type="Resource" path="res://data/gates/done_bay_delivery.tres" id="gate_1"]
 
 [resource]
 script = ExtResource("1")
-mission = ExtResource("mission")
 id = "round_brief"
-title = "Take the two-stop order"
-blurb = "Your club delivery brought in a hotel buyer. Meet Nico to plan the club sample and the hotel order."
+title = "Talk to Nico about beach orders"
+blurb = "Ask Nico which beach venues are taking taffy and sugar deliveries."
 place = "club_azul"
 min_level = 7
 seconds = 0
@@ -18,6 +14,5 @@ rep = 6
 once = true
 verb = "Take orders"
 contact = "nico"
-pitch = "The club recommended you to a hotel buyer. Come to {place} for two stops and a new regular if it works out."
+pitch = "Come by {place} and I'll tell you who's buying on the beach."
 placement_notes = "The same recognisable beach-club complex used by Across the Bay. Set this at its public-facing entrance so it contrasts with the delivery bay."
-requirements = Array[ExtResource("requirement")]([ExtResource("gate_1")])

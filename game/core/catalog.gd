@@ -7,6 +7,14 @@ static func load_jobs(folder := "res://data/jobs") -> Dictionary:
 	return load_folder(folder)
 
 
+static func load_targets() -> Array[MissionDef]:
+	var targets: Array[MissionDef] = []
+	targets.assign(load_folder("res://data/missions").values())
+	targets.sort_custom(func(a: MissionDef, b: MissionDef) -> bool:
+		return a.min_level < b.min_level or (a.min_level == b.min_level and a.id < b.id))
+	return targets
+
+
 ## Every .tres in a folder, keyed by its `id`: jobs, items, perks, assets.
 static func load_folder(folder: String) -> Dictionary:
 	var out := {}

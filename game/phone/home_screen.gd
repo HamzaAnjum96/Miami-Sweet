@@ -160,7 +160,7 @@ func refresh(now: int) -> void:
 	icons["calendar"].day = Time.get_datetime_dict_from_unix_time(now + phone.calendar.utc_offset).day
 	icons["calendar"].queue_redraw()
 	var on: Array[Dictionary] = phone.calendar.active(now)
-	icons["calendar"].dot = not on.is_empty() and state.flags.get("done:tut_sale", false)
+	icons["calendar"].dot = not on.is_empty() and state.events_available()
 	var listing := 0
 	for deal in state.contracts:
 		if catalog_kind(deal.job) == "BUY" and now >= int(deal.due):
@@ -192,8 +192,7 @@ func _show_event(now: int, on: Array[Dictionary]) -> void:
 		var soon: Array[Dictionary] = phone.calendar.occurrences(now, PREVIEW)
 		if not soon.is_empty():
 			occ = soon[0]
-	var tutorial_done: bool = phone.state.flags.get("done:tut_sale", false)
-	event_button.visible = not occ.is_empty() and tutorial_done
+	event_button.visible = not occ.is_empty() and phone.state.events_available()
 	if not event_button.visible:
 		return
 	var e: EventDef = occ.event

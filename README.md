@@ -8,16 +8,16 @@ A portrait Android pixel-art game about the street trade in outlawed sugar in Mi
 
 Open `project.godot` in **Godot 4.7.2 Standard** and press F6 on the main scene or F5 on the project. It runs offline. The phone opens on its home screen: a widget with your cash, level and next step, and six apps.
 
-- **Maps** is the city. Drag to move, pinch or use the mouse wheel to step between ½×, 1×, 2× and 3×, and tap a pin to open its jobs on the sheet at the bottom. The sheet shows what you pay, what you get and how long it takes, keeps its button in reach and scrolls anything longer. A job that can't start says why and offers a way to sort it out, without starting anything. Arrows at the edge point to jobs that are ready or suggested.
+- **Maps** is the isometric city. Drag to move, pinch or use the mouse wheel to zoom, and tap a pin to open its jobs on the sheet at the bottom. The sheet shows what you pay, what you get and how long it takes, keeps its button in reach and scrolls anything longer. A blocked job explains the requirement and links to help. Arrows at the edge point to jobs that are ready or suggested.
 - **Messages** carries the tutorial, tips and new work: when a job opens up, the contact who offers it texts you, and the chip under the text opens that pin.
 - **Real Estate** sells dens and garages. Tapping a den or garage you don't own on the map opens its listing; Back returns to the map.
-- **Stash** shows the block grid, perks, tools, running jobs and the last receipt.
+- **Stash** shows the block grid, perks, tools, running jobs and the last receipt. Tap **Targets** to see all available objectives and their progress.
 - **Calendar** lists events on now and coming up.
 - **Settings** has Reduce motion, haptics, notification banners, credits and Reset progress.
 
 Android Back steps back through apps and returns to the home screen; the bar at the bottom also goes home.
 
-The tutorial is three instant steps: meet Lio at the Night Window, pick up the baggie she fronts you at Tide Pier, and sell it at Palm Arcade for $45. Then pickups cost cash: three baggies for $30 at the pier, sold for $20 each at the arcade. Every job pays rep, and new jobs and districts open as your level rises; the next level's jobs show as locked pins. One street job runs at a time, dens run their own jobs, and a vehicle is busy while a job uses it. Collect a finished job from its pin. All prices, times and rep are prototype values in `data/jobs`.
+Starter offers include meeting Lio at the Night Window, collecting a free baggie at Tide Pier and taking a $45 offer at Palm Arcade. Earn cash through paid work from Lio if you want to stock up first. Take any available pickup or sale from Maps. New jobs and districts open with rep, and actual jobs use street slots, den rooms or vehicles as appropriate. Collect a finished job from its pin. Prices, times and rep are prototype values in `data/jobs`.
 
 What you carry fills a grid of blocks, 5 wide and 5 rows to start: 3 baggies share a block and a brick fills one. A job reserves the blocks its reward needs when it starts, so it won't start without room, and selling always works. Every level after the first gives a perk point. Perks add rows (Deep Pockets) or pack items tighter (Tight Packing, Brick Strap), and dens add stash rows, with the bigger dens packing tighter too. Stash shows the grid: held blocks are solid, blocks held for stock on its way are dashed with an arrow, and free blocks are an outline, so the states read without colour.
 
@@ -71,7 +71,7 @@ With a display, run `godot --rendering-driver opengl3 --script res://tools/map_p
 | `game/skin.gd`, `assets/` | Shared controls, icons and the two OFL font families. |
 | `game/jobs/` | The job system: an abstract `Job` with one subclass per kind (meeting, pickup, sale, steal, attack, den work, buy), plus `Requirement` gates and `AssetDef` tools. |
 | `game/inventory/` | `ItemDef` and `PerkDef` data types, `Inventory` (blocks, stack limits, reservations, perk and den bonuses) and `InventoryGrid`, which draws the grid. |
-| `game/core/` | `GameState` (save version 2 and the version 1 migration), `SaveStore` (two checksummed slots), `JobRunner`, `JobBoard`, `Catalog`, `Ledger` and the `GameEvents` signals. |
+| `game/core/` | `GameState` (save version 3 with earlier save migrations), `SaveStore` (two checksummed slots), `JobRunner`, `JobBoard`, `Catalog`, `Ledger` and the `GameEvents` signals. |
 | `game/world/` | `IsoCityView` streams the baked chunks, lights them by the clock (`iso_city.gdshader`, with `IsoLight`) and veils locked neighbourhoods. `MapCamera` zooms smoothly (pinch and wheel), projects city data into the picture and keeps pins and labels on whole pixels. `CityGenerator` clips district outlines to land. |
 | `game/events/`, `game/messages/` | `EventDef` and `EventCalendar` for time-limited events; `ContactDef`, `MessageDef` and `Messenger` for texts. |
 | `data/` | Jobs, gates, tools, items, perks, contacts, texts and events as `.tres` files, and `city/miami.tres`, the hand-placed outline of the city. |
@@ -91,7 +91,7 @@ godot --headless --script res://tests/mission_loop.gd
 godot --headless --script res://tests/live_ops.gd
 ```
 
-Seven optional mission chains open from levels 2 through 10. Three chains unlock recurring orders. The mission suite plays the chains and checks phone navigation, property and vehicle requirements, mixed orders, and reopening active contracts at a moved pin. [Mission placement](docs/mission-placement.md)
+Seven concurrent targets open from levels 1 through 10. They track stock, sales and production across the city. The mission suite checks open trading from a new save, simultaneous target progress, bonuses, migration and opening an offer at a moved pin. [Mission targets](docs/mission-targets.md) · [Offer placement](docs/mission-placement.md)
 
 The next mission design adds delivery choices, inventory-based setup and decisions during a running job. [Interaction plan](docs/mission-interactions.md)
 

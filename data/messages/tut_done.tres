@@ -6,7 +6,7 @@
 script = ExtResource("1_g8156")
 id = "tut_done"
 contact = "lio"
-text = "That's the job. Buy at the pier, sell at the arcade, keep the difference. Three baggies are $30 at Tide Pier when you're ready."
+text = "The arcade paid up. Keep stock or make another sale whenever it suits you. Each offer in Maps shows the price."
 trigger = 1
 flag = "done:tut_sale"
 link = "maps:tide_pier:pier_pickup"

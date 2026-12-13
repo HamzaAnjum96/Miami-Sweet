@@ -269,7 +269,6 @@ func _lead(row: Dictionary, place: PlaceDef, count: int, now: int, width: float)
 	var job: Job = row.job
 	var status: int = row.status
 	var state: GameState = phone.state
-	var step: int = phone.tutorial_step()
 	var top := StreetStyle.row(6)
 	sheet_content.add_child(top)
 	var tone := _tone(status)
@@ -277,22 +276,13 @@ func _lead(row: Dictionary, place: PlaceDef, count: int, now: int, width: float)
 		PinLayer.disc(ci, (ci.size * 0.5).floor(), 3, tone), Vector2(8, 12)))
 	var kicker_text: String = {JobBoard.Status.READY: "READY TO COLLECT", JobBoard.Status.RUNNING: "ON THE JOB",
 		JobBoard.Status.LOCKED: "LOCKED"}.get(status, KINDS.get(job.kind(), job.kind()))
-	if step >= 0 and job.id in TUTORIAL:
-		kicker_text = "FIRST JOB"
+	if status == JobBoard.Status.AVAILABLE and job.id in TUTORIAL:
+		kicker_text = "STARTER OFFER"
 	var kicker := StreetStyle.kicker(kicker_text, tone, 13)
 	kicker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(kicker)
-	var count_text := "%02d / 03" % (step + 1) if step >= 0 and job.id in TUTORIAL else \
-		("%d JOBS HERE" % count if count > 1 else "")
-	if job.mission:
-		var mission := job.mission
-		var stage_number := mission.step_index(job.id) + 1
-		var status_text := "Repeatable" if job.id == mission.follow_up else "%d/%d" % [stage_number, mission.steps.size()]
-		var progress := StreetStyle.label("%s  ·  %s" % [mission.title, status_text], 12, StreetStyle.GOLD)
-		progress.name = "MissionProgress"
-		top.add_child(progress)
-	else:
-		top.add_child(StreetStyle.kicker(count_text, StreetStyle.MUTED, 12))
+	if count > 1:
+		top.add_child(StreetStyle.kicker("%d JOBS HERE" % count, StreetStyle.MUTED, 12))
 	var title := StreetStyle.label(job.title, 20, StreetStyle.MUTED if status == JobBoard.Status.LOCKED else StreetStyle.PAPER, StreetStyle.DISPLAY)
 	sheet_content.add_child(StreetStyle.wrap(title, width))
 	var where := StreetStyle.row(6)
@@ -302,10 +292,6 @@ func _lead(row: Dictionary, place: PlaceDef, count: int, now: int, width: float)
 	var district: DistrictDef = board.city.district(place.district)
 	where.add_child(StreetStyle.label("%s  ·  %s" % [place.title, district.title if district else ""], 16, StreetStyle.PAPER))
 	sheet_content.add_child(where)
-	var mission_brief: Label
-	if job.mission and not job.blurb.is_empty():
-		mission_brief = StreetStyle.wrap(StreetStyle.label(job.blurb, 13, StreetStyle.MUTED), width)
-		mission_brief.name = "MissionBrief"
 	var den_site := job.work_site(state) if job.slot == Job.Slot.DEN else place.id
 	var den_slots := state.capacity(Job.Slot.DEN, den_site)
 	if den_slots > 0:
@@ -315,12 +301,10 @@ func _lead(row: Dictionary, place: PlaceDef, count: int, now: int, width: float)
 		sheet_content.add_child(slots)
 	if status == JobBoard.Status.LOCKED:
 		sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(_locked_line(str(row.reason)), 13, StreetStyle.MUTED), width))
-		if mission_brief:
-			sheet_content.add_child(mission_brief)
+		if not job.blurb.is_empty():
+			sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(job.blurb, 13, StreetStyle.MUTED), width))
 		_actions(row, now)
 		return
-	if job.mission == null and status == JobBoard.Status.AVAILABLE and not job.blurb.is_empty():
-		sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(job.blurb, 13, StreetStyle.MUTED), width))
 	var deal: Dictionary = row.contract if row.has("contract") else job.quote(state)
 	var quote := _facts(deal, job, width)
 	quote.name = "JobQuote"
@@ -336,8 +320,10 @@ func _lead(row: Dictionary, place: PlaceDef, count: int, now: int, width: float)
 		_running(deal, now)
 	elif status == JobBoard.Status.BLOCKED:
 		sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(_why(str(row.reason)), 13, StreetStyle.CORAL), width))
-	if mission_brief:
-		sheet_content.add_child(mission_brief)
+	if not job.blurb.is_empty():
+		var brief := StreetStyle.wrap(StreetStyle.label(job.blurb, 13, StreetStyle.MUTED), width)
+		brief.name = "JobBrief"
+		sheet_content.add_child(brief)
 	_actions(row, now, deal)
 
 
@@ -594,6 +580,11 @@ func _route(job: Job, reason: String) -> Dictionary:
 		return {}
 	if reason.begins_with("Needs $"):
 		for other: Job in catalog.values():
+			if other is ContactJob and not other.once and int(other.reward(state).get("cash", 0)) > 0 \
+					and other.lock(state).is_empty() and other.blocked_reason(state).is_empty():
+				return {"label": "Earn cash at %s" % city.place(other.place).title,
+					"link": "maps:%s:%s" % [other.place, other.id]}
+		for other: Job in catalog.values():
 			if other is SaleJob and other.place != job.place and other.lock(state).is_empty() \
 					and other.blocked_reason(state).is_empty():
 				return {"label": "Raise cash: sell at %s" % city.place(other.place).title, "link": "maps:" + other.place}
@@ -604,7 +595,7 @@ func _route(job: Job, reason: String) -> Dictionary:
 			if state.count(item) >= int(items[item]):
 				continue
 			for other: Job in catalog.values():
-				if other.place != job.place and other.lock(state).is_empty() and not other.once \
+				if other.id != job.id and other.lock(state).is_empty() and not other.once \
 						and other.reward(state).get("items", {}).has(item) and not other is StreetJob:
 					return {"label": "Get %s at %s" % [Ledger.item_name(item, 2), city.place(other.place).title],
 						"link": "maps:%s:%s" % [other.place, other.id]}
@@ -615,16 +606,17 @@ func _route(job: Job, reason: String) -> Dictionary:
 
 func _start(id: String, offer: Dictionary) -> void:
 	var level_before: int = phone.state.level()
+	var suggested: int = phone.tutorial_step()
 	notice = ""
 	var why: String = phone.start_job(id, offer)
 	if not why.is_empty():
 		notice = why
 		refresh(phone.now())
 		return
-	if id in TUTORIAL:
+	if suggested >= 0 and id == TUTORIAL[suggested]:
 		var step: int = phone.tutorial_step()
-		var next_place: String = phone.catalog[TUTORIAL[step]].place if step >= 0 else "tide_pier"
-		select(next_place, "" if step >= 0 else "pier_pickup")
+		var next_job: String = TUTORIAL[step] if step >= 0 else "pier_pickup"
+		select(phone.catalog[next_job].place, next_job)
 	else:
 		refresh(phone.now())
 	if phone.state.level() > level_before:

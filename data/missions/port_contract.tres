@@ -5,5 +5,9 @@
 [resource]
 script = ExtResource("1")
 id = "port_contract"
-title = "Port Contract"
-steps = PackedStringArray("freight_brief", "freight_load", "freight_delivery")
+title = "Wholesale Trade"
+description = "Sell three sugar bricks across any orders."
+min_level = 8
+measure = 1
+items = Dictionary[String, int]({"brick": 3})
+cash_bonus = 120

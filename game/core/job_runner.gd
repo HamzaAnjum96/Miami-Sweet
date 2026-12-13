@@ -7,6 +7,7 @@ extends RefCounted
 var state: GameState
 ## Job id -> Job, loaded from data/jobs.
 var catalog: Dictionary
+var targets: Array[MissionDef]
 var events: GameEvents
 ## Persists the state and returns false if the write failed. The existing
 ## two-slot, checksummed save from progress.gd plugs in here.
@@ -15,16 +16,18 @@ var dice := RandomNumberGenerator.new()
 var messenger := Messenger.shared()
 
 
-func _init(p_state: GameState, p_catalog: Dictionary, p_events: GameEvents, p_store: Callable) -> void:
+func _init(p_state: GameState, p_catalog: Dictionary, p_events: GameEvents, p_store: Callable,
+		p_targets: Array[MissionDef] = []) -> void:
 	state = p_state
 	catalog = p_catalog
 	events = p_events
 	store = p_store
-	# Reattach unfinished mission contracts when a provisional pin is relocated.
+	targets = p_targets
+	# Reattach authored offers when a provisional pin is relocated.
 	# The frozen quote, timer and assigned vehicle still come from the save.
 	for deal in state.contracts:
 		var job: Job = catalog.get(deal.job)
-		if job and job.mission:
+		if job and not job.placement_notes.is_empty():
 			if int(deal.slot) == Job.Slot.DEN:
 				var site := job.work_site(state)
 				deal["work_site"] = site if not site.is_empty() else str(deal.get("work_site", deal.place))
@@ -48,6 +51,8 @@ func start(job_id: String, now: int) -> String:
 	deal["uid"] = state.take_uid()
 	deal["started"] = now
 	deal["due"] = now + int(deal.seconds)
+	if job is SaleJob:
+		deal["sale"] = true
 	if job.slot == Job.Slot.DEN:
 		deal["work_site"] = job.work_site(state)
 	deal["vehicle"] = state.free_vehicle(job.vehicle) if not job.vehicle.is_empty() else ""
@@ -87,6 +92,14 @@ func settle(uid: String, now: int) -> Dictionary:
 			state.flags["done:" + job.id] = true
 		job.after_settle(state, deal, outcome)
 	state.receipt = Ledger.receipt(job, outcome) if job else Ledger.describe(outcome.gain)
+	var sold: Dictionary = {}
+	var produced: Dictionary = {}
+	if outcome.result == "clean":
+		if deal.get("sale", job is SaleJob):
+			sold = deal.cost.get("items", {})
+		elif int(deal.slot) == Job.Slot.DEN:
+			produced = outcome.gain.get("items", {})
+	_advance_targets(sold, produced)
 	var texts := messenger.deliver(state, catalog, now)
 	if not _commit(before):
 		return {}
@@ -121,11 +134,42 @@ func learn(perk_id: String) -> String:
 func tick(now: int) -> Array[Dictionary]:
 	state.clock = now
 	var before := state.to_dict()
+	var completed := _advance_targets({}, {})
 	var texts := messenger.deliver(state, catalog, now)
-	if texts.is_empty() or not _commit(before):
+	if (texts.is_empty() and not completed) or not _commit(before):
 		return []
+	if completed:
+		_announce(before)
 	_tell(texts)
 	return texts
+
+
+## Progress and bonuses share the same save as the trade that earned them.
+func _advance_targets(sold: Dictionary, produced: Dictionary) -> bool:
+	var completed := false
+	var level := state.level()
+	for target in targets:
+		if level < target.min_level or target.complete(state):
+			continue
+		if target.measure != MissionDef.Measure.HELD:
+			var additions := sold if target.measure == MissionDef.Measure.SOLD else produced
+			if additions.is_empty():
+				continue
+			var progress: Dictionary = state.target_progress.get(target.id, {})
+			for item: String in target.items:
+				if additions.has(item):
+					progress[item] = mini(int(progress.get(item, 0)) + int(additions[item]), target.items[item])
+			if not progress.is_empty():
+				state.target_progress[target.id] = progress
+		if not target.items.keys().all(func(item: String) -> bool: return target.amount(state, item) >= target.items[item]):
+			continue
+		state.flags[target.completion_flag()] = true
+		state.target_progress.erase(target.id)
+		state.cash += target.cash_bonus
+		var receipt := "Target complete: %s (+$%d)" % [target.title, target.cash_bonus]
+		state.receipt = receipt if state.receipt.is_empty() else state.receipt + "  ·  " + receipt
+		completed = true
+	return completed
 
 
 ## Marks a contact's texts as read.

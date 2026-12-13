@@ -1,22 +1,20 @@
 [gd_resource type="Resource" script_class="PickupJob" format=3]
 
 [ext_resource type="Script" path="res://game/jobs/pickup_job.gd" id="1"]
-[ext_resource type="Resource" path="res://data/missions/across_bay.tres" id="2"]
 
 [resource]
 script = ExtResource("1")
 id = "bay_loading"
-title = "Load the club order"
-blurb = "Pick up six sugar baggies from dispatch. You will need a car for the club delivery, and room in Stash for the order."
+title = "Buy six baggies from dispatch"
+blurb = "Pick up six baggies at the wharf and add them to your Stash."
 place = "marco_wharf"
 min_level = 5
 seconds = 60
 rep = 10
 once = true
-mission = ExtResource("2")
 placement_notes = "Loading bay at the same dispatch complex as the booking. A visible service road, curb cut or freight canopy should make the pickup point easy to recognise."
 item = "baggie"
 amount = 6
 price = 64
 contact = "marco"
-pitch = "Your club stock is set aside at {place}. It is {get} for {pay}. You will need a car for the delivery."
+pitch = "I have {get} for {pay} at {place}. Take them wherever you trade."

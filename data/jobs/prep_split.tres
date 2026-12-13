@@ -1,12 +1,10 @@
 [gd_resource type="Resource" script_class="ProcessJob" format=3]
 
 [ext_resource type="Script" path="res://game/jobs/process_job.gd" id="1"]
-[ext_resource type="Resource" path="res://data/missions/prep_room.tres" id="mission"]
 [ext_resource type="Resource" path="res://data/assets/stash_flat.tres" id="den"]
 
 [resource]
 script = ExtResource("1")
-mission = ExtResource("mission")
 id = "prep_split"
 title = "Prepare the market batch"
 blurb = "Use one Stash Flat room to turn a brick into 20 baggies. Street work can continue while the batch runs."

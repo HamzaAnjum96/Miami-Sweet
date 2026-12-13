@@ -20,10 +20,6 @@ func _initialize() -> void:
 		for file in DirAccess.get_files_at(folder):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(folder.path_join(file)))
 
-	var met_lio := _flag("done:tut_meet", "Meet Lio first")
-	var picked := _flag("done:tut_pickup", "Pick up the sugar first")
-	var trained := _flag("done:tut_sale", "Finish your first sale")
-	var met_marco := _flag("met_marco", "Meet Marco at the wharf")
 	var has_garage := OwnsRequirement.new()
 	has_garage.kind = AssetDef.Kind.GARAGE
 	_save(has_garage, GATES.path_join("has_garage.tres"))
@@ -46,38 +42,47 @@ func _initialize() -> void:
 	var car := _asset("car", "Car", AssetDef.Kind.VEHICLE, 0, "car")
 	var van := _asset("van", "Van", AssetDef.Kind.VEHICLE, 0, "van")
 
-	# Tutorial: three instant story beats. Lio fronts the first baggie.
+	# Three independent starter offers. Lio fronts one sample.
 	var j = _job(ContactJob.new(), "tut_meet", "Meet Lio", "night_window", 1, 0, 5)
 	j.once = true
 	j.sets_flag = "met_lio"
 	j.verb = "Meet Lio"
-	j.blurb = "Lio has a buyer and one small job for you. Meet her at the Night Window."
+	j.blurb = "Lio knows the nearby suppliers and buyers. Ask her what's open."
 	_save_job(j)
-	j = _job(PickupJob.new(), "tut_pickup", "Pick up the sugar", "tide_pier", 1, 0, 5, [met_lio])
+	j = _job(PickupJob.new(), "tut_pickup", "Pick up the sugar", "tide_pier", 1, 0, 5)
 	j.once = true
 	j.price = 0
 	j.amount = 1
 	j.verb = "Collect 1 baggie"
 	j.blurb = "One filled baggie is waiting under your name at the pier. Lio's covering it."
 	_save_job(j)
-	j = _job(SaleJob.new(), "tut_sale", "Make your first sale", "palm_arcade", 1, 0, 10, [picked])
+	j = _job(SaleJob.new(), "tut_sale", "One-time arcade offer", "palm_arcade", 1, 0, 10)
 	j.once = true
 	j.price_each = 45
 	j.verb = "Sell for $45"
-	j.blurb = "The buyer is at Palm Arcade. Hand over the baggie and collect $45."
+	j.blurb = "This buyer pays $45 for one sugar baggie from your Stash."
 	_save_job(j)
 
 	# Level 1: buy a few baggies, sell them on the corner.
-	j = _job(ContactJob.new(), "lio_catch_up", "Catch up with Lio", "night_window", 1, 30, 4, [trained])
+	j = _job(ContactJob.new(), "lio_catch_up", "Catch up with Lio", "night_window", 1, 30, 4)
 	j.pay = 10
 	_save_job(j)
-	j = _job(PickupJob.new(), "pier_pickup", "Baggie pickup", "tide_pier", 1, 20, 3, [trained])
+	j = _job(PickupJob.new(), "pier_pickup", "Baggie pickup", "tide_pier", 1, 20, 3)
 	j.price = 30
 	j.amount = 3
 	_save_job(j)
-	j = _job(SaleJob.new(), "arcade_sale", "Corner sale", "palm_arcade", 1, 15, 3, [trained])
+	j = _job(SaleJob.new(), "arcade_sale", "Corner sale", "palm_arcade", 1, 15, 3)
 	j.price_each = 20
 	j.turf = "violet"
+	_save_job(j)
+	j = _job(PickupJob.new(), "window_stock", "Night Window two-pack", "night_window", 1, 15, 2)
+	j.price = 22
+	j.amount = 2
+	j.placement_notes = "Stock is sold from a walk-up window on a mainland street."
+	_save_job(j)
+	j = _job(SaleJob.new(), "pier_counter_sale", "Sell to the pier counter", "tide_pier", 1, 12, 3)
+	j.price_each = 19
+	j.placement_notes = "A small resale counter close to the public pier entrance."
 	_save_job(j)
 
 	# Level 2-3: bigger buys and sales, and the first street jobs.
@@ -115,7 +120,7 @@ func _initialize() -> void:
 	j.contact = "lio"
 	j.pitch = "Someone you should meet: Marco, at {place} on Dodge Island. He deals in bricks."
 	_save_job(j)
-	j = _job(PickupJob.new(), "marco_brick", "Brick from Marco", "marco_wharf", 4, 180, 15, [met_marco])
+	j = _job(PickupJob.new(), "marco_brick", "Brick from Marco", "marco_wharf", 4, 180, 15)
 	j.price = 140
 	j.item = "brick"
 	j.amount = 1
@@ -166,7 +171,7 @@ func _initialize() -> void:
 	# Level 8-10: vans, bulk hauls, high rollers, the warehouse.
 	_save_job(_pitched(_buy("buy_body_shop", "Buy the Body Shop", "body_shop", 8, 7500, 180, body_shop, true), "dina", "A body shop in Allapattah. Three bays. {pay}."))
 	_save_job(_pitched(_buy("buy_van", "Buy a van", "sunset_motors", 8, 4500, 90, van, false, [has_garage]), "sunset", "Vans just came in. {pay}. Room for bulk."))
-	j = _job(PickupJob.new(), "van_haul", "Van haul", "marco_wharf", 8, 600, 40, [met_marco])
+	j = _job(PickupJob.new(), "van_haul", "Van haul", "marco_wharf", 8, 600, 40)
 	j.price = 390
 	j.item = "brick"
 	j.amount = 3
@@ -211,15 +216,15 @@ func _contacts() -> void:
 
 
 func _messages() -> void:
-	_text("welcome", "lio", "Hey, it's Lio. Heard you need work. Meet me at the Night Window on Calle Ocho.",
+	_text("welcome", "lio", "Lio here. Stop by the Night Window for leads or paid work. The city's open for business.",
 		MessageDef.Trigger.START, "", 1, "maps:night_window", "Open in Maps")
-	_text("tut_pickup", "lio", "One baggie is waiting under your name at Tide Pier. It's on me this time.",
-		MessageDef.Trigger.FLAG, "done:tut_meet", 1, "maps:tide_pier", "Open in Maps")
-	_text("tut_sale", "lio", "Buyer's at Palm Arcade downtown. Sell it for $45.",
-		MessageDef.Trigger.FLAG, "done:tut_pickup", 1, "maps:palm_arcade", "Open in Maps")
-	_text("tut_done", "lio", "That's the job. Buy at the pier, sell at the arcade, keep the difference. Three baggies are $30 at Tide Pier when you're ready.",
+	_text("tut_pickup", "lio", "There's a free baggie at Tide Pier. Keep it in Stash or sell it when you find a buyer.",
+		MessageDef.Trigger.FLAG, "done:tut_meet", 1, "maps:tide_pier:tut_pickup", "Open in Maps")
+	_text("tut_sale", "lio", "One buyer at Palm Arcade offers $45 for a baggie. Take it if you feel like selling.",
+		MessageDef.Trigger.FLAG, "done:tut_pickup", 1, "maps:palm_arcade:tut_sale", "Open in Maps")
+	_text("tut_done", "lio", "The arcade paid up. Keep stock or make another sale whenever it suits you. Each offer in Maps shows the price.",
 		MessageDef.Trigger.FLAG, "done:tut_sale", 1, "maps:tide_pier:pier_pickup", "Open in Maps")
-	_text("stash_tip", "nico", "Lio says you're new. Tip: what you carry takes blocks in your Stash. Keep an eye on it.",
+	_text("stash_tip", "nico", "Your stock shares one Stash. Open Targets there to see what you're working toward across town.",
 		MessageDef.Trigger.FLAG, "done:tut_sale", 1, "stash", "Open Stash", 1)
 	_text("perk_tip", "nico", "Level 2. That's a perk point. Spend it in your Stash.",
 		MessageDef.Trigger.LEVEL, "", 2, "stash", "Open Stash")
@@ -322,14 +327,6 @@ func _buy(id: String, title: String, place: String, level: int, price: int, seco
 
 func _split(id: String, place: String, level: int, seconds: int) -> ProcessJob:
 	return _job(ProcessJob.new(), id, "Split a brick", place, level, seconds, 10) as ProcessJob
-
-
-func _flag(flag: String, hint: String) -> FlagRequirement:
-	var gate := FlagRequirement.new()
-	gate.flag = flag
-	gate.hint = hint
-	_save(gate, GATES.path_join(flag.replace(":", "_") + ".tres"))
-	return gate
 
 
 func _asset(id: String, title: String, kind: AssetDef.Kind, capacity: int, vehicle_type := "",

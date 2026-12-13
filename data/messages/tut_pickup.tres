@@ -6,8 +6,8 @@
 script = ExtResource("1_6bjb2")
 id = "tut_pickup"
 contact = "lio"
-text = "One baggie is waiting under your name at Tide Pier. It's on me this time."
+text = "There's a free baggie at Tide Pier. Keep it in Stash or sell it when you find a buyer."
 trigger = 1
 flag = "done:tut_meet"
-link = "maps:tide_pier"
+link = "maps:tide_pier:tut_pickup"
 link_label = "Open in Maps"

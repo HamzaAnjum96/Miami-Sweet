@@ -1,7 +1,6 @@
 [gd_resource type="Resource" script_class="SaleJob" format=3]
 
 [ext_resource type="Script" path="res://game/jobs/sale_job.gd" id="1"]
-[ext_resource type="Resource" path="res://data/missions/lobby_account.tres" id="2"]
 
 [resource]
 script = ExtResource("1")
@@ -12,7 +11,6 @@ place = "halo_lobby"
 min_level = 3
 seconds = 75
 rep = 9
-mission = ExtResource("2")
 placement_notes = "The same office as the trial and sign-off. Give regular deliveries a clear curb or desk waypoint."
 item = "taffy"
 amount = 3

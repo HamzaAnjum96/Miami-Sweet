@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SaleJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/sale_job.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "pier_counter_sale"
+title = "Sell to the pier counter"
+place = "tide_pier"
+price_each = 19
+seconds = 12
+rep = 3
+placement_notes = "A small resale counter close to the public pier entrance."

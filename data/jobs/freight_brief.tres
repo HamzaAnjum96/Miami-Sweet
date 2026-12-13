@@ -1,16 +1,12 @@
 [gd_resource type="Resource" script_class="ContactJob" format=3]
 
 [ext_resource type="Script" path="res://game/jobs/contact_job.gd" id="1"]
-[ext_resource type="Resource" path="res://data/missions/port_contract.tres" id="mission"]
-[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="requirement"]
-[ext_resource type="Resource" path="res://data/gates/met_marco.tres" id="gate_1"]
 
 [resource]
 script = ExtResource("1")
-mission = ExtResource("mission")
 id = "freight_brief"
-title = "Book a freight window"
-blurb = "A supplier and a bulk buyer have agreed on a two-brick delivery. Book the pickup window. Both legs need a van."
+title = "Talk freight with Marco"
+blurb = "Ask Marco what the local wholesalers buy and where vans can pull in."
 place = "marco_wharf"
 min_level = 8
 seconds = 0
@@ -18,6 +14,5 @@ rep = 6
 once = true
 verb = "Book freight"
 contact = "marco"
-pitch = "See me at {place} to book two bricks for a wholesaler. Bring a van when you come to load."
+pitch = "Stop by {place} if you want the details on wholesale receiving."
 placement_notes = "A freight office near the port with a distinctive gate or canopy, separate from public waterfront commerce."
-requirements = Array[ExtResource("requirement")]([ExtResource("gate_1")])
