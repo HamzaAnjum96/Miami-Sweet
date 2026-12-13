@@ -293,6 +293,13 @@ func _process(delta: float) -> void:
 	_move()
 
 
+func _exit_tree() -> void:
+	# Release this view's outstanding requests if it closes before streaming finishes.
+	for path: String in _loading:
+		ResourceLoader.load_threaded_get(path)
+	_loading.clear()
+
+
 ## Draws the cars and boats over the part of the city on screen.
 func _move() -> void:
 	var on := lod == 0 and camera != null
