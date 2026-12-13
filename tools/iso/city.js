@@ -113,8 +113,21 @@ function buildCity(city, opt) {
     sc.anchors[pl.id] = b;
     buildSat(); buildHsat();
   });
+  var heroes = Object.keys(sc.anchors).map(function (id) { return sc.anchors[id]; });
 
   // 5. district grids: streets, sidewalks, lots and the building set of each style
+  // A lot in front of a place's building (lower on screen and across its middle) keeps below the
+  // building's footing, so every place can be seen: right in front the ground opens up as a plaza,
+  // car park or garden, and further out the buildings step up.
+  function heroRoom(lot) {
+    var room = 1e9;
+    for (var i = 0; i < heroes.length; i++) {
+      var h = heroes[i], h0 = h.x0 - h.y1, h1 = h.x1 - h.y0, mid = (h0 + h1) / 2, half = (h1 - h0) * 0.35;
+      if (lot[2] - lot[1] <= mid - half || lot[0] - lot[3] >= mid + half || lot[2] + lot[3] <= h.x0 + h.y0) continue;
+      room = Math.min(room, Math.max(0, (lot[0] + lot[1] - h.x1 - h.y1) / 2 + 14));
+    }
+    return room;
+  }
   var lamps = {};
   function fit(lot, min) { return fitLot(lot, min, freeFrac); }
   function lampAt(x, y) { var key = (x >> 3) + ',' + (y >> 3); if (lamps[key]) return; lamps[key] = 1; if (g[(y | 0) * W + (x | 0)] >= 2) addLamp(sc, x, y); }
@@ -138,8 +151,10 @@ function buildCity(city, opt) {
       lots(st, bx0 + 3, by0 + 3, bx1 - 3, by1 - 3, lr).forEach(function (lot0) {
         var lot = fit(lot0, st === 'house' || st === 'deco' || st === 'deco_tall' ? 20 : 26); if (!lot) return;
         var cxi = Math.floor((lot[0] + lot[2]) / 2), cyi = Math.floor((lot[1] + lot[3]) / 2); if (dmap[cyi * W + cxi] !== k) return;
+        var room = heroRoom(lot);
+        if (room < 26) { forecourt(sc, st, lot, lr); return; }
         if (lr() < gr[5]) { openLot(sc, st, lot, lr); return; }
-        dress(sc, st, lot, lr, d.id);
+        dress(sc, st, lot, lr, d.id, room);
       });
     }
   });
@@ -205,18 +220,31 @@ function openLot(sc, st, lot, r) {
   var cols = [C('#c94d4d'), C('#e8e1d2'), C('#4d78c9'), C('#3f9c7a'), C('#f2c14e'), C('#2f2c3a'), C('#ff8fb3')];
   for (var x2 = x0 + 7; x2 < x1 - 5; x2 += 8) if (r() < 0.6) addParked(sc, x2, y0 + 7, 'Y', r() < 0.5 ? 1 : -1, cols[Math.floor(r() * cols.length)], { lights: false });
 }
-// The building set of each style.
-function dress(sc, st, lot, r, did) {
+// The open ground in front of a place's building: a plaza with palms and a lamp in the city,
+// otherwise the open lot of the neighbourhood.
+function forecourt(sc, st, lot, r) {
+  if (st !== 'tower' && st !== 'tower_low' && st !== 'deco' && st !== 'deco_tall' && st !== 'midrise' && st !== 'midrise_low') { openLot(sc, st, lot, r); return; }
+  var x0 = lot[0], y0 = lot[1], x1 = lot[2], y1 = lot[3];
+  sc.fill(x0, y0, x1, y1, 12);
+  for (var X = x0 + 6; X < x1 - 3; X += 14) for (var Y = y0 + 6; Y < y1 - 3; Y += 14) if (r() < 0.55) addPalm(sc, X + r() * 3, Y + r() * 3, 20 + Math.floor(r() * 8), Math.floor(r() * 999));
+  addLamp(sc, x1 - 2, y1 - 2);
+}
+// The most floors that keep a building under a height.
+function fewer(F, height, room) { while (F > 1 && height(F) > room) F--; return F; }
+// The building set of each style, no taller than room.
+function dress(sc, st, lot, r, did, room) {
   var x0 = lot[0], y0 = lot[1], x1 = lot[2], y1 = lot[3], seed = Math.floor(r() * 1e6);
+  room = room || 1e9;
+  var glassH = function (F) { return 18 + F * 6; }, midH = function (F) { return 8 + F * 7; };
   switch (st) {
-    case 'tower': return glassTower(sc, x0, y0, x1, y1, { floors: 10 + Math.floor(r() * 16), seed: seed });
-    case 'tower_low': return r() < 0.55 ? glassTower(sc, x0, y0, x1, y1, { floors: 6 + Math.floor(r() * 7), seed: seed }) : midTower(sc, x0, y0, x1, y1, { floors: 6 + Math.floor(r() * 5), seed: seed });
+    case 'tower': return glassTower(sc, x0, y0, x1, y1, { floors: fewer(10 + Math.floor(r() * 16), glassH, room), seed: seed });
+    case 'tower_low': return r() < 0.55 ? glassTower(sc, x0, y0, x1, y1, { floors: fewer(6 + Math.floor(r() * 7), glassH, room), seed: seed }) : midTower(sc, x0, y0, x1, y1, { floors: fewer(6 + Math.floor(r() * 5), midH, room), seed: seed });
     case 'deco': return decoHotel(sc, x0, y0, x1, y1, { floors: 3 + Math.floor(r() * 3), fin: r() < 0.35, sign: ['SOL', 'MAR', 'LUNA', 'PALMA', 'BREEZE', 'TIDE', 'CORAL', 'NOVA', 'ROYAL', 'STAR'][Math.floor(r() * 10)], chamfer: r() < 0.4 ? 6 : 0, setback: 5 + Math.floor(r() * 4), seed: seed, terrace: r() < 0.6 });
-    case 'deco_tall': return r() < 0.5 ? midTower(sc, x0, y0, x1, y1, { floors: 7 + Math.floor(r() * 6), sign: r() < 0.4 ? ['SURF', 'TIDES', 'ATLAS', 'PEARL', 'SANDS'][Math.floor(r() * 5)] : null, seed: seed }) : decoHotel(sc, x0, y0, x1, y1, { floors: 4 + Math.floor(r() * 3), fin: r() < 0.3, sign: 'BEACH', setback: 6, seed: seed });
+    case 'deco_tall': return r() < 0.5 ? midTower(sc, x0, y0, x1, y1, { floors: fewer(7 + Math.floor(r() * 6), midH, room), sign: r() < 0.4 ? ['SURF', 'TIDES', 'ATLAS', 'PEARL', 'SANDS'][Math.floor(r() * 5)] : null, seed: seed }) : decoHotel(sc, x0, y0, x1, y1, { floors: 4 + Math.floor(r() * 3), fin: r() < 0.3, sign: 'BEACH', setback: 6, seed: seed });
     case 'house': return (x1 - x0 < 30 && r() < 0.55) || did === 'little_havana' && r() < 0.35 ? havanaShop(sc, x0, y0, x1, y1, { floors: 1 + (r() < 0.4 ? 1 : 0), sign: r() < 0.5 ? ['FRUTAS', 'BARBER', 'TIENDA', 'SALSA', 'PAN', 'CAFE', 'FLORES', 'MARKET'][Math.floor(r() * 8)] : null, awning: r() < 0.5 ? [[C('#2f8f6a'), C('#d8392f'), C('#3a6fb0'), C('#f2a13a')][Math.floor(r() * 4)], C('#f6efe2')] : null, seed: seed, setback: 3 }) : havanaHouse(sc, x0, y0, x1, y1, { seed: seed });
     case 'village': return villa(sc, x0, y0, x1, y1, { seed: seed });
     case 'warehouse': return warehouse(sc, x0, y0, x1, y1, { seed: seed });
-    case 'midrise': case 'midrise_low': return apartment(sc, x0, y0, x1, y1, { seed: seed, floors: st === 'midrise_low' ? 2 + Math.floor(r() * 2) : undefined });
+    case 'midrise': case 'midrise_low': return apartment(sc, x0, y0, x1, y1, { seed: seed, floors: fewer(st === 'midrise_low' ? 2 + Math.floor(r() * 2) : 3 + Math.floor(r() * 4), function (F) { return F * 8 + 9; }, room) });
     case 'mansion': return villa(sc, x0, y0, x1, y1, { seed: seed, big: true });
     case 'sparse': return havanaHouse(sc, x0, y0, x1, y1, { seed: seed });
     case 'port': if (r() < 0.5) containerYard(sc, x0, y0, x1, y1, seed); else warehouse(sc, x0, y0, x1, y1, { seed: seed, mural: false, height: 18 }); return null;
@@ -257,6 +285,14 @@ function airport(sc, city, P2, g, W, H) {
 }
 
 // ---- hero places: a building that tells each place's story ----
+// A lit sign standing on the front edge of a flat roof.
+function roofSign(sc, b, text, neon) {
+  if (!text) return b;
+  var w = text.length * 4 + 5, cy = (b.y0 + b.y1) / 2, H = b.H || b.top;
+  signBox(sc, b, b.x1 - 7, cy - w / 2, H, b.x1 - 6, cy + w / 2, H + 8, text, neon, 'R');
+  sc.add(boxP(b.x1 - 9, cy - w / 2 + 2, H, b.x1 - 8, cy - w / 2 + 3, H + 6, flat(C('#5a5560')), b)); sc.add(boxP(b.x1 - 9, cy + w / 2 - 3, H, b.x1 - 8, cy + w / 2 - 2, H + 6, flat(C('#5a5560')), b));
+  return b;
+}
 function heroSpec(pl) {
   var title = pl.title || pl.id;
   switch (pl.id) {
@@ -264,7 +300,15 @@ function heroSpec(pl) {
     case 'night_window': return { w: 44, d: 40, make: function (sc, x0, y0, x1, y1, p, opt) { return nightWindow(sc, x0, y0, x1, y1, opt.wrecked && opt.wrecked[p.id]); } };
     case 'sunset_motors': return { w: 96, d: 86, ground: 9, make: function (sc, x0, y0, x1, y1) { return sunsetMotors(sc, x0, y0, x1, y1); } };
   }
-  if (pl.id === 'tide_pier') return { w: 64, d: 30, water: true, ground: 8, make: function (sc, x0, y0, x1, y1) { return havanaShop(sc, x0 + 18, y0 + 4, x1 - 8, y1 - 4, { floors: 1, sign: 'TIDE PIER', wall: C('#5fc2c9'), awning: [C('#f6efe2'), C('#2f6fa8')], seed: 4100, setback: 2, name: pl.title || 'Tide Pier' }); } };
+  // a dispatch kiosk with a clear awning at the end of a pier from the downtown shore
+  if (pl.id === 'tide_pier') return { w: 64, d: 30, water: true, ground: 8, make: function (sc, x0, y0, x1, y1) { var b = havanaShop(sc, x0 + 18, y0 + 4, x1 - 8, y1 - 4, { floors: 1, sign: 'TIDE PIER', signInk: C('#1f5f86'), signNeon: C('#7ff3ff'), wall: C('#5fc2c9'), awning: [C('#f6efe2'), C('#2f6fa8')], seed: 4100, setback: 2, name: title }), m = mark(sc); pierDeck(sc, [x0 - 26, (y0 + y1) / 2], [x0 + 1, (y0 + y1) / 2], 8); adopt(sc, b, m); sc.shops.push([x1 - 4, (y0 + y1) / 2, 8, 1.2]); addLamp(sc, x0 + 4, y0 + 3); return b; } };
+  if (pl.id === 'palm_arcade') return { w: 88, d: 60, ground: 12, make: function (sc, x0, y0, x1, y1) { return palmArcade(sc, x0, y0, x1, y1, { name: title }); } };
+  if (pl.id === 'halo_lobby') return { w: 64, d: 52, ground: 12, make: function (sc, x0, y0, x1, y1) { return haloTower(sc, x0, y0, x1, y1, { name: title }); } };
+  if (pl.id === 'marco_wharf') return { w: 84, d: 64, ground: 9, free: 0.85, make: function (sc, x0, y0, x1, y1) { return freightDepot(sc, x0, y0, x1, y1, { name: title }); } };
+  if (pl.id === 'body_shop') return { w: 72, d: 52, ground: 9, make: function (sc, x0, y0, x1, y1) { return bodyShop(sc, x0, y0, x1, y1, { name: title }); } };
+  if (pl.id === 'lockup') return { w: 64, d: 56, ground: 9, make: function (sc, x0, y0, x1, y1) { return lockupYard(sc, x0, y0, x1, y1, { name: title }); } };
+  if (pl.id === 'hotel_mirage') return { w: 68, d: 56, make: function (sc, x0, y0, x1, y1) { return mirageHotel(sc, x0, y0, x1, y1, { name: title }); } };
+  if (pl.id === 'starling_estate') return { w: 52, d: 44, free: 0.9, make: function (sc, x0, y0, x1, y1) { return starlingEstate(sc, x0, y0, x1, y1, { name: title }); } };
   // a landing off the south shore of its little island, below the causeway
   if (pl.id === 'lantern_steps') return { w: 40, d: 26, dy: 33, water: true, ground: -1, make: function (sc, x0, y0, x1, y1) { return landing(sc, x0, y0, x1, y1, { name: title }); } };
   if (pl.district === 'venetian_islands' || pl.district === 'star_island') return { w: 44, d: 36, free: 0.9, make: function (sc, x0, y0, x1, y1) { return villa(sc, x0, y0, x1, y1, { seed: 6000 + pl.id.length, big: true, name: title }); } };
@@ -273,9 +317,9 @@ function heroSpec(pl) {
     var seed = 7000 + pl.id.length * 131 + pl.id.charCodeAt(0);
     switch (st) {
       case 'tower': return glassTower(sc, x0, y0, x1, y1, { floors: 22, seed: seed, crownNeon: P.mint, name: title });
-      case 'warehouse': return warehouse(sc, x0, y0, x1, y1, { seed: seed, mural: true, name: title });
+      case 'warehouse': return roofSign(sc, warehouse(sc, x0, y0, x1, y1, { seed: seed, mural: true, name: title }), sign, P.violet);
       case 'midrise': return apartment(sc, x0, y0, x1, y1, { seed: seed, floors: 4, name: title });
-      case 'port': return warehouse(sc, x0, y0, x1, y1, { seed: seed, mural: false, height: 20, name: title, lit: true });
+      case 'port': return roofSign(sc, warehouse(sc, x0, y0, x1, y1, { seed: seed, mural: false, height: 20, name: title, lit: true }), sign, P.warm);
       case 'deco_tall': return midTower(sc, x0, y0, x1, y1, { floors: 9, sign: sign, seed: seed, name: title });
       case 'mansion': return villa(sc, x0, y0, x1, y1, { seed: seed, big: true, name: title });
       default: return havanaShop(sc, x0, y0, x1, y1, { floors: 2, sign: sign, seed: seed, name: title, setback: 4 });

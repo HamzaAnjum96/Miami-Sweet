@@ -31,6 +31,185 @@ function nightWindow(sc, x0, y0, x1, y1, destroyed) {
   return b;
 }
 
+// ---- the other places: each tells its story with the same kit as the streets around it ----
+
+// Everything added since a mark belongs to one building, so a place made of several pieces is
+// one place: one outline, one pin.
+function mark(sc) { return [sc.parts.length, sc.sprites.length]; }
+function adopt(sc, b, m) {
+  for (var i = m[0]; i < sc.parts.length; i++) { var pt = sc.parts[i]; pt.b = b; pt.oid = b.oid; if (pt.bb[5] > b.top) b.top = pt.bb[5]; }
+  for (var j = m[1]; j < sc.sprites.length; j++) if (sc.sprites[j].oid) sc.sprites[j].oid = b.oid;
+}
+// A sign: a dark panel with letters in tubes on its +X ('R') or +Y ('L') face, cream by day and
+// lit at night.
+function signBox(sc, b, x0, y0, z0, x1, y1, z1, text, neon, face, panel) {
+  panel = panel || C('#2a2534');
+  return sc.add(boxP(x0, y0, z0, x1, y1, z1, function (o, fc, u, v) {
+    setA(o, panel); if (!fc || fc.f !== face) return;
+    var tw = text.length * 4 - 1, tx = Math.floor(u) - Math.floor((fc.Lu - tw) / 2), ty = Math.floor(fc.Lv) - 1 - Math.floor(v) - Math.floor((fc.Lv - 5) / 2);
+    if (textPix(text, tx, ty)) { setA(o, C('#f6efe2')); setE(o, 2, neon, b.nk === undefined ? 0.5 : b.nk); }
+  }, b));
+}
+function stripes(c1, c2) { return function (o, fc, u) { var ui = Math.floor(u); setA(o, ((ui >> 1) & 1) ? c1 : c2); if (fc && fc.f === 'E') setA(o, ((ui >> 1) & 1) ? mul(c1, 0.85) : mul(c2, 0.9)); }; }
+var STALLS = [[C('#e8574a'), C('#f6efe2')], [C('#2f8f6a'), C('#f6efe2')], [C('#f2a13a'), C('#f6efe2')], [C('#3a6fb0'), C('#f6efe2')]];
+var PALM_SIGN = ['...mm...', '.mmmmmm.', 'mm.mm.mm', 'm..tt..m', '...t....', '...t....', '....t...', '....t...', '....t...', '...t....', '...t....', '..tttt..'];
+
+// Palm Arcade: a covered market hall on a plaza. Stall awnings run along both open sides, and a
+// sign tower with a neon palm marks it from across the city.
+function palmArcade(sc, x0, y0, x1, y1, p) {
+  var b = sc.bld(Object.assign({ name: 'Palm Arcade' }, p), x0, y0, x1, y1);
+  b.wall = C('#f3e3c6'); b.trim = C('#e2c99c'); b.roof = 'membrane'; b.nk = 0.37;
+  var hx0 = x0 + 6, hy0 = y0 + 6, hx1 = x1 - 16, hy1 = y1 - 12, H = 13;
+  sc.add(boxP(hx0, hy0, 0, hx1, hy1, H, function (o, fc, u, v) {
+    setA(o, b.wall); if (!fc) return;
+    if (fc.f === 'T') { roofTop(o, fc, u, v, b, b.trim); return; }
+    var ui = Math.floor(u), vi = Math.floor(v), Lu = Math.floor(fc.Lu);
+    if (vi < 1) { setA(o, mul(b.wall, 0.8)); return; }
+    if (vi >= H - 2) { setA(o, b.trim); return; }
+    if (ui < 2 || ui > Lu - 3) return;
+    var cu = (ui - 2) % 9, arch = cu >= 1 && cu <= 6 && (vi < 7 || (vi < 9 && cu >= 2 && cu <= 5) || (vi === 9 && cu >= 3 && cu <= 4));
+    if (arch) { if (vi >= 7) { setA(o, P.glassHi); o.fl |= GLASS; } else { setA(o, C('#3a2a30')); setE(o, 7, P.warm, 0); } }
+  }, b));
+  // a barrel of turquoise roof with skylight ribs, and a fanlight in the gable end
+  sc.add(gableP(hx0 - 1, hy0 - 1, hx1 + 1, hy1 + 1, H, 0.6, function (o, fc, u, v) {
+    if (!fc) { setA(o, C('#2f9e93')); return; }
+    if (fc.f === 'G') { setA(o, b.wall); var c = fc.Lu / 2, d2 = (u - c) * (u - c) / 4 + (v - 0.5) * (v - 0.5); if (d2 < 22 && v > 1) { setA(o, P.glassHi); o.fl |= GLASS; setE(o, 7, P.warm, 0); } else if (d2 < 30 && v > 1) setA(o, b.trim); return; }
+    var ui = Math.floor(u); setA(o, ui % 6 === 0 ? C('#a6efe6') : (ui % 6 === 1 ? C('#247f77') : C('#35b3a6')));
+  }, b));
+  // stalls along both open sides, each under its own colour
+  for (var k = 0, yy = hy0 + 2; yy + 7 <= hy1 - 1; yy += 9, k++) {
+    var c = STALLS[k % 4]; sc.add(shedX(hx1, yy, yy + 7, 7, 5, 0.45, 1, stripes(c[0], c[1]), b));
+    sc.add(boxP(hx1 + 1, yy + 1, 0, hx1 + 3, yy + 6, 3, topSide([C('#f2a13a'), C('#e8574a'), C('#9ccf5a'), C('#f5d34a')][(k + 1) % 4], P.wood2), b));
+  }
+  for (var k2 = 0, xx = hx0 + 2; xx + 7 <= hx1 - 1; xx += 9, k2++) {
+    var c2 = STALLS[(k2 + 2) % 4]; sc.add(shedY(hy1, xx, xx + 7, 7, 5, 0.45, 1, stripes(c2[0], c2[1]), b));
+    sc.add(boxP(xx + 1, hy1 + 1, 0, xx + 6, hy1 + 3, 3, topSide([C('#9ccf5a'), C('#f5d34a'), C('#f2a13a'), C('#e8574a')][k2 % 4], P.wood2), b));
+  }
+  // the sign tower on the corner of the plaza: ARCADE down one face, a palm in tubes on the other
+  var tx0 = x1 - 13, ty0 = y1 - 13, tx1 = x1 - 4, ty1 = y1 - 4, TH = 40;
+  sc.add(boxP(tx0, ty0, 0, tx1, ty1, TH, function (o, fc, u, v) {
+    setA(o, b.wall); if (!fc) return; if (fc.f === 'T') { setA(o, b.trim); return; }
+    var ui = Math.floor(u), vi = Math.floor(v), top = Math.floor(fc.Lv) - 1 - vi;
+    if (vi < 1 || top < 2) { setA(o, b.trim); return; }
+    if (fc.f === 'R') { if (ui >= 2 && ui <= 6 && top >= 3 && top < 39) { setA(o, C('#2a2534')); if (vtextPix('ARCADE', ui - 3, top - 4)) { setA(o, C('#f6efe2')); setE(o, 2, P.pink, b.nk); } } return; }
+    if (fc.f === 'L') { var row = PALM_SIGN[top - 4], ch = row && row[ui]; if (top >= 3 && top < 18 && ui >= 0 && ui < 9) setA(o, C('#2a2534')); if (ch === 'm') { setA(o, C('#bff5d8')); setE(o, 2, P.mint, (b.nk + 0.4) % 1); } else if (ch === 't') { setA(o, C('#f6dcb0')); setE(o, 2, P.warm, (b.nk + 0.4) % 1); } }
+  }, b));
+  sc.add(hipP(tx0 - 1, ty0 - 1, tx1 + 1, ty1 + 1, TH, 0.9, undefined, flat(C('#35b3a6')), b));
+  // the plaza: palms, lamps and lights strung from the tower to the hall
+  addPalm(sc, x1 - 4, y0 + 5, 22, 5); addPalm(sc, x0 + 5, y1 - 4, 20, 8); addPalm(sc, hx1 + 9, (hy0 + hy1) / 2, 24, 11);
+  addLamp(sc, x1 - 3, (y0 + y1) / 2); addLamp(sc, (x0 + x1) / 2, y1 - 3);
+  sc.sprites.push({ sp: stringLights(22, 4), X: hx1 + 1, Y: y1 - 13, Z: 16, oid: b.oid, key: 0.2 });
+  sc.shops.push([hx1 + 4, (hy0 + hy1) / 2, 10, 1]); sc.shops.push([(hx0 + hx1) / 2, hy1 + 4, 10, 1]);
+  // the vendors' van at the delivery door
+  var m = mark(sc); addParked(sc, hx0 + 8, y1 - 5, 'X', 1, C('#f2f0ea'), { van: true }); adopt(sc, b, m);
+  return b;
+}
+
+// Halo Lobby: a Brickell office tower with a tall glass lobby under a canopy, its name over the
+// doors and a ring of light around its crown.
+function haloTower(sc, x0, y0, x1, y1, p) {
+  var F = 12, b = glassTower(sc, x0, y0, x1, y1, Object.assign({ floors: F, seed: 5151, glassC: C('#2c4a6e'), frame: C('#ece7dc'), crownNeon: C('#ffe9a8') }, p));
+  var H = 12 + F * 6, ix0 = x0 + 5, iy0 = y0 + 5, ix1 = x1 - 5, iy1 = y1 - 5, zr = H + 10, gold = C('#ffe9a8');
+  var ring = function (o, fc) { setA(o, C('#f4efe2')); if (fc && fc.f !== 'T') { setA(o, P.tube); setE(o, 2, gold, 0.15); } };
+  sc.add(boxP(ix0 - 2, iy0 - 2, zr, ix1 + 2, iy0, zr + 2, ring, b)); sc.add(boxP(ix0 - 2, iy1, zr, ix1 + 2, iy1 + 2, zr + 2, ring, b));
+  sc.add(boxP(ix0 - 2, iy0, zr, ix0, iy1, zr + 2, ring, b)); sc.add(boxP(ix1, iy0, zr, ix1 + 2, iy1, zr + 2, ring, b));
+  [[ix0 - 1, iy0 - 1], [ix1, iy0 - 1], [ix0 - 1, iy1], [ix1, iy1]].forEach(function (q) { sc.add(boxP(q[0], q[1], H, q[0] + 1, q[1] + 1, zr, flat(C('#d9d4c8')), b)); });
+  var cy = (y0 + y1) / 2;
+  sc.add(shedX(x1 - 1, cy - 10, cy + 10, 11, 7, 0.08, 1.5, topSide(C('#ece7dc'), C('#cfc6b6')), b));
+  signBox(sc, b, x1 - 1.5, cy - 9, 12.5, x1 - 0.5, cy + 9, 19, 'HALO', gold, 'R');
+  sc.shops.push([x1 + 3, cy, 12, 1.2]);
+  table(sc, x1 + 5, cy - 13, C('#4f8a4a'), b); table(sc, x1 + 5, cy + 13, C('#4f8a4a'), b);
+  return b;
+}
+
+// Marco Wharf: a freight office beside a warehouse, a covered loading bay with a lorry backed in
+// and a striped gate on the service road.
+function freightDepot(sc, x0, y0, x1, y1, p) {
+  var b = warehouse(sc, x0 + 2, y0 + 2, x1 - 26, y1 - 18, Object.assign({ seed: 3131, mural: false, height: 18, lit: true }, p)), m = mark(sc);
+  havanaShop(sc, x1 - 24, y0 + 2, x1 - 4, y0 + 24, { floors: 2, sign: 'MARCO', wall: C('#d5dce2'), trim: C('#f2a13a'), signInk: C('#2a2534'), signNeon: C('#ffb15c'), seed: 3132, setback: 3, skirt: false });
+  // the loading bay: a canopy along the warehouse's front with a lorry under it
+  var ly = y1 - 18;
+  sc.add(shedY(ly, x0 + 6, x1 - 30, 12, 9, 0.1, 1.5, function (o, fc, u) { setA(o, Math.floor(u) % 8 === 0 ? C('#f2a13a') : C('#e3ddd2')); if (fc && fc.f === 'E') setA(o, Math.floor(u / 2) % 2 ? C('#f2a13a') : C('#2a2534')); }, b));
+  for (var px = x0 + 8; px <= x1 - 32; px += 20) sc.add(boxP(px, ly + 8, 0, px + 1, ly + 9, 11, flat(C('#9a9aa2')), b));
+  sc.add(boxP(x0 + 14, ly + 1, 0, x0 + 42, ly + 8, 9, function (o, fc, u, v) { setA(o, Math.floor(u) % 4 === 0 ? C('#c9cfd6') : C('#e6e9ec')); if (fc && fc.f === 'L' && Math.floor(v) < 1) setA(o, C('#26232e')); }, b));
+  sc.add(boxP(x0 + 42, ly + 1, 0, x0 + 50, ly + 8, 7, carMat(C('#2f6fa8'), 'R', 'none', true), b));
+  sc.add(boxP(x0 + 43, ly + 1.5, 7, x0 + 48, ly + 7.5, 8, cabinMat(C('#2f6fa8')), b));
+  // the gate onto the service road
+  sc.add(boxP(x1 - 3, y1 - 12, 0, x1 - 2, y1 - 11, 5, flat(C('#2a2534')), b));
+  sc.add(boxP(x1 - 3, y1 - 11, 3.5, x1 - 2, y1 - 1, 4.5, function (o, fc, u) { setA(o, Math.floor(u / 2) % 2 ? C('#e8574a') : C('#f6efe2')); }, b));
+  addLamp(sc, x1 - 6, y1 - 14); sc.lamps.push([x0 + 30, ly + 6, 12, 0.8]);
+  adopt(sc, b, m); b.name = (p && p.name) || 'Marco Wharf';
+  return b;
+}
+
+// Body Shop: a workshop with its roll-up doors open onto a forecourt of cars waiting for work,
+// tyres by the wall and its name on a pole sign for the road.
+function bodyShop(sc, x0, y0, x1, y1, p) {
+  var b = sc.bld(Object.assign({ name: 'Body Shop' }, p), x0, y0, x1, y1);
+  b.wall = C('#c6ccd6'); b.trim = C('#e8574a'); b.roof = 'gravel'; b.nk = 0.61;
+  var wx0 = x0 + 4, wy0 = y0 + 4, wx1 = x1 - 24, wy1 = y1 - 4, H = 13, Lu = wy1 - wy0;
+  sc.add(boxP(wx0, wy0, 0, wx1, wy1, H, function (o, fc, u, v) {
+    setA(o, b.wall); if (!fc) return; if (fc.f === 'T') { roofTop(o, fc, u, v, b, b.trim); return; }
+    var ui = Math.floor(u), vi = Math.floor(v);
+    if (vi >= H - 3) { setA(o, vi === H - 2 ? b.trim : C('#f6efe2')); return; }
+    if (vi < 1) { setA(o, mul(b.wall, 0.8)); return; }
+    if (fc.f === 'R') { var du = (ui - 3) % 12; if (ui >= 3 && ui < Lu - 3 && du < 9 && vi < 9) { var open = Math.floor((ui - 3) / 12) !== 1; if (open) { setA(o, vi === 8 ? C('#6a6470') : C('#2c2832')); if (vi < 7 && du > 1 && du < 7) setE(o, 7, C('#fff1d6'), 0); } else setA(o, vi % 2 ? C('#e98a3a') : C('#cf7430')); } }
+    if (fc.f === 'L' && vi >= 4 && vi < 9) { if (textPix('BODY SHOP', ui - Math.floor((fc.Lu - 35) / 2), 8 - vi)) { setA(o, b.trim); setE(o, 2, P.red, b.nk); } }
+  }, b));
+  // cars waiting on the forecourt, and tyres stacked by the wall
+  var m = mark(sc);
+  addParked(sc, wx1 + 9, wy0 + 9, 'X', -1, C('#c94d4d'), { lights: false }); addParked(sc, wx1 + 9, wy0 + 21, 'X', -1, C('#e8e1d2'), { lights: false }); addParked(sc, wx1 + 13, wy1 - 8, 'Y', 1, C('#4d78c9'), { lights: false });
+  adopt(sc, b, m);
+  for (var t = 0; t < 3; t++) sc.add(boxP(wx1 + 1, wy1 - 3 - t * 3, 0, wx1 + 3, wy1 - 1 - t * 3, 2 + (t % 2), topSide(C('#3a3640'), C('#24212b')), b));
+  // the pole sign by the road
+  sc.add(boxP(x1 - 4, y1 - 4, 0, x1 - 3, y1 - 3, 20, flat(C('#5a5560')), b));
+  signBox(sc, b, x1 - 4.5, y1 - 14, 20, x1 - 2.5, y1 + 1, 27, 'AUTO', P.red, 'R', C('#f6efe2'));
+  addLamp(sc, x1 - 3, wy0 + 2); sc.shops.push([wx1 + 2, (wy0 + wy1) / 2, 12, 1]);
+  return b;
+}
+
+// The Lock-Up: two rows of storage units with roll-up doors either side of a driveway, and the
+// name lit on the end of the near row.
+function lockupYard(sc, x0, y0, x1, y1, p) {
+  var b = sc.bld(Object.assign({ name: 'Lock-Up' }, p), x0, y0, x1, y1);
+  b.wall = C('#d7d1c6'); b.trim = C('#f2a13a'); b.roof = 'membrane'; b.nk = 0.83;
+  var units = function (o, fc, u, v) {
+    setA(o, b.wall); if (!fc) return; if (fc.f === 'T') { roofTop(o, fc, u, v, b, b.trim); return; }
+    var ui = Math.floor(u), vi = Math.floor(v);
+    if (vi >= 8) { setA(o, b.trim); return; } if (vi < 1) { setA(o, mul(b.wall, 0.8)); return; }
+    if (fc.f === 'L') { var du = ui % 8; if (du >= 1 && du <= 6 && vi < 7) setA(o, vi % 2 ? C('#e98a3a') : C('#d27630')); if (du === 0) setA(o, mul(b.wall, 0.9)); }
+  };
+  var mid = (y0 + y1) / 2;
+  sc.add(boxP(x0 + 4, y0 + 4, 0, x1 - 6, mid - 7, 10, units, b));
+  sc.add(boxP(x0 + 4, mid + 7, 0, x1 - 6, y1 - 4, 10, units, b));
+  signBox(sc, b, x1 - 6, mid + 9, 10, x1 - 5, y1 - 6, 17, 'LOCK-UP', P.warm, 'R');
+  for (var lx = x0 + 10; lx < x1 - 6; lx += 22) addLamp(sc, lx, mid + 6);
+  return b;
+}
+
+// Hotel Mirage: a tall Mid-Beach hotel with a lit porte-cochere over the drive, palms either side.
+function mirageHotel(sc, x0, y0, x1, y1, p) {
+  var b = midTower(sc, x0, y0, x1 - 12, y1, Object.assign({ floors: 10, sign: 'MIRAGE', seed: 8181 }, p));
+  var cy = (y0 + y1) / 2, fx = x1 - 12;
+  sc.add(boxP(fx, cy - 10, 9, x1 - 2, cy + 10, 11, function (o, fc, u, v) { setA(o, C('#f6efe2')); if (fc && fc.f !== 'T' && Math.floor(v) === 1) { setA(o, P.tube); setE(o, 2, P.pink, 0.72); } }, b));
+  [[x1 - 3, cy - 10], [x1 - 3, cy + 9]].forEach(function (q) { sc.add(boxP(q[0], q[1], 0, q[0] + 1, q[1] + 1, 9, flat(C('#e2d8c6')), b)); });
+  addPalm(sc, x1 - 3, cy - 15, 24, 4); addPalm(sc, x1 - 3, cy + 15, 22, 9);
+  sc.shops.push([x1 - 6, cy, 10, 1.2]);
+  return b;
+}
+
+// Starling Estate: a villa on its island with a striped marquee on the lawn for the showcase,
+// strung with lights.
+function starlingEstate(sc, x0, y0, x1, y1, p) {
+  var b = villa(sc, x0, y0, x1, y1, Object.assign({ seed: 6006, big: true }, p));
+  var tx0 = x1 - 22, ty0 = y1 - 16, tx1 = x1 - 4, ty1 = y1 - 3;
+  sc.add(boxP(tx0, ty0, 0, tx1, ty1, 5, function (o, fc, u, v) { setA(o, C('#f6efe2')); if (fc && fc.f !== 'T' && Math.floor(v) < 4 && (Math.floor(u) % 4) > 0) { setA(o, C('#3a2a30')); setE(o, 7, P.warm, 0); } }, b));
+  sc.add(gableP(tx0 - 0.5, ty0 - 0.5, tx1 + 0.5, ty1 + 0.5, 5, 0.7, function (o, fc, u) { if (!fc || fc.f === 'G') { setA(o, C('#f6efe2')); return; } setA(o, (Math.floor(u / 2) & 1) ? C('#f6efe2') : C('#ff8fb3')); }, b));
+  sc.sprites.push({ sp: stringLights(18, 3), X: tx0, Y: ty1 + 1, Z: 9, oid: b.oid, key: 0.6 });
+  sc.shops.push([(tx0 + tx1) / 2, ty1 + 2, 8, 1.1]);
+  return b;
+}
+
 // ---- South Beach: Ocean Drive, Lummus Park and the beach ----
 function southBeach(opt) {
   opt = opt || {}; var sc = new Scene(28, 26, 'South Beach'), r = rngf(7); sc.birds = 4;

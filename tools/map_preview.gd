@@ -1,8 +1,8 @@
 extends SceneTree
 ## Renders previews of the map with the real job board, using the same
-## MapBoard the Maps app uses: the whole city mid-game, and phone-sized views
-## at all four zoom levels, by day and by night. Needs a display (not
-## --headless); on a server:
+## MapBoard the Maps app uses: the whole city mid-game, phone-sized views at
+## all four zoom levels by day and by night, and every place's building close
+## up. Needs a display (not --headless); on a server:
 ##   xvfb-run godot --rendering-driver opengl3 --script res://tools/map_preview.gd
 ## Writes build/previews/map-*.png.
 
@@ -43,17 +43,59 @@ func _run() -> void:
 	for id in ["tut_meet", "tut_pickup", "tut_sale"]:
 		run2.start(id, 10)
 		run2.settle(fresh.contracts[0].uid, 10)
-	await _shot(fresh, 20, Vector2(360, 800), Vector2(400, 1080), 1.0, "tide_pier", OUT + "/map-phone.png", 2, 12.5)
-	await _shot(fresh, 20, Vector2(360, 800), Vector2(400, 1080), 1.0, "tide_pier", OUT + "/map-phone-dusk.png", 2, 19.2)
-	await _shot(fresh, 20, Vector2(360, 800), Vector2(400, 1080), 1.0, "tide_pier", OUT + "/map-phone-night.png", 2, 22.5)
+	await _shot(fresh, 20, Vector2(360, 800), Vector2(400, 1080), 0.5, "tide_pier", OUT + "/map-phone.png", 2, 12.5)
+	await _shot(fresh, 20, Vector2(360, 800), Vector2(400, 1080), 0.5, "tide_pier", OUT + "/map-phone-golden.png", 2, 17.8)
+	await _shot(fresh, 20, Vector2(360, 800), Vector2(400, 1080), 0.5, "tide_pier", OUT + "/map-phone-dusk.png", 2, 19.4)
+	await _shot(fresh, 20, Vector2(360, 800), Vector2(400, 1080), 0.5, "tide_pier", OUT + "/map-phone-night.png", 2, 22.5)
+	await _shot(fresh, 20, Vector2(360, 800), Vector2(400, 1080), 1.0, "tide_pier", OUT + "/map-phone-near.png", 2, 21.0)
 	await _shot(fresh, 20, Vector2(360, 800), Vector2(380, 1060), 2.0, "tide_pier", OUT + "/map-phone-close.png", 2, 21.0)
 	await _shot(mid, 1500, Vector2(360, 800), Vector2(700, 1000), 0.5, "club_azul", OUT + "/map-phone-far.png", 2, 18.0)
 	await _shot(mid, 1500, Vector2(360, 800), Vector2(400, 1100), 0.25, "club_azul", OUT + "/map-phone-overview.png", 2, 22.5)
 	await _shot(mid, 1500, Vector2(360, 800), Vector2(845, 1060), 2.0, "club_azul", OUT + "/map-phone-beach.png", 2, 22.5)
+	await _places(12.5, OUT + "/map-places-day.png")
+	await _places(22.5, OUT + "/map-places-night.png")
 	run.events.free()
 	run2.events.free()
 	await process_frame
 	quit()
+
+
+## Every place's building close up (2x), four to a row, outlined as when selected.
+func _places(hour: float, path: String) -> void:
+	var city: CityData = load("res://data/city/miami.tres")
+	var tile := 240
+	var sheet := Image.create_empty(tile * 4, tile * ceili(city.places.size() / 4.0), false, Image.FORMAT_RGBA8)
+	for i in city.places.size():
+		var p: PlaceDef = city.places[i]
+		var vp := SubViewport.new()
+		vp.size = Vector2i(tile, tile)
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		root.add_child(vp)
+		var camera := MapCamera.new()
+		camera.view_size = Vector2(tile, tile)
+		camera.projection = IsoCityView.projection()
+		vp.add_child(camera)
+		var view := IsoCityView.new()
+		view.city = city
+		view.camera = camera
+		view.sync_loading = true
+		view.reduce_motion = true
+		camera.add_child(view)
+		view.level = 10
+		view.local_hour = hour
+		view.focus_place = p.id
+		camera.zoom_level = 2.0
+		camera.center = IsoCityView.anchor(p) + Vector2(0, 15)
+		view.show_zoom(2.0)
+		for k in 3:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		var shot := vp.get_texture().get_image()
+		shot.convert(Image.FORMAT_RGBA8)
+		sheet.blit_rect(shot, Rect2i(0, 0, tile, tile), Vector2i((i % 4) * tile, (i / 4) * tile))
+		vp.queue_free()
+	sheet.save_png(ProjectSettings.globalize_path(path))
+	print("Saved ", path)
 
 
 ## A picture of the map centred on a point in map units, at an hour of the day.
