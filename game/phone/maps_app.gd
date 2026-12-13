@@ -170,8 +170,13 @@ func build() -> void:
 
 func _fit_when_laid_out() -> void:
 	await get_tree().process_frame
-	if is_visible_in_tree():
-		_fit_sheet()
+	if not is_visible_in_tree() or selected.is_empty():
+		return
+	var covered: float = board.inset_bottom
+	_fit_sheet()
+	# If the sheet grew over the pin, glide it back into the open part of the map.
+	if board.inset_bottom > covered + 1.0:
+		board.focus(selected, true)
 
 
 func _focus_after_resize() -> void:

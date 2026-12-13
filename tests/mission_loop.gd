@@ -27,7 +27,7 @@ func _run() -> void:
 	catalog = Catalog.load_jobs()
 	targets = Catalog.load_targets()
 	var folder := "user://targets-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
-	var folders := ["trade", "legacy", "phone", "den", "pool_cart", "welcome_desk", "old_hotel", "hotel_phone"]
+	var folders := ["trade", "legacy", "phone", "den", "pool_cart", "welcome_desk", "old_hotel", "hotel_phone", "hotel_animated"]
 	for name in folders:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder.path_join(name)))
 	_catalogue()
@@ -40,6 +40,7 @@ func _run() -> void:
 	_old_hotel_saves(folder.path_join("old_hotel"))
 	await _phone(folder.path_join("phone"))
 	await _hotel_phone(folder.path_join("hotel_phone"))
+	await _hotel_phone_animated(folder.path_join("hotel_animated"))
 	for name in folders:
 		_clear(folder.path_join(name))
 	_clear(folder)
@@ -563,6 +564,7 @@ func _hotel_phone(folder: String) -> void:
 	check(desk.get_global_rect().position.x >= 0.0 and desk.get_global_rect().end.x <= 320.0
 		and picked.get_global_rect().end.x <= 320.0, "the cards fit the compact phone's width")
 	check(maps.action_button != null and screen.encloses(maps.action_button.get_global_rect()), "the action stays in reach at 320 × 568")
+	check(maps.board.is_visible_on_map("hotel_mirage"), "the hotel pin stays in view above the offers")
 	var view: Rect2 = maps.sheet_scroll.get_global_rect()
 	check(view.encloses(desk.get_global_rect()) and view.encloses(picked.get_global_rect()),
 		"both offers show at once without scrolling at 320 × 568")
@@ -607,6 +609,34 @@ func _hotel_phone(folder: String) -> void:
 	check(maps.sheet_content.get_node_or_null("Option_welcome_desk") == null and _sheet_text(maps).contains("Stock the pool cart"),
 		"the running order shows the chosen spot, and the other offer is gone")
 	check(ui.back() and ui.current == "home", "then Back leaves Maps")
+	ui.queue_free()
+	await process_frame
+
+
+## With screen transitions on, a deep link builds the drawer while Maps is
+## hidden. It must still open at full height with the pin in view.
+func _hotel_phone_animated(folder: String) -> void:
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	root.size = Vector2i(320, 568)
+	var ui = PHONE.instantiate()
+	ui.save_dir = folder
+	ui.now_override = clock
+	ui.settings.reduce_motion = false
+	root.add_child(ui)
+	await process_frame
+	var state: GameState = ui.state
+	state.rep = GameState.LEVELS[6]
+	state.stock = {"baggie": 6}
+	state.add_asset(catalog["buy_car"].asset, "body_shop")
+	ui.follow("maps:hotel_mirage:round_hotel")
+	for k in 40:
+		await process_frame
+	var maps = ui.apps["maps"]
+	var view: Rect2 = maps.sheet_scroll.get_global_rect()
+	var desk: Control = maps.sheet_content.get_node_or_null("Option_welcome_desk")
+	var picked: Control = maps.sheet_content.get_node_or_null("JobQuote")
+	check(desk != null and picked != null and view.encloses(desk.get_global_rect()) and view.encloses(picked.get_global_rect())
+		and maps.board.is_visible_on_map("hotel_mirage"), "after an animated deep link both offers and the pin are in view")
 	ui.queue_free()
 	await process_frame
 
