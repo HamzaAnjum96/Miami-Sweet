@@ -373,28 +373,43 @@ func _store(k: int, cell: Vector2i, tex: Texture2D) -> void:
 		_have[k].erase(cell)
 		return
 	_tex[k][cell] = tex
-	(_near if k == 0 else _far).queue_redraw()
+	_far.queue_redraw()
+	if k == 0:
+		_near.queue_redraw()
 
 
 static func _path(k: int, cell: Vector2i) -> String:
 	return "%sl%d/%d_%d.png" % [DIR, k, cell.x, cell.y]
 
 
+## The overviews, only where they show: under every chunk while the chunks
+## fade, under chunks still loading, and everywhere zoomed right out. Each
+## region takes the sharpest picture loaded (half size, then quarter size) or
+## open water, so nothing is drawn twice.
 func _paint_far(ci: CanvasItem) -> void:
 	var rect := _visible()
-	var quarter := float(CHUNK << 2)
-	for cell in cells(2, rect):
-		var at := Rect2(Vector2(cell) * quarter, Vector2(quarter, quarter))
-		var tex: Texture2D = _tex[2].get(cell)
-		if tex:
-			ci.draw_texture_rect_region(tex, at, Rect2(0, 0, CHUNK, CHUNK))
-		else:
-			ci.draw_texture_rect_region(_sea_far, at, Rect2(0, 0, 1, 1))
+	if lod == 0 and near_alpha >= 1.0:
+		for cell in cells(0, rect):
+			if _have[0].has(cell) and not _tex[0].has(cell):
+				_far_region(ci, Rect2(Vector2(cell * CHUNK), Vector2(CHUNK, CHUNK)))
+		return
 	var half := float(CHUNK << 1)
 	for cell in cells(1, rect):
-		var tex: Texture2D = _tex[1].get(cell)
+		_far_region(ci, Rect2(Vector2(cell) * half, Vector2(half, half)))
+
+
+## One region, whole chunks of a level, from the sharpest overview loaded.
+func _far_region(ci: CanvasItem, at: Rect2) -> void:
+	for k in [1, 2]:
+		var size := float(CHUNK << k)
+		var cell := Vector2i((at.position / size).floor())
+		var tex: Texture2D = _tex[k].get(cell)
 		if tex:
-			ci.draw_texture_rect_region(tex, Rect2(Vector2(cell) * half, Vector2(half, half)), Rect2(0, 0, CHUNK, CHUNK))
+			var texel := float(1 << k)
+			ci.draw_texture_rect_region(tex, at, Rect2((at.position - Vector2(cell) * size) / texel, at.size / texel))
+			return
+		if k == 2 and not _have[2].has(cell):
+			ci.draw_texture_rect_region(_sea_far, at, Rect2(0, 0, 1, 1))
 
 
 func _paint_near(ci: CanvasItem) -> void:

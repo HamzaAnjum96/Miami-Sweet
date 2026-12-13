@@ -393,12 +393,14 @@ def main():
     assert moved > 200, moved
     screenshot().save(SCREEN_DIR / "05-map-dragged.png")
 
-    # How smoothly the map runs: debug builds log the frame rate every 5 s while
-    # Maps is open. This emulator draws in software, so phones do better.
+    # How smoothly things run: debug builds log the frame rate and the open
+    # screen every 5 s. This emulator draws in software, so phones do better;
+    # the home screen is there to compare with.
     time.sleep(11)
     log = adb("logcat", "-d", "-s", "godot:I", check=False).decode(errors="replace")
-    rates = [int(n) for n in re.findall(r"map fps (\d+)", log)]
-    print("Map frames per second on the emulator (software GPU, 720 x 1600):", rates[-4:])
+    for screen in ("home", "maps"):
+        rates = [int(n) for n in re.findall(r"fps %s (\d+)" % screen, log)]
+        print("Frames per second on the emulator (software GPU, 720 x 1600), %s:" % screen, rates[-4:])
 
     wallet = state()["cash"]
     wait_for(lambda: locate_control("ticket", MINT), 30)
