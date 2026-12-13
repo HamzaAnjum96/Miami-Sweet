@@ -2,6 +2,8 @@
 
 **Proposed first playtest** · The Hotel Round on the mission branch
 
+The named deliveries are optional offers within the wider trading game. All qualifying sales contribute to citywide targets, including sales from buyers outside these stories. [Mission targets](mission-targets.md)
+
 The Hotel Round already teaches stocking taffy, reserving a car and completing a mixed delivery. Change its final delivery so the player compares two offers, decides what to commit from Stash, and gets a recurring order based on that choice. Both options finish the same story and count toward The Big Table.
 
 ## The Hotel Round
