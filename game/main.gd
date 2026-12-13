@@ -188,6 +188,7 @@ func open_app(id: String, payload: Dictionary = {}) -> void:
 		stack.append(id)
 		var previous: Control = home if current == "home" else apps[current]
 		current = id
+		_log_screen()
 		_transition(func() -> void:
 			app.visible = true
 			app.move_to_front()
@@ -277,6 +278,7 @@ func _show(id: String) -> void:
 	var leaving: Control = home if current == "home" else apps[current]
 	var arriving: Control = home if id == "home" else apps[id]
 	current = id
+	_log_screen()
 	if id != "home":
 		apps[id].refresh(now())
 	else:
@@ -290,6 +292,13 @@ func _show(id: String) -> void:
 		arriving.visible = true
 		if leaving != _screen(current):
 			leaving.visible = false)
+
+## Debug builds on Android log each screen change, so the emulator run can tell
+## an app that opened from a touch the phone never received.
+func _log_screen() -> void:
+	if OS.is_debug_build() and OS.get_name() == "Android":
+		print("screen %s" % current)
+
 
 func _screen(id: String) -> Control:
 	return home if id == "home" else apps[id]

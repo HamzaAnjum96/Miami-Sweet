@@ -24,6 +24,9 @@ STASH_TILE = (180, 151, 244)
 ESTATE_TILE = (255, 189, 104)
 CALENDAR_TILE = ((255, 243, 207), (255, 112, 134))
 SETTINGS_TILE = (173, 164, 212)
+# The phone's id for each tile: debug builds log "screen <id>" when its app opens.
+APP_IDS = {MAPS_TILE: "maps", MESSAGES_TILE: "messages", ESTATE_TILE: "estate", STASH_TILE: "stash",
+           CALENDAR_TILE[0]: "calendar", SETTINGS_TILE: "settings"}
 SURFACE = (51, 40, 68)
 LIO_UNREAD = (51, 37, 58)
 
@@ -175,21 +178,41 @@ def app_tile(colour, trim=None):
     return None
 
 
+def device_clock():
+    return int(adb("shell", "date", "+%s"))
+
+
+def screens_since(since):
+    """The screens the phone opened since a device time, from the debug build's log."""
+    log = adb("logcat", "-d", "-v", "epoch", "-s", "godot:I", check=False).decode(errors="replace")
+    return [m.group(2) for m in re.finditer(r"^\s*(\d+)\.\d+\s.*: screen (\w+)\s*$", log, re.M)
+            if int(m.group(1)) >= since]
+
+
 def open_app(colour, trim=None):
-    point = wait_for(lambda: app_tile(colour, trim), 45)
-    press_at(point)
-    time.sleep(1.2)
+    """Touch a home-screen tile until the phone logs that its app opened. Right
+    after a restart the launcher can show before it takes touches, and a frame
+    without the tile doesn't mean the app opened."""
+    target = APP_IDS[colour]
+    since = device_clock()
+    touches = 0
 
     def app_opened():
-        point = app_tile(colour, trim)
-        if point is None:
+        nonlocal touches
+        if target in screens_since(since):
             return True
-        # The software renderer can leave the launcher visible after a missed touch.
-        press_at(point)
-        time.sleep(1.2)
+        point = app_tile(colour, trim)
+        if point:
+            press_at(point)
+            touches += 1
+            time.sleep(1.2)
         return None
 
-    wait_for(app_opened, 30)
+    app_opened.__name__ = "opening " + target
+    wait_for(lambda: app_tile(colour, trim), 45)
+    wait_for(app_opened, 45)
+    if touches > 1:
+        print(f"Opening {target} took {touches} touches.")
 
 
 def map_pins(img):
