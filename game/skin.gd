@@ -1,22 +1,26 @@
 extends RefCounted
-## The phone uses the map's bitmap letters for headings and actions. Atkinson
-## Hyperlegible Next carries sentences and longer labels. Short pixel edges
-## on the controls share the same grid as the app and map art.
+## All text uses the map's bitmap letters, Miami Pixel, like the labels under
+## the app tiles. Short pixel edges on the controls share the same grid as the
+## app and map art.
 
 ## Fonts. PIXEL is crisp at 8, 16, 24 and 32; SMALL and HERO are the same
-## face kept under the names the screens already use.
-static var BODY: FontFile = _smooth(preload("res://assets/fonts/AtkinsonHyperlegibleNext.ttf"))
-static var BODY_MEDIUM: FontVariation = _medium(BODY)
+## face kept under the names the screens already use. BODY and BODY_MEDIUM
+## mark reading text: it draws in the same face at the reading size.
 static var PIXEL: FontFile = _pixel(preload("res://assets/fonts/miami_pixel.ttf"))
+static var BODY: FontVariation = _reading(PIXEL)
+static var BODY_MEDIUM: FontVariation = _reading(PIXEL)
 static var DISPLAY: FontFile = PIXEL
 static var SMALL: FontFile = PIXEL
 static var HERO: FontFile = PIXEL
 const SMALL_SIZE := 8
-const BODY_SIZE := 14
+## Reading text: 8, and 16 with Large text. Requests from 20 up are big text.
+const BODY_SIZE := 8
+const LARGE_BODY_SIZE := 16
 const TITLE_SIZE := 24
 const HERO_SIZE := 32
-## The reading face scales with Large text. Grid lettering keeps its sizes.
-const LARGE_TEXT := 1.2
+## Large text doubles reading text, the next size that stays pixel-sharp.
+## Grid lettering keeps its sizes.
+const LARGE_TEXT := 2.0
 static var text_scale := 1.0
 
 ## Palette.
@@ -92,28 +96,25 @@ static func _pixel(f: FontFile) -> FontFile:
 	return f
 
 
-static func _smooth(f: FontFile) -> FontFile:
-	f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
-	f.hinting = TextServer.HINTING_LIGHT
-	f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_AUTO
-	f.multichannel_signed_distance_field = false
-	f.generate_mipmaps = false
-	return f
+## A name for reading text that draws in the given pixel face.
+static func _reading(f: Font) -> FontVariation:
+	var reading := FontVariation.new()
+	reading.base_font = f
+	return reading
 
 
-static func _medium(font: Font) -> FontVariation:
-	var heavier := FontVariation.new()
-	heavier.base_font = font
-	heavier.variation_opentype = {"wght": 600}
-	return heavier
-
-
-## The 5 x 7 face uses integer font pixels. Reading sizes follow Large text.
+## The 5 x 7 face uses integer font pixels. Reading text is 8, or 16 with
+## Large text; a reading request from 20 up is big text at 16.
 static func face(requested: Font, size_px: int) -> Array:
 	if requested == PIXEL:
 		return [PIXEL, clampi(roundi(size_px / 8.0), 1, 4) * 8]
 	var body: Font = BODY_MEDIUM if requested == BODY_MEDIUM else BODY
-	return [body, roundi(clampi(size_px, 11, 16) * text_scale)]
+	return [body, LARGE_BODY_SIZE if size_px >= 20 or text_scale > 1.0 else BODY_SIZE]
+
+
+## The theme's default text size for the current Large text setting.
+static func default_size() -> int:
+	return LARGE_BODY_SIZE if text_scale > 1.0 else BODY_SIZE
 
 
 ## Sets Large text on or off and resizes every label and button already built
@@ -121,7 +122,7 @@ static func face(requested: Font, size_px: int) -> Array:
 static func set_text_scale(scale: float, root: Node, theme: Theme = null) -> void:
 	text_scale = scale
 	if theme:
-		theme.default_font_size = roundi(BODY_SIZE * scale)
+		theme.default_font_size = default_size()
 	_resize_text(root)
 
 
@@ -466,7 +467,7 @@ static func kicker(text: String, color: Color = CORAL, _size_px := 13) -> Label:
 ## and pop-up dialogs.
 static func dress(theme: Theme) -> void:
 	theme.default_font = BODY
-	theme.default_font_size = roundi(BODY_SIZE * text_scale)
+	theme.default_font_size = default_size()
 	var buttons := _button_looks(SURFACE, FRAME)
 	for state: String in buttons:
 		theme.set_stylebox(state, "Button", buttons[state])

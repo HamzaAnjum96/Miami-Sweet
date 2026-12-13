@@ -499,10 +499,13 @@ func _run() -> void:
 
 ## Every screen fits the width at each size, with or without Large text.
 func _check_widths(ui: Control, large: bool) -> void:
-	if large:
-		var body: Label = StreetStyle.label("Sample", 14)
-		check(body.get_theme_font_size("font_size") == roundi(14 * StreetStyle.LARGE_TEXT), "Large text makes body text bigger")
-		body.free()
+	var body: Label = StreetStyle.label("Sample", 14)
+	var reading := body.get_theme_font("font") as FontVariation
+	check(reading != null and reading.base_font == StreetStyle.PIXEL and ThemeDB.get_default_theme().default_font.base_font == StreetStyle.PIXEL,
+		"reading text and the default font use the pixel face")
+	check(body.get_theme_font_size("font_size") == (StreetStyle.LARGE_BODY_SIZE if large else StreetStyle.BODY_SIZE),
+		"reading text is 8, and Large text doubles it to 16")
+	body.free()
 	for dimensions: Vector2i in SIZES:
 		root.size = dimensions
 		ui.size = Vector2(dimensions)

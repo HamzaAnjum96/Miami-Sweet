@@ -158,6 +158,5 @@ func show_credits() -> void:
 	var licences := Engine.get_license_info()
 	for key in licences:
 		copy.text += "\n\n" + str(key) + "\n" + str(licences[key])
-	copy.text += "\n\n" + FileAccess.get_file_as_string("res://assets/fonts/AtkinsonHyperlegibleNext-OFL.txt")
 	credits.add_child(copy)
 	credits.popup_centered(extent)
