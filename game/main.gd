@@ -464,7 +464,8 @@ func _build_status(column: VBoxContainer) -> void:
 
 
 func _display_wallet(amount: int) -> void:
-	_status_wallet.text = Ledger.money(amount)
+	_status_wallet.text = Ledger.compact_money(amount)
+	_status_wallet.accessibility_name = "Cash balance " + Ledger.money(amount)
 	_fit_wallet()
 
 

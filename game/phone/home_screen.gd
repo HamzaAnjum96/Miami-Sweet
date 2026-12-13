@@ -14,6 +14,7 @@ var phone
 ## App id -> AppIcon.
 var icons: Dictionary = {}
 var cash_label: Label
+var cash_exact_label: Label
 var level_label: Label
 var rep_label: Label
 var rep_bar: Painted
@@ -57,7 +58,14 @@ func setup(p_phone) -> void:
 	rep_label = StreetStyle.label("", 8, StreetStyle.DIM, StreetStyle.PIXEL)
 	rep_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(rep_label)
-	widget.add_child(StreetStyle.kicker("CASH", StreetStyle.MUTED))
+	var cash_heading := StreetStyle.row(8)
+	cash_heading.add_child(StreetStyle.kicker("CASH", StreetStyle.MUTED))
+	cash_exact_label = StreetStyle.kicker("", StreetStyle.MUTED)
+	cash_exact_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cash_exact_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	cash_exact_label.hide()
+	cash_heading.add_child(cash_exact_label)
+	widget.add_child(cash_heading)
 	cash_label = StreetStyle.label("$0", 32, StreetStyle.MINT, StreetStyle.PIXEL)
 	cash_label.name = "Cash"
 	widget.add_child(cash_label)
@@ -148,7 +156,9 @@ func refresh(now: int) -> void:
 		_rep_share = 1.0
 		rep_label.text = "%d REP" % state.rep
 	rep_bar.queue_redraw()
-	cash_label.text = Ledger.money(state.cash)
+	cash_label.text = Ledger.compact_money(state.cash)
+	cash_exact_label.text = Ledger.money(state.cash)
+	cash_exact_label.visible = cash_label.text != cash_exact_label.text
 	_fit_cash()
 	update_step(now)
 	var ready := 0

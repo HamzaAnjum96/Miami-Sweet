@@ -59,6 +59,11 @@ func frames(n := 2) -> void:
 
 func _run() -> void:
 	EventCalendar.shared().utc_offset = 0
+	for example: Array in [[999, "$999"], [1_000, "$1K"], [1_250, "$1.2K"], [999_999, "$999.9K"],
+			[1_000_000, "$1M"], [1_250_000, "$1.2M"], [1_250_000_000, "$1.2B"],
+			[1_250_000_000_000, "$1.2T"], [-1_250_000, "-$1.2M"],
+			[-9_223_372_036_854_775_807 - 1, "-$9.2Qi"]]:
+		check(Ledger.compact_money(example[0]) == example[1], "compact cash formats " + str(example[0]))
 	var directory := "user://test-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
 	var folders: Array[String] = [directory, directory.path_join("v1"), directory.path_join("bad"), directory.path_join("ui")]
 	for folder in folders:
@@ -115,6 +120,8 @@ func _run() -> void:
 	ui.set_setting("reduce_motion", true)
 	await frames()
 	check(ui.current == "home" and ui.home.icons.size() == 6, "the phone opens on the home screen with six apps")
+	check(ui.home.cash_label.text == "$0" and not ui.home.cash_exact_label.is_visible_in_tree(),
+		"a small balance needs only the main cash figure")
 	check(not ui.wallpaper.is_processing(), "Reduce motion stills the wallpaper")
 	ui.set_setting("reduce_motion", false)
 	check(ui.wallpaper.is_processing(), "the wallpaper animates on the launcher")
@@ -613,8 +620,13 @@ func _check_ticket(ui: Control, now: int) -> void:
 			"two collect taps pay the saved late-game sale once")
 	ui.go_home()
 	await frames(3)
-	check(ui.home.cash_label.text == Ledger.money(ui.state.cash) and overflow(ui, 320.0).is_empty(),
-		"the compact launcher keeps the full late-game balance in view")
+	var wallet := ui.find_child("Wallet", true, false) as Label
+	var full_balance := Ledger.money(ui.state.cash)
+	check(ui.home.cash_label.text == "$12.3B" and ui.home.cash_exact_label.text == full_balance
+		and ui.home.cash_exact_label.is_visible_in_tree() and overflow(ui, 320.0).is_empty(),
+		"the compact launcher shows both the short and full late-game balance")
+	check(wallet != null and wallet.text == "$12.3B" and wallet.accessibility_name.ends_with(full_balance),
+		"the status bar shows the compact balance with the full amount for assistive technology")
 	ui.set_setting("large_text", false)
 
 
