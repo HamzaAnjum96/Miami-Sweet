@@ -25,11 +25,11 @@ Time-limited events run from the clock, so they need no server: a bake sale ever
 
 ## Android
 
-The **Android playable** pull-request workflow exports a signed **debug APK** for arm64 and x86_64. Open the workflow run and download **Miami-Sweet-Android**. Extract the APK and install it on your Android test device. The same workflow installs that APK on an API 35 emulator, opens Maps from the home screen, plays the tutorial using touch events, starts a paid pickup, stops the app, reopens it and collects, taps a map pin to start a sale, drags the map, and uses Back to return to the home screen. Phone screenshots are a separate run artifact.
+The **Android playable** workflow runs on pull requests into `main`, or on demand from the Actions tab, and exports a signed **debug APK** for arm64 and x86_64. Open the workflow run and download **Miami-Sweet-Android**. Extract the APK and install it on your Android test device. The same workflow installs that APK on an API 35 emulator, opens Maps from the home screen, plays the tutorial using touch events, starts a paid pickup, stops the app, reopens it and collects, taps a map pin to start a sale, drags the map, and uses Back to return to the home screen. Phone screenshots are a separate run artifact.
 
-The debug signing key is generated for each run. For testing updates that retain local progress, use a consistent local debug keystore. The game saves on the device. Removing the app may remove the save.
+The game saves on the device, and removing the app removes the save, so every APK is built to install over the last one. The workflow signs it with the project's key, a base64 PKCS12 file with the alias `miamisweet`. The key and its password are kept in the `ANDROID_SIGNING_KEY` and `ANDROID_SIGNING_PASSWORD` repository secrets. The workflow then checks the certificate's SHA-256 digest. The version code is the workflow's run number, so it rises with every build. Without both secrets, as on a fork, the workflow signs with a one-off key and warns that the APK can't install over an earlier one. Neither the key nor its password ever goes in the repository.
 
-To export locally, install the matching Godot Android templates, configure OpenJDK 17 and the Android SDK in Godot, and prepare a debug keystore. From the project directory run:
+To export locally, install the matching Godot Android templates and configure OpenJDK 17 and the Android SDK in Godot. To install over a phone's copy, sign with the project's key. Set `GODOT_ANDROID_KEYSTORE_DEBUG_PATH` to the key file, `GODOT_ANDROID_KEYSTORE_DEBUG_USER=miamisweet` and `GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD` to its password. Then raise `version/code` in `export_presets.cfg` above the installed build's. From the project directory run:
 
 ```sh
 mkdir -p build

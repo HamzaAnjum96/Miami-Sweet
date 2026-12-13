@@ -46,17 +46,47 @@ jobs:
           godot --headless --script res://tests/mission_loop.gd
           godot --headless --script res://tests/live_ops.gd
       - name: Export and verify debug APK
+        env:
+          # The project's signing key, a base64 PKCS12 file, and its password are
+          # repository secrets. Every APK signed with the key installs over the
+          # last one and keeps the player's save. The certificate digest isn't
+          # secret: every APK carries it.
+          SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
+          SIGNING_PASSWORD: ${{ secrets.ANDROID_SIGNING_PASSWORD }}
+          SIGNING_DIGEST: 9569405d5ca30f3b561d4e83cd9fcc7426970a65ece258c8c04b5fcf90ef358d
         run: |
           set -euo pipefail
           sdkmanager "platform-tools" "build-tools;36.0.0" "platforms;android-36"
           mkdir -p build "$HOME/.android"
-          store="$RUNNER_TEMP/miami-debug.keystore"
-          keytool -genkeypair -keystore "$store" -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 3650
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          # Android won't install an APK over a higher version code, so each
+          # build counts up with this workflow's run number.
+          sed -i -e "s|^version/code=.*|version/code=$GITHUB_RUN_NUMBER|" \
+            -e "s|^version/name=\"\(.*\)\"|version/name=\"\1 ($GITHUB_RUN_NUMBER)\"|" export_presets.cfg
+          store="$RUNNER_TEMP/miami-sweet.p12"
+          project_key=$([ -n "$SIGNING_KEY" ] && [ -n "$SIGNING_PASSWORD" ] && echo yes || echo no)
+          if [ "$project_key" = yes ]; then
+            printf '%s' "$SIGNING_KEY" | tr -d '[:space:]' | base64 -d > "$store"
+            export GODOT_ANDROID_KEYSTORE_DEBUG_USER=miamisweet
+            export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="$SIGNING_PASSWORD"
+          else
+            echo "::warning::The ANDROID_SIGNING_KEY and ANDROID_SIGNING_PASSWORD secrets aren't both set, so this APK has a one-off key and can't install over an earlier one."
+            keytool -genkeypair -keystore "$store" -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 3650
+            export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
+            export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
+          fi
           export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$store"
-          export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
-          export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
           godot --headless --export-debug Android build/Miami-Sweet.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose build/Miami-Sweet.apk
+          rm -f "$store"
+          "$tools/apksigner" verify --verbose build/Miami-Sweet.apk
+          certs=$("$tools/apksigner" verify --print-certs build/Miami-Sweet.apk)
+          echo "$certs"
+          if [ "$project_key" = yes ] && ! grep -q "SHA-256 digest: $SIGNING_DIGEST" <<< "$certs"; then
+            echo "::error::This APK isn't signed with the project's key, so it can't install over an earlier one."
+            exit 1
+          fi
+          badging=$("$tools/aapt2" dump badging build/Miami-Sweet.apk)
+          echo "${badging%%$'\n'*}"
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
