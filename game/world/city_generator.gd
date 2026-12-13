@@ -56,7 +56,7 @@ static func bake(city: CityData, seed_value := 1) -> Dictionary:
 		"boats": _boats(city, land, rng), "hatch": hatch}
 
 
-## The pixel map only needs the clipped land for district names and locks.
+## The map only needs the clipped land for district names and locks.
 ## Avoid generating the vector buildings, props and individual street blocks.
 static func district_areas(city: CityData, land: Array = []) -> Array:
 	if land.is_empty():

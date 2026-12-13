@@ -1,5 +1,5 @@
 extends SceneTree
-## Writes the city's outline to build/city.json for tools/pixel_map.py.
+## Writes the city's outline to build/city.json for the map bakers.
 ##   godot --headless --script res://tools/export_city.gd
 ## Pass an absolute output path after -- to export outside the project.
 
@@ -29,9 +29,9 @@ func _initialize() -> void:
 		"districts": city.districts.map(func(d: DistrictDef) -> Dictionary:
 			return {"id": d.id, "title": d.title, "outline": _points(d.outline), "unlock": d.unlock_level}),
 		"causeways": city.causeways.map(func(c: CausewayDef) -> Dictionary:
-			return {"id": c.id, "title": c.title, "path": _points(c.path), "unlock": c.unlock_level}),
+			return {"id": c.id, "title": c.title, "path": _points(c.path), "unlock": c.unlock_level, "requires_car": c.requires_car}),
 		"places": city.places.map(func(p: PlaceDef) -> Dictionary:
-			return {"id": p.id, "district": p.district, "position": [p.position.x, p.position.y], "icon": p.icon}),
+			return {"id": p.id, "title": p.title, "district": p.district, "position": [p.position.x, p.position.y], "icon": p.icon}),
 	}
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output.get_base_dir()))
 	var file := FileAccess.open(output, FileAccess.WRITE)

@@ -1,0 +1,228 @@
+extends SceneTree
+## godot --headless --script res://tests/map_camera.gd
+
+const Board = preload("res://game/map_board.gd")
+## Zooms to try the map at, between the furthest and the closest.
+const ZOOMS := [0.25, 0.33, 0.45, 0.5, 0.71, 1.0, 1.4, 2.0]
+var camera := MapCamera.new()
+var tapped := ""
+var checks := 0
+var failed := 0
+
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+
+func check(ok: bool, message: String) -> void:
+	checks += 1
+	if not ok:
+		failed += 1
+		printerr("FAIL: " + message)
+
+
+func touch(index: int, down: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.pressed = down
+	camera.handle(event)
+
+
+func _run() -> void:
+	root.add_child(camera)
+	camera.view_size = Vector2(359, 589)
+	camera.zoom_level = 1.0
+	camera.center = Vector2(3000.25, 1700.8)
+	var point := Vector2(2950, 1650)
+	var screen := camera.to_screen(point)
+	check(camera.zoom_level == 1.0 and screen == screen.round(), "base zoom and whole pixel offset")
+	check(screen == camera.transform * point and camera.to_view(screen) == point, "pins align with the city")
+	var ground := Vector2(450, 900)
+	check(camera.screen_to_map(camera.map_to_screen(ground)).distance_to(ground) < 0.001, "map units round trip")
+	check(camera.map_to_screen(ground + Vector2(1, 0)) - camera.map_to_screen(ground) == Vector2(2, 1)
+		and camera.map_to_screen(ground + Vector2(0, 1)) - camera.map_to_screen(ground) == Vector2(-2, 1),
+		"east runs right and down the screen, south runs left and down")
+
+	var drag := InputEventScreenDrag.new()
+	drag.relative = Vector2(15, 20)
+	drag.velocity = Vector2(300, 400)
+	touch(0, true)
+	var start := camera.center
+	camera.handle(drag)
+	check(camera.center == start - drag.relative, "one finger drags")
+	touch(0, false)
+	camera._process(0.04)
+	check(camera.center.x < start.x - 15, "inertia on release")
+
+	camera.zoom_level = 0.5
+	touch(0, true)
+	touch(1, true)
+	start = camera.center
+	camera.handle(drag)
+	check(camera.center == start, "second finger suppresses drag")
+	var pinch := InputEventMagnifyGesture.new()
+	pinch.position = Vector2(103, 232)
+	pinch.factor = 1.1
+	var anchor := camera.to_view(pinch.position)
+	for i in 4:
+		camera.handle(pinch)
+	check(is_equal_approx(camera.zoom_level, 0.5 * pow(1.1, 4)), "pinch samples zoom smoothly, not in steps")
+	check(camera.to_screen(anchor).distance_to(pinch.position) < 0.8, "pinch anchored")
+	pinch.position += Vector2(12, -7)
+	camera.handle(pinch)
+	check(camera.to_screen(anchor).distance_to(pinch.position) < 0.8, "the map follows the fingers while pinching")
+	pinch.factor = 1.4
+	for i in 5:
+		camera.handle(pinch)
+	check(camera.zoom_level == 2.0, "pinching stops at the closest zoom")
+	pinch.factor = 0.7
+	camera.handle(pinch)
+	check(is_equal_approx(camera.zoom_level, 1.4), "pinching in reverse zooms out")
+	touch(1, false)
+	touch(0, false)
+
+	var wheel := InputEventMouseButton.new()
+	wheel.position = Vector2(164, 190)
+	wheel.pressed = true
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	camera.focus(camera.projection * Vector2(600, 1300))
+	anchor = camera.to_view(wheel.position)
+	var before := camera.zoom_level
+	camera.handle(wheel)
+	await process_frame
+	await process_frame
+	check(camera.to_screen(anchor).distance_to(wheel.position) < 0.8, "wheel interrupts glide and holds anchor")
+	check(camera.zoom_level < before and camera.zoom_level > before / MapCamera.NOTCH, "a wheel notch eases out")
+	await create_timer(MapCamera.NOTCH_SECONDS + 0.1).timeout
+	check(is_equal_approx(camera.zoom_level, before / MapCamera.NOTCH), "and settles one notch out")
+	for i in 8:
+		camera.handle(wheel)
+	await create_timer(MapCamera.NOTCH_SECONDS + 0.1).timeout
+	check(camera.zoom_level == 0.25, "wheel stops at overview")
+
+	# The south-west corner of the city, still clear of a tall or short sheet.
+	for inset in [260, 70]:
+		camera.inset_bottom = inset
+		var pin := camera.projection * Vector2(60, 1826)
+		camera.snap_to(pin + Vector2(0, inset * 0.5 / camera.zoom_level))
+		var at := camera.to_screen(pin)
+		check(at.x >= 44 and at.y + 38 <= camera.view_size.y - inset, "edge pin clears sheet %d" % inset)
+		check(camera.to_view(at) == pin, "overview round trip %d" % inset)
+	camera.inset_bottom = 0
+	camera.snap_to(camera.projection * Vector2(-900, -900))
+	var middle := camera.screen_to_map(camera.view_size * 0.5)
+	check(middle.x > -MapCamera.MARGIN - 1 and middle.y > -MapCamera.MARGIN - 1, "the middle of the view stays over the city")
+
+	camera.zoom_level = 1.0
+	camera.focus(point)
+	camera.reduce_motion = true
+	check(camera.center == point, "enabling reduced motion finishes focus")
+	camera.focus(start)
+	check(camera.center == start, "subsequent focus is instant")
+	touch(0, true)
+	camera.handle(drag)
+	touch(0, false)
+	var release := camera.center
+	camera._process(0.1)
+	check(release != start and camera.center == release, "reduced motion allows drag without inertia")
+	check_light()
+	await check_map()
+	print("map_camera: %d checks, %d failures" % [checks, failed])
+	quit(1 if failed else 0)
+
+
+## The light follows the baker's keyframes, and the overviews blend by the hour.
+func check_light() -> void:
+	var light := IsoLight.new(IsoCityView.manifest().LK)
+	var noon := light.params(12.5)
+	var night := light.params(23.0)
+	check(noon.sun_i > 0.9 and noon.lamp == 0.0 and noon.sun_w == Vector3(1, 0, 0) and noon.clouds == 1.0,
+		"noon: high sun, clouds, no street lights")
+	check(night.sun_i == 0.0 and night.lamp == 1.0 and night.clouds == 0.0, "night: no sun, street lights on")
+	check(IsoLight.key_weights(12.5) == Vector4(1, 0, 0, 0) and IsoLight.key_weights(2.0) == Vector4(0, 0, 0, 1),
+		"the overview shows the day picture at noon and the night one at two")
+	var dusk := IsoLight.key_weights(18.6)
+	check(is_equal_approx(dusk.x + dusk.y + dusk.z + dusk.w, 1.0) and dusk.y > 0.0 and dusk.z > 0.0,
+		"between golden hour and dusk the overview blends both")
+
+
+## Exercise actual button hit testing. Zoomed out some 56 × 48 targets
+## overlap, so a direct press on a glyph must always reach that exact pin.
+func check_map() -> void:
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	root.size = Vector2i(320, 568)
+	var board := Board.new()
+	board.size = Vector2(320, 518)
+	root.add_child(board)
+	board.view.sync_loading = true
+	board.inset_bottom = 251
+	board.view.reduce_motion = true
+	board.place_pressed.connect(func(id: String) -> void: tapped = id)
+	var states := {}
+	for p in board.city.places:
+		states[p.id] = JobBoard.Status.AVAILABLE
+	board.show_state(states, {}, "", 10)
+	await process_frame
+	check(board.camera.zoom_level == 0.5, "the map opens at half zoom")
+	check(board.view.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST, "the map keeps native pixel edges")
+	var clock := board.view.clock
+	await process_frame
+	await process_frame
+	check(board.view.clock == clock, "reduced motion stills the flicker, clouds and water")
+	var places: Dictionary = IsoCityView.manifest().places
+	check(places.size() == board.city.places.size(), "every place has a building in the baked city")
+	for zoom in ZOOMS:
+		board.camera.zoom_level = zoom
+		check(board.view.lod == (0 if zoom > IsoCityView.NEAR_FROM else 1), "the right pictures are drawn at %s" % zoom)
+		for id: String in board.markers:
+			board.show_state(states, {}, id, 10)
+			board.focus(id, true)
+			var pin: PinButton = board.markers[id]
+			var anchor := pin.position + PinButton.ANCHOR
+			var roof := IsoCityView.anchor(pin.place, zoom)
+			check(board.is_visible_on_map(id) and anchor.distance_to(board.camera.to_screen(roof)) < 0.8,
+				"%s is on its roof and clear of the sheet at %s" % [id, zoom])
+			check(pin.tag_side != 0, "%s keeps its selected label at %s" % [id, zoom])
+			if zoom >= 0.5:
+				check(board.view.has_chunk(0, Vector2i((roof / IsoCityView.CHUNK).floor())),
+					"the chunk under %s is loaded at %s" % [id, zoom])
+				check(board.view._near_mat.get_shader_parameter("focus") == IsoCityView.place_index(id),
+					"%s's building is outlined" % id)
+			tapped = ""
+			for down in [true, false]:
+				var event := InputEventMouseButton.new()
+				event.button_index = MOUSE_BUTTON_LEFT
+				event.position = anchor
+				event.pressed = down
+				root.push_input(event, true)
+			check(tapped == id, "tapping %s at %s opened %s" % [id, zoom, tapped])
+	check(board.view._tex[0].size() <= IsoCityView.KEEP[0], "close-up chunks stay within their budget")
+	board.camera.zoom_level = 0.45
+	check(is_equal_approx(board.view.near_alpha, 0.5) and board.view._near_mat.get_shader_parameter("fade") == board.view.near_alpha,
+		"between the overviews and the lit chunks, the chunks are half faded")
+	# Cars and boats are drawn from 1/2x in, into a picture that follows the view.
+	check(board.view.traffic.lanes.size() > 40 and board.view.traffic.boats.size() >= 4, "the roads have traffic and the bay has boats")
+	board.camera.zoom_level = 1.0
+	board.view._process(0.0)
+	check(board.view._dyn_vp.render_target_update_mode == SubViewport.UPDATE_ALWAYS
+		and board.view._near_mat.get_shader_parameter("dyn_on")
+		and Vector2(board.view._dyn_vp.size) >= board.camera.view_size, "cars and boats are drawn close up")
+	board.camera.zoom_level = 0.25
+	board.view._process(0.0)
+	check(board.view._dyn_vp.render_target_update_mode == SubViewport.UPDATE_DISABLED
+		and not board.view._near_mat.get_shader_parameter("dyn_on"), "and not at the overview")
+	# Neighbourhoods above the player's level are veiled; the first ones are not.
+	board.show_state(states, {}, "", 1)
+	var locked: int = board.view._near_mat.get_shader_parameter("locked")
+	var downtown := -1
+	var overtown := -1
+	for i in board.city.districts.size():
+		if board.city.districts[i].id == "downtown":
+			downtown = i
+		elif board.city.districts[i].id == "overtown":
+			overtown = i
+	check((locked & (1 << downtown)) == 0 and (locked & (1 << overtown)) != 0, "Overtown is veiled at level 1, Downtown is not")
+	board.view.local_hour = 22.5
+	check(board.view._near_mat.get_shader_parameter("lamp") == 1.0 and board.view._lamp == 1.0, "street lights come on at night")
+	board.queue_free()
+	await process_frame

@@ -37,19 +37,29 @@ godot --headless --editor --import
 godot --headless --export-debug Android build/Miami-Sweet.apk
 ```
 
-## Rebuilding the pixel map
+## Rebuilding the map
 
-The game reads the full map, overview and water mask from `assets/map/`. To regenerate them after editing city data, use Godot 4.7.2 and Python 3 with NumPy and Pillow. Run the following from the project root.
+The map is an isometric picture of the city, baked from the city data in `data/city/miami.tres` into `assets/iso/`. Every building, prop and road is drawn by one ray caster (`tools/iso/`), so gameplay buildings and set dressing look the same. The baker writes:
+
+- `l0/`: 256 px chunks of the picture. Each holds four layers (colour, lights, sun and height) that the map's shader lights by the local time.
+- `l1/` and `l2/`: the picture at a half and a quarter of the size, lit at four times of day, for zoomed-out views.
+- `districts.png`: which neighbourhood each part of the ground belongs to, for the veil over locked neighbourhoods.
+- `iso.json`: sizes, the chunk lists, each place's building and the light keyframes.
+
+To rebake after editing the city data or the baker, use Godot 4.7.2 and Node 22. Run the following from the project root. The bake takes about half a minute.
 
 ```sh
 godot --headless --editor --import
 godot --headless --script res://tools/export_city.gd
-python3 tools/pixel_map.py
+node tools/iso/bake.js --out assets/iso
 godot --headless --editor --import
-godot --headless --script res://tests/pixel_camera.gd
+node tools/iso/check.js
+godot --headless --script res://tests/map_camera.gd
 ```
 
-With a display, run `godot --rendering-driver opengl3 --script res://tools/map_preview.gd` for the city and all four zoom levels. Compare pins and labels against streets after every map edit.
+To look at one part of the city without writing assets, run `node tools/iso/bake.js --region x,y,w,h --hour 19.3 --preview out.png`.
+
+With a display, run `godot --rendering-driver opengl3 --script res://tools/map_preview.gd` to render the city from the overview to 2x, by day and by night. Compare pins and labels against buildings and streets after every map edit.
 
 ## Project structure
 
@@ -62,10 +72,10 @@ With a display, run `godot --rendering-driver opengl3 --script res://tools/map_p
 | `game/jobs/` | The job system: an abstract `Job` with one subclass per kind (meeting, pickup, sale, steal, attack, den work, buy), plus `Requirement` gates and `AssetDef` tools. |
 | `game/inventory/` | `ItemDef` and `PerkDef` data types, `Inventory` (blocks, stack limits, reservations, perk and den bonuses) and `InventoryGrid`, which draws the grid. |
 | `game/core/` | `GameState` (save version 2 and the version 1 migration), `SaveStore` (two checksummed slots), `JobRunner`, `JobBoard`, `Catalog`, `Ledger` and the `GameEvents` signals. |
-| `game/world/` | `PixelCityView` draws the city, water, boats and locked districts. `CityGenerator` clips district outlines to land. `MapCamera` keeps pins and labels aligned to the zoom grid. |
+| `game/world/` | `IsoCityView` streams the baked chunks, lights them by the clock (`iso_city.gdshader`, with `IsoLight`) and veils locked neighbourhoods. `MapCamera` zooms smoothly (pinch and wheel), projects city data into the picture and keeps pins and labels on whole pixels. `CityGenerator` clips district outlines to land. |
 | `game/events/`, `game/messages/` | `EventDef` and `EventCalendar` for time-limited events; `ContactDef`, `MessageDef` and `Messenger` for texts. |
 | `data/` | Jobs, gates, tools, items, perks, contacts, texts and events as `.tres` files, and `city/miami.tres`, the hand-placed outline of the city. |
-| `tools/` | `starter_content.gd` and `miami_city.gd` rewrite the data files; `map_preview.gd` and `phone_preview.gd` render previews to `build/previews/`. |
+| `tools/` | `starter_content.gd` and `miami_city.gd` rewrite the data files; `iso/` bakes the map; `map_preview.gd` and `phone_preview.gd` render previews to `build/previews/`. |
 
 Every job pays rep, and the level comes from rep (`GameState.LEVELS`). Starting a job pays its cost and saves a contract with an absolute due time and the deal as quoted, so later balance changes never alter it. Street jobs also save the seed that decides their outcome. Collecting pays the contract and removes it in a single saved revision, so it pays exactly once. Changing the device clock can change when a local timer becomes ready.
 
@@ -89,4 +99,4 @@ The next mission design adds delivery choices, inventory-based setup and decisio
 
 ## Credits
 
-The phone pairs pixel-art pictures with sharp text. Screens are laid out about 360 units wide and scaled by a whole number on each phone (2x at 720 px wide, 3x at 1080, 4x at 1440), so pixel art stays square and text is drawn at full resolution. Pictures are drawn at 2 units per art pixel: `tools/pixel_scenes.py` draws the home wallpaper (with Halloween, winter holiday and Fourth of July versions and swaying palms), the app tiles (pixel data in `tools/app_icons.py`), the contact portraits (`tools/portraits.py`) and a sunset scene for each property, and `tools/pixel_art.py` draws the small icons. The map is hand-tiled pixel art: `tools/pixel_map.py` lays out hand-drawn tiles and sprites (water, shore, streets, bridges, a building set for each kind of neighbourhood, parks, beaches, the port, boats) on the real geography from `data/city/miami.tres`, and writes `assets/map/`. Run `godot --headless --script res://tools/export_city.gd` first. Titles use Barlow Condensed and body text DM Sans, both under the SIL Open Font License (notices in `assets/fonts/`). Numbers and small labels use Miami Pixel, a 5 x 7 pixel font drawn for the game by `tools/pixel_font.py`. Place, street and water names are real Miami geography; every business and person is invented. Godot uses the MIT licence. The in-game credits include its licence and bundled third-party notices.
+The phone pairs pixel-art pictures with sharp text. Screens are laid out about 360 units wide and scaled by a whole number on each phone (2x at 720 px wide, 3x at 1080, 4x at 1440), so pixel art stays square and text is drawn at full resolution. Pictures are drawn at 2 units per art pixel: `tools/pixel_scenes.py` draws the home wallpaper (with Halloween, winter holiday and Fourth of July versions and swaying palms), the app tiles (pixel data in `tools/app_icons.py`), the contact portraits (`tools/portraits.py`) and a sunset scene for each property, and `tools/pixel_art.py` draws the small icons. The map is an isometric pixel city: `tools/iso/` lays out a building set for each kind of neighbourhood (towers, deco hotels, Little Havana shops and houses, warehouses, villas, the port and the airport), streets, parks, beaches and a building for every place on the real geography from `data/city/miami.tres`, and bakes it into `assets/iso/` (see Rebuilding the map). Titles use Barlow Condensed and body text DM Sans, both under the SIL Open Font License (notices in `assets/fonts/`). Numbers and small labels use Miami Pixel, a 5 x 7 pixel font drawn for the game by `tools/pixel_font.py`. Place, street and water names are real Miami geography; every business and person is invented. Godot uses the MIT licence. The in-game credits include its licence and bundled third-party notices.

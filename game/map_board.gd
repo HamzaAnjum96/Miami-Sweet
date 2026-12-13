@@ -1,15 +1,15 @@
 extends Control
-## The Maps app's map: the tiled pixel city moved and zoomed by a MapCamera, names
-## drawn by MapLabels, a PinButton for every place with something to show,
-## and arrows at the edge for jobs that are off screen. Drag to pan, pinch to
-## zoom, tap a pin to open its jobs. When the camera crosses into another
-## neighbourhood, its name fades in at the top.
+## The Maps app's map: the isometric city moved and zoomed by a MapCamera,
+## names drawn by MapLabels, a PinButton on the roof of every place with
+## something to show, and arrows at the edge for jobs that are off screen. Drag
+## to pan, pinch to zoom, tap a pin to open its jobs. When the camera crosses
+## into another neighbourhood, its name fades in at the top.
 
 signal place_pressed(id: String)
 
 const StreetStyle = preload("res://game/skin.gd")
 const CITY: CityData = preload("res://data/city/miami.tres")
-## Downtown, where the first jobs are.
+## Downtown, where the first jobs are, in map units.
 const START := Vector2(360, 1080)
 const PAPER := Color("#fff5e9")
 const MUTED := Color("#c6bbd1")
@@ -17,7 +17,7 @@ const CORAL := Color("#ff9f89")
 
 var city: CityData = CITY
 var camera: MapCamera
-var view: PixelCityView
+var view: IsoCityView
 var labels: MapLabels
 ## Place id -> PinButton.
 var markers: Dictionary = {}
@@ -51,9 +51,11 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	camera = MapCamera.new()
 	camera.bounds = Rect2(Vector2.ZERO, city.size)
+	camera.projection = IsoCityView.projection()
 	add_child(camera)
-	view = PixelCityView.new()
+	view = IsoCityView.new()
 	view.city = city
+	view.camera = camera
 	camera.add_child(view)
 	labels = MapLabels.new()
 	labels.city = city
@@ -76,7 +78,7 @@ func _ready() -> void:
 	_build_callout()
 	camera.moved.connect(_place_pins)
 	resized.connect(_fit)
-	camera.center = START
+	camera.center = camera.projection * START
 	_fit()
 
 
@@ -94,6 +96,7 @@ func show_state(states: Dictionary, progress: Dictionary, selected: String, leve
 		view.level = level
 	labels.level = level
 	labels.related = related
+	view.focus_place = selected
 	for id: String in markers:
 		var pin: PinButton = markers[id]
 		pin.motion = not view.reduce_motion
@@ -108,7 +111,7 @@ func focus(id: String, instant := false) -> void:
 	var p := city.place(id)
 	if p == null:
 		return
-	var target := p.position + Vector2(0, inset_bottom * 0.5 / camera.zoom_level)
+	var target := IsoCityView.anchor(p, camera.zoom_level) + Vector2(0, inset_bottom * 0.5 / camera.zoom_level)
 	if instant or view.reduce_motion:
 		camera.snap_to(target)
 	else:
@@ -120,7 +123,7 @@ func is_visible_on_map(id: String) -> bool:
 	var pin: PinButton = markers.get(id)
 	if pin == null:
 		return false
-	var anchor := camera.to_screen(pin.place.position)
+	var anchor := camera.to_screen(IsoCityView.anchor(pin.place, camera.zoom_level)).round()
 	var rect := Rect2(anchor - PinButton.ANCHOR, pin.size)
 	return Rect2(Vector2.ZERO, size - Vector2(0, inset_bottom)).encloses(rect)
 
@@ -128,7 +131,6 @@ func is_visible_on_map(id: String) -> bool:
 func _fit() -> void:
 	if size.x <= 0.0 or size.y <= 0.0:
 		return
-	camera.min_zoom = MapCamera.STEPS[0]
 	camera.view_size = size
 	_callout.position = Vector2(0, 58)
 	_callout.size.x = size.x
@@ -146,14 +148,14 @@ func _place_pins() -> void:
 		var pin: PinButton = markers[id]
 		var arrow: EdgeArrow = arrows[id]
 		var status := int(_states.get(id, -1))
-		var anchor := camera.to_screen(pin.place.position)
+		var anchor := camera.to_screen(IsoCityView.anchor(pin.place, camera.zoom_level)).round()
 		var wants_arrow := pin.visible and (status == JobBoard.Status.READY or id == suggested)
 		var on_screen := inner.has_area() and inner.has_point(anchor)
 		if pin.visible:
 			pin.position = (anchor - PinButton.ANCHOR).round()
 			if on_screen:
 				obstacles.append(_mark(anchor))
-			if on_screen and (camera.zoom_level >= 1.0 or pin.chosen or wants_arrow):
+			if on_screen and (camera.zoom_level >= 0.5 or pin.chosen or wants_arrow):
 				if pin.chosen:
 					named.push_front(pin)
 				else:
@@ -242,7 +244,7 @@ func _build_callout() -> void:
 func _update_area() -> void:
 	if size.y <= 0.0:
 		return
-	var point := camera.to_world(Vector2(size.x * 0.5, (size.y - inset_bottom) * 0.5))
+	var point := camera.screen_to_map(Vector2(size.x * 0.5, (size.y - inset_bottom) * 0.5))
 	var found := ""
 	var sub := ""
 	for area: Array in view.areas:
