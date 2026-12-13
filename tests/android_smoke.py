@@ -228,7 +228,8 @@ def collect_ready(deal):
 
 def targets_button(img):
     for _, x1, y1, x2, y2 in colour_boxes(img, SURFACE):
-        if x1 > img.width * .55 and y2 < img.height * .15 and x2 - x1 > img.width * .17 and y2 - y1 > 50:
+        if (x1 > img.width * .55 and x2 > img.width * .9 and y2 < img.height * .18
+                and x2 - x1 > img.width * .17 and y2 - y1 > 50):
             return (x1 + x2) // 2, (y1 + y2) // 2
     return None
 
@@ -236,9 +237,11 @@ def targets_button(img):
 def save_targets_screen(name):
     adb("shell", "input", "keyevent", "4")
     open_app(STASH_TILE)
-    press_at(wait_for(lambda: targets_button(screenshot())))
+    point = wait_for(lambda: targets_button(screenshot()))
 
     def targets_open():
+        press_at(point)
+        time.sleep(1)
         img = screenshot()
         return img if targets_button(img) is None else None
 
@@ -252,8 +255,8 @@ def play_targets(folder):
     held = collect_ready(stock["contracts"][0])
     assert held["stock"]["baggie"] == 6 and held["flags"].get("target:sample_run")
     assert held["cash"] == stock["cash"] + 25 and not held["flags"].get("done:tut_sale"), held
-    save_targets_screen("08-targets-stockpile.png")
     print("Stock from Night Window and Tide Pier completed Stock the Shelves before the first sale.")
+    save_targets_screen("08-targets-stockpile.png")
 
     sales = install_fixture(folder / "cross-buyer")
     first, second = sales["contracts"]
@@ -273,8 +276,8 @@ def play_targets(folder):
     assert not finished["contracts"] and finished["cash"] == partial["cash"] + second["reward"]["cash"] + 75 + 100, finished
     assert all(finished["flags"].get("target:" + name) for name in ("across_bay", "hotel_round")), finished
     assert finished["target_progress"]["big_table"] == {"baggie": 11, "taffy": 5}, finished
-    save_targets_screen("09-targets-cross-buyer.png")
     print("Palm Arcade and Tide Pier advanced the same targets across a restart and paid both bonuses once.")
+    save_targets_screen("09-targets-cross-buyer.png")
 
 
 def main():
