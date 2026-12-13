@@ -42,8 +42,7 @@ func refresh(now: int) -> void:
 	cards.clear()
 	buy_buttons.clear()
 	_closing.clear()
-	_content.add_child(StreetStyle.wrap(StreetStyle.label("Dens to split bricks and stash more; garages to keep vehicles. Listings from Dina Reyes.",
-		13, StreetStyle.MUTED), text_width()))
+	_content.add_child(section("Listings from Dina Reyes"))
 	for job in listings():
 		var card := _card(job, now)
 		_content.add_child(card)
@@ -75,8 +74,8 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 	var content := StreetStyle.column(8)
 	var card := PanelContainer.new()
 	card.name = "Listing_" + job.id
-	card.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.PANEL, 8,
-		StreetStyle.CORAL if chosen else StreetStyle.LINE, 2))
+	card.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.PANEL, 14,
+		StreetStyle.CORAL if chosen else StreetStyle.LINE.lerp(StreetStyle.GOLD, 0.28), 2, 5, StreetStyle.INK))
 	card.add_child(StreetStyle.margin(content, 12, 12, 12, 12))
 	content.add_child(_art(asset, chosen))
 	var title_row := StreetStyle.row(8)
@@ -92,17 +91,33 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 	title_row.add_child(name_label)
 	title_row.add_child(price)
 	content.add_child(title_row)
-	content.add_child(StreetStyle.wrap(StreetStyle.label("%s  ·  %s" % [district.title if district else "",
-		place.title if place else ""], 13, StreetStyle.MUTED), width))
-	var features := PackedStringArray()
+	var location := PackedStringArray()
+	if district:
+		location.append(district.title)
+	if place and place.title != asset.title:
+		location.append(place.title)
+	if not location.is_empty():
+		content.add_child(StreetStyle.wrap(StreetStyle.label("  ·  ".join(location), 13, StreetStyle.MUTED), width))
+	var feature := ""
 	if asset.kind == AssetDef.Kind.DEN:
-		features.append("%d room%s for den work" % [asset.capacity, "" if asset.capacity == 1 else "s"])
+		feature = "%d room%s for den work" % [asset.capacity, "" if asset.capacity == 1 else "s"]
 	else:
-		features.append("%d bay%s for vehicles" % [asset.capacity, "" if asset.capacity == 1 else "s"])
+		feature = "%d bay%s for vehicles" % [asset.capacity, "" if asset.capacity == 1 else "s"]
 	if not asset.inventory_effect().is_empty():
-		features.append(asset.inventory_effect())
-	features.append("closing takes " + Ledger.duration(job.seconds))
-	content.add_child(StreetStyle.wrap(StreetStyle.label("  ·  ".join(features), 14, StreetStyle.PAPER), width))
+		feature += "  ·  " + asset.inventory_effect()
+	var facts := StreetStyle.column(5)
+	var kind_icon := "den" if asset.kind == AssetDef.Kind.DEN else "garage"
+	for fact in [[kind_icon, feature], ["clock", "Closing takes " + Ledger.duration(job.seconds)]]:
+		var line := StreetStyle.row(7)
+		line.add_child(StreetStyle.icon(fact[0], 16, StreetStyle.GOLD, 1))
+		var caption := StreetStyle.wrap(StreetStyle.label(fact[1], 13, StreetStyle.PAPER), width - 36.0)
+		caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(caption)
+		facts.add_child(line)
+	var spec := PanelContainer.new()
+	spec.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.WIDGET, 8, StreetStyle.LINE, 1))
+	spec.add_child(StreetStyle.margin(facts, 9, 7, 9, 7))
+	content.add_child(spec)
 
 	var deal := {}
 	for c in state.contracts:
@@ -132,7 +147,7 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 		var lock := job.lock(state)
 		var why := str(lock.reason) if not lock.is_empty() else job.blocked_reason(state)
 		if why.is_empty():
-			main = StreetStyle.button("Buy for " + StreetStyle.money(job.price), StreetStyle.CORAL, StreetStyle.INK, 16)
+			main = StreetStyle.button("Buy for " + StreetStyle.money(job.price), StreetStyle.GOLD, StreetStyle.INK, 16)
 			var id := job.id
 			main.pressed.connect(func() -> void:
 				var result: String = phone.start_job(id)
@@ -143,10 +158,11 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 			main.disabled = true
 	if main:
 		main.custom_minimum_size.y = 44
+		main.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		actions.add_child(main)
 		buy_buttons[job.id] = main
-	var on_map := StreetStyle.pill("Map", StreetStyle.PAPER, StreetStyle.PAPER, 13, true)
+	var on_map := StreetStyle.pill("Map", StreetStyle.MINT, StreetStyle.MINT, 13, true)
 	on_map.custom_minimum_size = Vector2(72, 44)
 	on_map.accessibility_name = "Show %s on the map" % asset.title
 	var place_id := job.place
@@ -159,17 +175,13 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 ## tag when Maps sent you here.
 func _art(asset: AssetDef, chosen: bool) -> Control:
 	var tex: Texture2D = asset.listing_art if asset.listing_art else preload("res://assets/pixel/property_stash_flat.png")
-	var art := StreetStyle.picture(tex, 100)
+	var art := StreetStyle.picture(tex, 122)
 	art.name = "Picture"
+	var kind := StreetStyle.badge("Den" if asset.kind == AssetDef.Kind.DEN else "Garage", StreetStyle.GOLD)
+	art.add_child(kind)
+	kind.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 7)
 	if chosen:
-		var tag := PanelContainer.new()
-		var look := StreetStyle.box(StreetStyle.CORAL, 0)
-		look.content_margin_left = 6
-		look.content_margin_right = 5
-		look.content_margin_top = 4
-		look.content_margin_bottom = 4
-		tag.add_theme_stylebox_override("panel", look)
-		tag.add_child(StreetStyle.label("FROM MAPS", 8, StreetStyle.INK, StreetStyle.PIXEL))
+		var tag := StreetStyle.badge("From Maps", StreetStyle.CORAL)
 		art.add_child(tag)
 		tag.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 		tag.grow_horizontal = Control.GROW_DIRECTION_BEGIN

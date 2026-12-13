@@ -21,7 +21,11 @@ PINK = (251, 125, 163)
 MAPS_TILE = (76, 214, 195)
 MESSAGES_TILE = (253, 119, 159)
 STASH_TILE = (180, 151, 244)
+ESTATE_TILE = (255, 189, 104)
+CALENDAR_TILE = ((255, 243, 207), (255, 112, 134))
+SETTINGS_TILE = (173, 164, 212)
 SURFACE = (51, 40, 68)
+LIO_UNREAD = (51, 37, 58)
 
 
 def adb(*args, check=True):
@@ -145,7 +149,7 @@ def locate_control(kind, colour=CORAL):
     return None
 
 
-def app_tile(colour):
+def app_tile(colour, trim=None):
     """The centre of a home-screen app tile whose fill is this colour: a
     roughly square region around the tile's picture, unlike text or a wide
     button. Tiles are 64 units, 128 px on the 2x emulator screen. A tile's
@@ -153,7 +157,10 @@ def app_tile(colour):
     tile are joined first."""
     img = screenshot()
     groups = []
-    for area, x1, y1, x2, y2 in sorted(colour_boxes(img, colour), reverse=True):
+    fills = colour_boxes(img, colour)
+    if trim:
+        fills += colour_boxes(img, trim)
+    for area, x1, y1, x2, y2 in sorted(fills, reverse=True):
         for g in groups:
             if x1 < g[3] + 24 and x2 > g[1] - 24 and y1 < g[4] + 24 and y2 > g[2] - 24:
                 g[0] += area
@@ -168,8 +175,8 @@ def app_tile(colour):
     return None
 
 
-def open_app(colour):
-    x, y = wait_for(lambda: app_tile(colour), 45)
+def open_app(colour, trim=None):
+    x, y = wait_for(lambda: app_tile(colour, trim), 45)
     adb("shell", "input", "tap", str(x), str(y))
     time.sleep(1.2)
 
@@ -228,8 +235,8 @@ def collect_ready(deal):
 
 def targets_button(img):
     for _, x1, y1, x2, y2 in colour_boxes(img, SURFACE):
-        if (x1 > img.width * .55 and x2 > img.width * .9 and y2 < img.height * .18
-                and x2 - x1 > img.width * .17 and y2 - y1 > 50):
+        if (x1 > img.width * .55 and x2 > img.width * .9 and y2 < img.height * .20
+                and x2 - x1 > img.width * .17 and y2 - y1 > 36):
             return (x1 + x2) // 2, (y1 + y2) // 2
     return None
 
@@ -237,7 +244,14 @@ def targets_button(img):
 def save_targets_screen(name):
     adb("shell", "input", "keyevent", "4")
     open_app(STASH_TILE)
-    point = wait_for(lambda: targets_button(screenshot()))
+
+    def stash_open():
+        img = screenshot()
+        point = targets_button(img)
+        return (img, point) if point else None
+
+    img, point = wait_for(stash_open)
+    img.save(SCREEN_DIR / name.replace("targets", "stash"))
 
     def targets_open():
         press_at(point)
@@ -246,6 +260,34 @@ def save_targets_screen(name):
         return img if targets_button(img) is None else None
 
     wait_for(targets_open).save(SCREEN_DIR / name)
+
+
+def save_thread():
+    # Lio is the starter contact. A successful tap marks his saved messages read.
+    def thread_open():
+        texts = [m for m in state().get("inbox", []) if m["contact"] == "lio"]
+        if texts and all(m["read"] for m in texts):
+            return True
+        img = screenshot()
+        rows = [b for b in colour_boxes(img, LIO_UNREAD)
+                if b[3] - b[1] > img.width * .72 and b[4] - b[2] > 70 and b[2] < img.height * .3]
+        if rows:
+            _, x1, y1, x2, y2 = min(rows, key=lambda row: row[2])
+            press_at(((x1 + x2) // 2, (y1 + y2) // 2))
+        return None
+
+    wait_for(thread_open, 30)
+    time.sleep(1)
+    screenshot().save(SCREEN_DIR / "07A-messages-thread.png")
+    adb("shell", "input", "keyevent", "4")
+
+
+def save_app(name, colour, trim=None):
+    open_app(colour, trim)
+    wait_for(lambda: app_tile(MAPS_TILE) is None)
+    screenshot().save(SCREEN_DIR / name)
+    adb("shell", "input", "keyevent", "4")
+    wait_for(lambda: app_tile(MAPS_TILE), 20)
 
 
 def play_targets(folder):
@@ -363,8 +405,12 @@ def main():
     open_app(MESSAGES_TILE)
     time.sleep(1)
     screenshot().save(SCREEN_DIR / "07-messages.png")
+    save_thread()
     adb("shell", "input", "keyevent", "4")
     wait_for(lambda: app_tile(MAPS_TILE), 20)
+    save_app("10-estate.png", ESTATE_TILE)
+    save_app("11-calendar.png", *CALENDAR_TILE)
+    save_app("12-settings.png", SETTINGS_TILE)
     print("Android API", adb("shell", "getprop", "ro.build.version.sdk").decode().strip(),
           "passed the home screen, the starter offers, a paid pickup across process death, a pin tap,",
           "the offer drawer, the sale ticket, a map drag and Back to the home screen.")

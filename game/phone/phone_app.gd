@@ -5,14 +5,19 @@ extends Control
 ## once a second while it's on screen.
 
 const StreetStyle = preload("res://game/skin.gd")
+const APP_TINT := {"messages": StreetStyle.PINK, "estate": StreetStyle.GOLD, "stash": StreetStyle.VIOLET,
+	"calendar": StreetStyle.CORAL, "settings": StreetStyle.MINT}
 
 ## The phone shell (game/main.gd).
 var phone
 var app_id := ""
 var title := ""
+var accent := StreetStyle.VIOLET
 var header: HBoxContainer
 var back_button: Button
 var title_label: Label
+var subtitle_label: Label
+var app_mark: Painted
 ## Everything under the header.
 var body := VBoxContainer.new()
 
@@ -21,9 +26,11 @@ func setup(p_phone, id: String, p_title: String) -> void:
 	phone = p_phone
 	app_id = id
 	title = p_title
+	accent = APP_TINT.get(id, StreetStyle.VIOLET)
 	name = id.capitalize() + "App"
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var background := ColorRect.new()
-	background.color = StreetStyle.NIGHT
+	background.color = Color(StreetStyle.WIDGET, 0.86) if wants_header() else StreetStyle.NIGHT
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -32,11 +39,15 @@ func setup(p_phone, id: String, p_title: String) -> void:
 	add_child(column)
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if wants_header():
-		header = StreetStyle.row(10)
-		column.add_child(StreetStyle.margin(header, 8, 6, 14, 8))
-		back_button = StreetStyle.button("", StreetStyle.INK, StreetStyle.PAPER)
+		header = StreetStyle.row(9)
+		var title_bar := PanelContainer.new()
+		title_bar.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.PANEL, 14, StreetStyle.LINE.lerp(accent, 0.28),
+			2, 4, StreetStyle.INK))
+		title_bar.add_child(StreetStyle.margin(header, 7, 6, 9, 9))
+		column.add_child(StreetStyle.margin(title_bar, 10, 5, 10, 9))
+		back_button = StreetStyle.button("", StreetStyle.SURFACE, StreetStyle.PAPER)
 		back_button.name = "Back"
-		back_button.custom_minimum_size = Vector2(48, 44)
+		back_button.custom_minimum_size = Vector2(44, 44)
 		var chevron := Painted.new(func(ci: Control) -> void:
 			var c := (ci.size * 0.5).floor() + Vector2(0, -2 if not back_button.is_pressed() else 2)
 			for k in 7:
@@ -48,10 +59,22 @@ func setup(p_phone, id: String, p_title: String) -> void:
 		back_button.button_down.connect(chevron.queue_redraw)
 		back_button.button_up.connect(chevron.queue_redraw)
 		header.add_child(back_button)
-		title_label = StreetStyle.label(p_title, 22, StreetStyle.PAPER, StreetStyle.DISPLAY)
-		title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		header.add_child(title_label)
+		var art: Texture2D = StreetStyle.APP_TILES[id]
+		app_mark = Painted.new(func(ci: Control) -> void:
+			ci.draw_texture(art, ((ci.size - art.get_size()) * 0.5).floor()), art.get_size())
+		app_mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		header.add_child(app_mark)
+		var heading := StreetStyle.column(0)
+		heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		heading.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		title_label = StreetStyle.label(p_title, 25, StreetStyle.PAPER, StreetStyle.DISPLAY)
+		title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		heading.add_child(title_label)
+		subtitle_label = StreetStyle.kicker("", accent)
+		subtitle_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		subtitle_label.hide()
+		heading.add_child(subtitle_label)
+		header.add_child(heading)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 0)
 	column.add_child(body)
@@ -112,6 +135,21 @@ func text_width(padding := 32.0) -> float:
 
 func panel(content: Control, fill: Color = StreetStyle.PANEL, border: Color = StreetStyle.LINE) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", StreetStyle.box(fill, 8, border, 1))
+	p.add_theme_stylebox_override("panel", StreetStyle.box(fill, 12, border, 2, 4, StreetStyle.INK))
 	p.add_child(StreetStyle.margin(content, 12, 10, 12, 12))
 	return p
+
+
+func section(caption: String) -> Control:
+	var line := StreetStyle.row(9)
+	var label := StreetStyle.kicker(caption, accent)
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(label)
+	var rule := ColorRect.new()
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rule.color = StreetStyle.PANEL.lerp(accent, 0.42)
+	rule.custom_minimum_size.y = 1
+	rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(rule)
+	return line

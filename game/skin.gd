@@ -63,6 +63,8 @@ const ICONS := {
 	"lock": preload("res://assets/pixel/lock.png"), "check": preload("res://assets/pixel/check.png"),
 	"chat": preload("res://assets/pixel/chat.png"), "house": preload("res://assets/pixel/house.png"),
 	"gear": preload("res://assets/pixel/gear.png"), "taffy": preload("res://assets/pixel/taffy.png"),
+	"text_size": preload("res://assets/pixel/text_size.png"), "motion": preload("res://assets/pixel/motion.png"),
+	"haptic": preload("res://assets/pixel/haptic.png"), "bell": preload("res://assets/pixel/bell.png"),
 }
 ## App tiles and property pictures, drawn in tools/pixel_scenes.py.
 const APP_TILES := {
@@ -266,6 +268,16 @@ static func icon(key: String, extent: int, tint: Color = PAPER, scale := 0) -> C
 	return pic
 
 
+static func emblem(key: String, extent: int, tint: Color) -> Control:
+	var tile := PanelContainer.new()
+	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tile.custom_minimum_size = Vector2(extent, extent)
+	tile.add_theme_stylebox_override("panel", box(NIGHT.lerp(tint, 0.16), 8, NIGHT.lerp(tint, 0.68), 1, 3, INK))
+	tile.add_child(icon(key, extent - 6, tint))
+	return tile
+
+
 ## Pixel art drawn at ART_SCALE, centred and cropped to the control.
 static func picture(tex: Texture2D, height := 0) -> Control:
 	var drawn := tex.get_size() * ART_SCALE
@@ -276,8 +288,7 @@ static func picture(tex: Texture2D, height := 0) -> Control:
 	return pic
 
 
-## A raised button: a darker lip underneath that disappears when pressed, so
-## the face drops into its place.
+## The same stepped, lit face and dark base as the launcher tiles.
 static func button(caption: String, fill: Color, fg: Color, size_px := 15) -> Button:
 	var b := Button.new()
 	b.text = caption
@@ -294,24 +305,63 @@ static func button(caption: String, fill: Color, fg: Color, size_px := 15) -> Bu
 	b.add_theme_stylebox_override("pressed", _key(fill.darkened(0.06), true))
 	b.add_theme_stylebox_override("hover_pressed", _key(fill.darkened(0.06), true))
 	b.add_theme_stylebox_override("disabled", _key(SURFACE, false))
-	var f := box(Color.TRANSPARENT, 4, MINT, 1)
+	var f := box(Color.TRANSPARENT, 14, MINT, 2)
 	f.draw_center = false
 	b.add_theme_stylebox_override("focus", f)
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	return b
 
 
-const LIP := 4
-
-
+## Only the middle of the key stretches. The silhouette, lit shoulder and
+## lower bevel stay on the artwork's pixel grid at any width.
 static func _key(fill: Color, down: bool) -> StyleBoxTexture:
-	var lip_color := CORAL_LIP if fill == CORAL else fill.darkened(0.4)
-	var k := box(fill, 4, Color.TRANSPARENT, 0, 0 if down else LIP, lip_color, 15, LIP if down else 0)
+	const SIDE := 31
+	const RIM := 9
+	const DEPTH := 6
+	var drop := 3 if down else 0
+	var lip := DEPTH - drop
+	var cache_key := "key|%s|%d" % [fill.to_html(), drop]
+	var tex: ImageTexture = _boxes.get(cache_key)
+	if not tex:
+		var img := Image.create_empty(SIDE, SIDE + DEPTH, false, Image.FORMAT_RGBA8)
+		img.fill(Color.TRANSPARENT)
+		var steps := steps_for(14)
+		var base := fill.lerp(INK, 0.6)
+		_shape(img, DEPTH, SIDE, steps, 15, base, INK, 1)
+		for y in SIDE:
+			for x in SIDE:
+				if not _cut(x, y, SIDE, steps, 15):
+					img.set_pixel(x, y + drop, _key_pixel(fill, x, y, SIDE, steps))
+		tex = ImageTexture.create_from_image(img)
+		_boxes[cache_key] = tex
+	var k := StyleBoxTexture.new()
+	k.texture = tex
+	k.texture_margin_left = RIM
+	k.texture_margin_right = RIM
+	k.texture_margin_top = RIM + drop
+	k.texture_margin_bottom = RIM + lip
 	k.content_margin_left = 10
 	k.content_margin_right = 10
-	k.content_margin_top = LIP if down else 0
-	k.content_margin_bottom = 0 if down else LIP
+	k.content_margin_top = drop
+	k.content_margin_bottom = lip
 	return k
+
+
+static func _key_pixel(fill: Color, x: int, y: int, side: int, steps: Array[int]) -> Color:
+	if _cut(x, y - 1, side, steps, 15) or _cut(x - 1, y, side, steps, 15) \
+			or _cut(x, y + 1, side, steps, 15) or _cut(x + 1, y, side, steps, 15):
+		return INK
+	if _cut(x, y - 3, side, steps, 15):
+		return fill.lerp(PAPER, 0.62 if x < 9 else 0.43)
+	if _cut(x - 3, y, side, steps, 15):
+		return fill.lerp(PAPER, 0.28)
+	if _cut(x, y + 4, side, steps, 15) or _cut(x + 3, y, side, steps, 15):
+		return fill.lerp(INK, 0.33)
+	if y < 8:
+		return fill.lerp(PAPER, 0.18 if y < 5 else 0.08)
+	if y > side - 8:
+		return fill.lerp(CORAL_LIP if fill == CORAL else INK, 0.16)
+	return fill
 
 
 static func margin(child: Control, left: int, top: int, right: int, bottom: int) -> MarginContainer:
@@ -342,25 +392,54 @@ static func clear(node: Node) -> void:
 		child.queue_free()
 
 
-## A chip button, filled or outlined, with stepped corners.
+## A secondary key with a quieter face. It still has a rim and travel.
 static func pill(caption: String, fill: Color, fg: Color, size_px := 13, outline := false) -> Button:
 	var b := button(caption, fill, fg, size_px)
 	b.custom_minimum_size = Vector2(0, 40)
 	b.add_theme_font_override("font", BODY)
 	b.add_theme_font_size_override("font_size", caption_size(size_px, true))
 	b.set_meta("caption_pill", true)
-	for key in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
-		var face_fill := Color.TRANSPARENT if outline else fill
-		if key.contains("pressed"):
-			face_fill = Color(fill, 0.22) if outline else fill.darkened(0.12)
-		var look := box(face_fill, 4, fill if outline else Color.TRANSPARENT, 1 if outline else 0)
-		if key == "focus":
-			look = box(Color.TRANSPARENT, 4, MINT, 1)
-			look.draw_center = false
-		look.content_margin_left = 12
-		look.content_margin_right = 12
-		b.add_theme_stylebox_override(key, look)
+	if outline:
+		for key in ["normal", "hover", "pressed", "hover_pressed"]:
+			var down: bool = key.contains("pressed")
+			var face_fill := PANEL.lerp(fill, 0.2 if key == "hover" else 0.11)
+			var look := box(face_fill, 8, PANEL.lerp(fill, 0.65), 1, 1 if down else 4, INK, 15, 3 if down else 0)
+			look.content_margin_left = 10
+			look.content_margin_right = 10
+			look.content_margin_top = 3 if down else 0
+			look.content_margin_bottom = 1 if down else 4
+			b.add_theme_stylebox_override(key, look)
 	return b
+
+
+static func badge(text: String, tint: Color) -> PanelContainer:
+	var plate := PanelContainer.new()
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	plate.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	plate.add_theme_stylebox_override("panel", box(NIGHT.lerp(tint, 0.14), 4, NIGHT.lerp(tint, 0.6), 1, 2, INK))
+	var caption := kicker(text, tint)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var pad := margin(caption, 7, 3, 7, 5)
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.add_child(pad)
+	return plate
+
+
+static func meter(share: float, tint: Color, reserved := 0.0) -> Control:
+	return Painted.new(func(ci: Control) -> void:
+		var width := floorf(ci.size.x)
+		ci.draw_style_box(box(INK, 3, LINE, 1), Rect2(0, 1, width, 8))
+		var room := maxf(0.0, width - 4.0)
+		var held := clampf(share, 0.0, 1.0)
+		var used := floorf(room * held)
+		var incoming := floorf(room * clampf(reserved, 0.0, 1.0 - held))
+		if used > 0.0:
+			ci.draw_rect(Rect2(2, 3, used, 4), tint.darkened(0.15))
+			ci.draw_rect(Rect2(2, 3, used, 1), tint.lightened(0.25))
+		for x in range(0, int(incoming), 4):
+			ci.draw_rect(Rect2(2 + used + x, 3, mini(2, int(incoming) - x), 4), VIOLET),
+		Vector2(36, 10))
 
 
 ## Wraps a label at a known width from its first frame, so a new label never
@@ -401,13 +480,13 @@ static func dress(theme: Theme) -> void:
 	track.content_margin_right = 2
 	theme.set_stylebox("scroll", "VScrollBar", track)
 	theme.set_stylebox("scroll_focus", "VScrollBar", track)
-	var sheet := box(PANEL, 8, LINE, 1)
+	var sheet := box(PANEL, 14, FRAME, 2, 4, INK)
 	sheet.content_margin_left = 12
 	sheet.content_margin_right = 12
 	sheet.content_margin_top = 10
 	sheet.content_margin_bottom = 10
 	theme.set_stylebox("panel", "AcceptDialog", sheet)
-	theme.set_stylebox("embedded_border", "Window", box(PANEL, 8, LINE, 1))
+	theme.set_stylebox("embedded_border", "Window", box(PANEL, 14, FRAME, 2, 4, INK))
 	theme.set_font("title_font", "Window", DISPLAY)
 	theme.set_font_size("title_font_size", "Window", 22)
 	theme.set_color("title_color", "Window", PAPER)

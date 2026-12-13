@@ -256,8 +256,10 @@ func _run() -> void:
 	check(ui.current == "calendar" and ui.apps["calendar"].cards.size() >= 3, "the calendar lists events")
 	ui.open_app("settings")
 	await frames()
-	ui.apps["settings"].toggles["haptics"].button_pressed = false
-	check(not ui.settings.haptics and FileAccess.file_exists(folders[3].path_join("settings.cfg")), "settings are saved")
+	var settings = ui.apps["settings"]
+	settings.toggles["haptics"].button_pressed = false
+	check(not ui.settings.haptics and settings._readouts["haptics"].text == "OFF"
+		and FileAccess.file_exists(folders[3].path_join("settings.cfg")), "settings are saved and the switch shows its new state")
 
 	# Layout: the review's progressed save at three phone sizes.
 	ui.go_home()
@@ -410,8 +412,8 @@ func _run() -> void:
 	check(not ui.collect(ui.state.contracts[0].uid).is_empty(), "taffy pickup collects")
 	ui.open_app("stash")
 	await frames()
-	var taffy_summary: Label = ui.apps["stash"].find_child("StockSummary", true, false)
-	check(taffy_summary != null and taffy_summary.text.contains("3 taffy packs"), "Stash identifies the taffy")
+	var taffy_summary: Label = ui.apps["stash"].find_child("Stock_taffy", true, false)
+	check(taffy_summary != null and taffy_summary.text == "3 taffy packs", "Stash identifies the taffy")
 
 	# Every screen fits the width at each size, for a player well into the game.
 	ui.now_override = friday

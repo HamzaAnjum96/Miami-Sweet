@@ -63,7 +63,7 @@ jobs:
           name: Miami-Sweet-Android
           path: build/Miami-Sweet.apk
           if-no-files-found: error
-      - name: Play the opening and citywide targets on an Android emulator
+      - name: Play the opening, phone apps and citywide targets on an Android emulator
         run: |
           set -euo pipefail
           image="system-images;android-35;default;x86_64"

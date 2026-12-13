@@ -56,29 +56,48 @@ func refresh(now: int) -> void:
 	for item in inv.items:
 		if not items.has(item) and state.count(item) > 0:
 			items.append(item)
-	var stock := PackedStringArray()
+	var used := inv.used(state)
+	var incoming := inv.reserved(state)
+	var capacity := inv.capacity(state)
+	var locker := StreetStyle.column(9)
+	var top := StreetStyle.row(9)
+	top.add_child(StreetStyle.emblem("inventory", 40, accent))
+	var stock_summary := HFlowContainer.new()
+	stock_summary.name = "StockSummary"
+	stock_summary.add_theme_constant_override("h_separation", 12)
+	stock_summary.add_theme_constant_override("v_separation", 2)
+	stock_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stock_summary.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var limits := PackedStringArray()
 	for item in items:
-		stock.append(Ledger.label(item, state.count(item)))
+		var tint: Color = InventoryGrid.TINT.get(item, StreetStyle.PAPER)
+		var quantity := StreetStyle.label(Ledger.label(item, state.count(item)), 16, tint, StreetStyle.DISPLAY)
+		quantity.name = "Stock_" + item
+		stock_summary.add_child(quantity)
 		limits.append(_per_block(item))
-	var summary := "%s\n%d of %d blocks used" % ["  ·  ".join(stock), inv.used(state), inv.capacity(state)]
-	if inv.reserved(state) > 0:
-		summary += "  ·  %d held for jobs on the way" % inv.reserved(state)
-	summary += "\n" + "  ·  ".join(limits)
-	var stock_summary := StreetStyle.wrap(StreetStyle.label(summary, 14, StreetStyle.MUTED), width)
-	stock_summary.name = "StockSummary"
-	_content.add_child(stock_summary)
+	top.add_child(stock_summary)
+	locker.add_child(top)
+	var capacity_text := "%d of %d blocks used" % [used, capacity]
+	if incoming > 0:
+		capacity_text += "  ·  %d incoming" % incoming
+	locker.add_child(StreetStyle.wrap(StreetStyle.label(capacity_text, 13, StreetStyle.MUTED), width - 24.0))
+	locker.add_child(StreetStyle.meter(float(used) / capacity, StreetStyle.MINT, float(incoming) / capacity))
+	var tray := PanelContainer.new()
+	tray.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.INK, 10, StreetStyle.LINE, 1))
 	grid = InventoryGrid.new()
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_content.add_child(grid)
+	tray.add_child(StreetStyle.margin(grid, 7, 7, 7, 7))
+	locker.add_child(tray)
 	grid.show_cells(inv.layout(state))
-	_content.add_child(_legend())
+	locker.add_child(_legend())
+	locker.add_child(StreetStyle.wrap(StreetStyle.label("  ·  ".join(limits), 12, StreetStyle.MUTED), width - 24.0))
+	_content.add_child(panel(locker, StreetStyle.PANEL, StreetStyle.FRAME))
 	var sources := inv.sources(state)
 	if sources.size() > 1:
 		_content.add_child(StreetStyle.wrap(StreetStyle.label("\n".join(sources), 12, StreetStyle.MUTED), width))
 
 	var points := state.perk_points()
-	_content.add_child(StreetStyle.kicker("PERKS  ·  %d POINT%s TO SPEND" % [points, "" if points == 1 else "S"], StreetStyle.CORAL, 14))
+	_content.add_child(section("Perks  ·  %d point%s" % [points, "" if points == 1 else "s"]))
 	var perks: Array = inv.perks.values()
 	perks.sort_custom(func(a: PerkDef, b: PerkDef) -> bool: return a.min_level < b.min_level)
 	for perk: PerkDef in perks:
@@ -104,7 +123,7 @@ func refresh(now: int) -> void:
 		_content.add_child(panel(row))
 
 	if not state.assets.is_empty():
-		_content.add_child(StreetStyle.kicker("YOUR TOOLS", StreetStyle.CORAL, 14))
+		_content.add_child(section("Your tools"))
 		for asset in state.assets:
 			var tool_row := StreetStyle.row(6)
 			var name_label := StreetStyle.label(str(asset.get("title", asset.def)), 17)
@@ -121,7 +140,7 @@ func refresh(now: int) -> void:
 			tool_row.add_child(detail)
 			_content.add_child(panel(tool_row))
 	if not state.contracts.is_empty():
-		_content.add_child(StreetStyle.kicker("ON THE JOB", StreetStyle.CORAL, 14))
+		_content.add_child(section("On the job"))
 		for deal in state.contracts:
 			var b := StreetStyle.button("", StreetStyle.SURFACE, StreetStyle.PAPER)
 			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -130,9 +149,9 @@ func refresh(now: int) -> void:
 			job_buttons[deal.uid] = b
 			_content.add_child(b)
 		tick(now)
-	_content.add_child(StreetStyle.kicker("LAST RECEIPT", StreetStyle.CORAL, 14))
+	_content.add_child(section("Last receipt"))
 	var receipt := "Take a job from Maps to see its receipt here." if state.receipt.is_empty() else state.receipt
-	_content.add_child(StreetStyle.wrap(StreetStyle.label(receipt, 15), width))
+	_content.add_child(panel(StreetStyle.wrap(StreetStyle.label(receipt, 15), width - 24.0)))
 
 
 func tick(now: int) -> void:
@@ -153,18 +172,23 @@ func _show_targets(state: GameState) -> void:
 		var completed := target.complete(state)
 		if state.level() < target.min_level and not completed:
 			continue
-		var card := StreetStyle.column(4)
-		card.add_child(StreetStyle.wrap(StreetStyle.label(target.title, 19, StreetStyle.PAPER, StreetStyle.DISPLAY), width))
+		var card := StreetStyle.column(5)
+		var header := StreetStyle.row(8)
+		var label := StreetStyle.wrap(StreetStyle.label(target.title, 20, StreetStyle.PAPER, StreetStyle.DISPLAY), width - 76.0)
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		header.add_child(label)
+		var tone := StreetStyle.MINT if completed else StreetStyle.GOLD
+		header.add_child(StreetStyle.badge("Complete" if completed else "$%d bonus" % target.cash_bonus, tone))
+		card.add_child(header)
 		card.add_child(StreetStyle.wrap(StreetStyle.label(target.description, 14, StreetStyle.MUTED), width))
-		var counts := PackedStringArray()
 		for item: String in target.items:
-			counts.append("%d / %s" % [target.amount(state, item), Ledger.label(item, target.items[item])])
-		var progress := StreetStyle.wrap(StreetStyle.label("\n".join(counts), 15), width)
-		progress.name = "Progress"
-		card.add_child(progress)
-		var status := "Complete" if completed else "$%d bonus" % target.cash_bonus
-		card.add_child(StreetStyle.kicker(status.to_upper(), StreetStyle.MINT if completed else StreetStyle.GOLD, 12))
-		var target_card := panel(card)
+			var amount := target.amount(state, item)
+			var goal := int(target.items[item])
+			var progress := StreetStyle.wrap(StreetStyle.label("%d / %s" % [amount, Ledger.label(item, goal)], 15), width)
+			progress.name = "Progress" if not card.has_node("Progress") else "Progress_" + item
+			card.add_child(progress)
+			card.add_child(StreetStyle.meter(float(amount) / goal, tone))
+		var target_card := panel(card, StreetStyle.PANEL, StreetStyle.LINE.lerp(tone, 0.46 if completed else 0.15))
 		target_card.name = "Target_" + target.id
 		_content.add_child(target_card)
 

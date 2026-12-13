@@ -20,7 +20,6 @@ const BAGGIE := preload("res://assets/pixel/map_ui/baggie.png")
 const DRAWER := Color("#21182f")
 const TRIM := Color("#aa82d6")
 const QUIET_TRIM := Color("#695285")
-const KEY_EDGE := Color("#ffcfb5")
 ## The sheet never covers more than this share of the map.
 const SHEET_SHARE := 0.5
 ## A choice between offers may cover a little more, so both cards show at once.
@@ -917,16 +916,6 @@ func _primary(caption: String, fill: Color, handler: Callable) -> void:
 	action_button.add_theme_font_size_override("font_size", StreetStyle.face(StreetStyle.DISPLAY, 19)[1])
 	action_button.set_meta("text_size", 19)
 	action_button.set_meta("text_face", StreetStyle.DISPLAY)
-	var edge := KEY_EDGE if fill == StreetStyle.CORAL else fill.lightened(0.35)
-	for state_name in ["normal", "hover", "pressed", "hover_pressed"]:
-		var down: bool = state_name in ["pressed", "hover_pressed"]
-		var surface := fill.darkened(0.06) if down else (fill.lightened(0.05) if state_name == "hover" else fill)
-		var key := StreetStyle.box(surface, 12, edge, 1, 0 if down else 5, fill.darkened(0.4), 15, 4 if down else 0)
-		key.content_margin_left = 8
-		key.content_margin_right = 8
-		key.content_margin_top = 4 if down else 0
-		key.content_margin_bottom = 0 if down else 5
-		action_button.add_theme_stylebox_override(state_name, key)
 	action_button.pressed.connect(handler)
 
 
