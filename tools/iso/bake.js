@@ -2,7 +2,7 @@
 // Bakes the isometric city for the game.
 //   godot --headless --script res://tools/export_city.gd   (writes build/city.json)
 //   node tools/iso/bake.js [--out assets/iso] [--region x,y,w,h --preview out.png --hour 22.5]
-//   node tools/iso/bake.js --portraits     (bakes the small Maps drawer illustrations)
+//   node tools/iso/pictures.js             (then cuts the phone's place icons and listing pictures from it)
 //
 // Each 256 px chunk is one 512 px PNG holding four RGBA layers, one per quadrant:
 //   A (top left)     albedo with contact shadow folded in;  alpha = 255 - place index
@@ -292,58 +292,31 @@ function shadowHeights(sc, S) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const X = x + 0.5, Y = y + 0.5, iu = Math.floor(X * ux + Y * uy - u0), iv = Math.floor(X * vx + Y * vy - v0); out[y * W + x] = rot[iv * NU + iu]; }
   return out;
 }
-module.exports = { bake, shade, NORMALS, sunWeights, shadowHeights };
-
-function bakePortraits(outDir) {
-  const { places } = JSON.parse(fs.readFileSync(path.join(ROOT, 'build/city.json'), 'utf8'));
-  const size = 24, margin = 32;
-  for (const place of places) {
-    const spec = M.heroSpec(place);
-    const sc = new M.Scene((spec.w + 2 * margin) / M.T, (spec.d + 2 * margin) / M.T, place.id);
-    sc.outside = 4;
-    sc.fill(0, 0, sc.W, sc.H, 4);
-    const building = spec.make(sc, margin, margin, margin + spec.w, margin + spec.d, place, {});
-    sc.OY = Math.ceil(building.top) + 12;
-    sc.SH = Math.ceil((sc.W + sc.H) / 2 + sc.OY + 8);
-    const renderer = new M.Renderer(sc, 0, 0, sc.SW, sc.SH);
-    const source = new Uint8ClampedArray(sc.SW * sc.SH * 4);
-    renderer.setTime(17.8);
-    renderer.frame(0, source);
-    const raster = renderer.R;
-    // At icon scale feature the pier kiosk and the dealership's showroom.
-    function inPortrait(i) {
-      if (raster.oid[i] === 0) return false;
-      if (place.id === 'tide_pier') return raster.wz[i] >= 3;
-      if (place.id === 'sunset_motors') return raster.wx[i] >= margin + spec.w - 32 && raster.wy[i] <= margin + 35;
-      return true;
-    }
-    let left = sc.SW, top = sc.SH, right = 0, bottom = 0;
-    for (let i = 0; i < raster.N; i++) {
-      if (!inPortrait(i)) continue;
-      const x = i % sc.SW, y = Math.floor(i / sc.SW);
-      left = Math.min(left, x); right = Math.max(right, x + 1);
-      top = Math.min(top, y); bottom = Math.max(bottom, y + 1);
-    }
-    if (right <= left || bottom <= top) throw new Error('Empty place portrait: ' + place.id);
-    const scale = (size - 2) / Math.max(right - left, bottom - top);
-    const width = Math.round((right - left) * scale), height = Math.round((bottom - top) * scale);
-    const dx = Math.floor((size - width) / 2), dy = Math.floor((size - height) / 2);
-    const tile = Buffer.alloc(size * size * 4);
-    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-      const sx = left + Math.floor((x + 0.5) * (right - left) / width);
-      const sy = top + Math.floor((y + 0.5) * (bottom - top) / height);
-      const i = sy * sc.SW + sx;
-      if (!inPortrait(i)) continue;
-      const dst = 4 * ((dy + y) * size + dx + x);
-      for (let channel = 0; channel < 3; channel++) {
-        tile[dst + channel] = Math.min(255, Math.round(source[i * 4 + channel] * 1.12 + 4));
-      }
-      tile[dst + 3] = 255;
-    }
-    writePng(path.join(outDir, place.id + '.png'), size, size, 4, tile);
+// The pixels of a PNG (8 bits per channel, grey, RGB or RGBA), unfiltered.
+function decode(file) {
+  const buf = fs.readFileSync(file);
+  let at = 8, w = 0, h = 0, ch = 0; const idat = [];
+  while (at < buf.length) {
+    const len = buf.readUInt32BE(at), type = buf.toString('ascii', at + 4, at + 8), data = buf.subarray(at + 8, at + 8 + len);
+    if (type === 'IHDR') { w = data.readUInt32BE(0); h = data.readUInt32BE(4); ch = { 0: 1, 2: 3, 6: 4 }[data[9]]; if (data[8] !== 8 || !ch || data[12]) throw new Error(`${file}: unsupported PNG`); }
+    else if (type === 'IDAT') idat.push(data);
+    at += 12 + len;
   }
-  process.stdout.write('Baked ' + places.length + ' place portraits\n');
+  const raw = zlib.inflateSync(Buffer.concat(idat)), stride = w * ch, out = Buffer.alloc(stride * h);
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (stride + 1)], src = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)), row = y * stride;
+    for (let i = 0; i < stride; i++) {
+      const a = i >= ch ? out[row + i - ch] : 0, b = y ? out[row - stride + i] : 0, c = i >= ch && y ? out[row - stride + i - ch] : 0;
+      let p = 0;
+      if (f === 1) p = a; else if (f === 2) p = b; else if (f === 3) p = (a + b) >> 1;
+      else if (f === 4) { const e = a + b - c, pa = Math.abs(e - a), pb = Math.abs(e - b), pc = Math.abs(e - c); p = pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+      out[row + i] = (src[i] + p) & 255;
+    }
+  }
+  return { w, h, ch, data: out };
 }
+
+module.exports = { bake, shade, decode, writePng, M, KEYS, NORMALS, sunWeights, shadowHeights };
 
 if (require.main === module) {
   const a = process.argv.slice(2), opt = { out: null };
@@ -352,9 +325,7 @@ if (require.main === module) {
     else if (a[i] === '--region') opt.region = a[++i].split(',').map(Number);
     else if (a[i] === '--preview') opt.preview = path.resolve(a[++i]);
     else if (a[i] === '--hour') opt.hour = +a[++i];
-    else if (a[i] === '--portraits') opt.portraits = true;
   }
   if (opt.preview && opt.hour === undefined) opt.hour = 22.5;
-  if (opt.portraits) bakePortraits(opt.out || path.join(ROOT, 'assets/pixel/map_places'));
-  else bake(opt);
+  bake(opt);
 }

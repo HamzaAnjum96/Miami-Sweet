@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bdjvikdr8wg5v"
-path="res://.godot/imported/property_warehouse.png-d76278d7a6dfcb914dfff92c641c35b2.ctex"
+uid="uid://ww24n1nhgoj6"
+path="res://.godot/imported/stash_flat_day.png-52243bbcd3a21b28f64f4e9ff76e006b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/pixel/property_warehouse.png"
-dest_files=["res://.godot/imported/property_warehouse.png-d76278d7a6dfcb914dfff92c641c35b2.ctex"]
+source_file="res://assets/pixel/listings/stash_flat_day.png"
+dest_files=["res://.godot/imported/stash_flat_day.png-52243bbcd3a21b28f64f4e9ff76e006b.ctex"]
 
 [params]
 

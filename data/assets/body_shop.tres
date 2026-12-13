@@ -2,7 +2,10 @@
 
 [ext_resource type="Script" path="res://game/jobs/asset_def.gd" id="1_08i2f"]
 
-[ext_resource type="Texture2D" path="res://assets/pixel/property_body_shop.png" id="listing"]
+[ext_resource type="Texture2D" path="res://assets/pixel/listings/body_shop_day.png" id="day"]
+[ext_resource type="Texture2D" path="res://assets/pixel/listings/body_shop_golden.png" id="golden"]
+[ext_resource type="Texture2D" path="res://assets/pixel/listings/body_shop_dusk.png" id="dusk"]
+[ext_resource type="Texture2D" path="res://assets/pixel/listings/body_shop_night.png" id="night"]
 
 [resource]
 script = ExtResource("1_08i2f")
@@ -10,4 +13,5 @@ id = "body_shop"
 title = "Body Shop"
 kind = 1
 capacity = 3
-listing_art = ExtResource("listing")
+listing_art = ExtResource("day")
+listing_times = Array[Texture2D]([ExtResource("day"), ExtResource("golden"), ExtResource("dusk"), ExtResource("night")])

@@ -11,11 +11,6 @@ const TUTORIAL := ["tut_meet", "tut_pickup", "tut_sale"]
 const KINDS := {"MEETING": "MEET", "PICKUP": "PICKUP", "SALE": "SALE", "DROP": "DROP", "STEAL": "STEAL",
 	"ATTACK": "STREET", "DEN": "DEN", "BUY": "BUY"}
 const STARTER_STOPS: Array[String] = ["tide_pier", "palm_arcade", "night_window"]
-const STOP_ART := {
-	"tide_pier": preload("res://assets/pixel/map_ui/tide_pier.png"),
-	"palm_arcade": preload("res://assets/pixel/map_ui/palm_arcade.png"),
-	"night_window": preload("res://assets/pixel/map_ui/night_window.png"),
-}
 const BAGGIE := preload("res://assets/pixel/map_ui/baggie.png")
 const DRAWER := Color("#21182f")
 const TRIM := Color("#aa82d6")
@@ -351,7 +346,7 @@ func _build_sheet(now: int) -> void:
 	if int(row.status) == JobBoard.Status.READY:
 		_ticket_uid = str(row.contract.uid)
 		_ticket_summary.accessibility_name = "View details for " + row.job.title
-		_ticket_title.add_child(_portrait(place, 30))
+		_ticket_title.add_child(_portrait(place, 32))
 		var caption := StreetStyle.column(1)
 		caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -607,20 +602,23 @@ func _place_rail(place: PlaceDef, width: float) -> Control:
 	return rail
 
 
+## The place's lot cut from the map by tools/iso/pictures.js: the same building in the same
+## colours. Its pixels are map pixels, drawn at half a unit like the map at its usual zoom.
 func _portrait(place: PlaceDef, extent: int) -> Control:
-	var portrait: Texture2D = STOP_ART.get(place.id)
 	var path := "res://assets/pixel/map_places/%s.png" % place.id
-	if not portrait and ResourceLoader.exists(path, "Texture2D"):
-		portrait = load(path)
-	if portrait:
-		return _pixel_picture(portrait, extent)
+	if ResourceLoader.exists(path, "Texture2D"):
+		var picture := _pixel_picture(load(path), extent, 0.5)
+		# Smaller than half size on a narrow phone: blend rather than drop pixels.
+		picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		return picture
 	var key := place.icon if StreetStyle.ICONS.has(place.icon) else "map"
 	return StreetStyle.icon(key, extent, StreetStyle.VIOLET, 2)
 
 
-func _pixel_picture(portrait: Texture2D, extent: int) -> Control:
+## Pixel art fitted into a square: whole steps of unit (units per art pixel) when it fits.
+func _pixel_picture(portrait: Texture2D, extent: int, unit := 1.0) -> Control:
 	var scale := float(extent) / maxf(portrait.get_width(), portrait.get_height())
-	var drawn := portrait.get_size() * (scale if scale < 1.0 else floorf(scale))
+	var drawn := portrait.get_size() * (scale if scale < unit else floorf(scale / unit) * unit)
 	return Painted.new(func(ci: Control) -> void:
 		ci.draw_texture_rect(portrait, Rect2(((ci.size - drawn) * 0.5).floor(), drawn), false), Vector2(extent, extent))
 

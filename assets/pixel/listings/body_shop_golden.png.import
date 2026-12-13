@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bosydj53ty40b"
-path="res://.godot/imported/property_safe_house.png-5685d2c8063e9f170caa493faf4fbf49.ctex"
+uid="uid://ceaihygic7pa5"
+path="res://.godot/imported/body_shop_golden.png-b204a0c356bb82e83160981cbf86ec54.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/pixel/property_safe_house.png"
-dest_files=["res://.godot/imported/property_safe_house.png-5685d2c8063e9f170caa493faf4fbf49.ctex"]
+source_file="res://assets/pixel/listings/body_shop_golden.png"
+dest_files=["res://.godot/imported/body_shop_golden.png-b204a0c356bb82e83160981cbf86ec54.ctex"]
 
 [params]
 

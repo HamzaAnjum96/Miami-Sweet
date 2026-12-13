@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dixgjstv2ij5h"
-path="res://.godot/imported/tide_pier.png-6a06d7928261826e32e37a7d38924c8d.ctex"
+uid="uid://jch3skhvqu8y"
+path="res://.godot/imported/body_shop_night.png-35acf85be7a9f1633500ae0b96e82eb0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/pixel/map_ui/tide_pier.png"
-dest_files=["res://.godot/imported/tide_pier.png-6a06d7928261826e32e37a7d38924c8d.ctex"]
+source_file="res://assets/pixel/listings/body_shop_night.png"
+dest_files=["res://.godot/imported/body_shop_night.png-35acf85be7a9f1633500ae0b96e82eb0.ctex"]
 
 [params]
 

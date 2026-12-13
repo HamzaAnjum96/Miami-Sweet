@@ -1,37 +1,15 @@
 #!/usr/bin/env node
 // Checks that the map in assets/iso is what the baker makes from the current city data:
-// the same pictures, pixel for pixel, and the same manifest.
+// the same pictures, pixel for pixel, and the same manifest. Then that the place pictures in
+// assets/pixel are what tools/iso/pictures.js cuts from it.
 //   godot --headless --script res://tools/export_city.gd   (writes build/city.json)
 //   node tools/iso/check.js
 // On a mismatch, rebake with: node tools/iso/bake.js --out assets/iso
 'use strict';
-const fs = require('fs'), path = require('path'), os = require('os'), zlib = require('zlib');
-const { bake } = require('./bake.js');
+const fs = require('fs'), path = require('path'), os = require('os');
+const { bake, decode } = require('./bake.js');
+const { pictures: placePictures } = require('./pictures.js');
 const BAKED = path.resolve(__dirname, '..', '..', 'assets', 'iso');
-
-// The pixels of a PNG (8 bits per channel, grey, RGB or RGBA), unfiltered.
-function decode(file) {
-  const buf = fs.readFileSync(file);
-  let at = 8, w = 0, h = 0, ch = 0; const idat = [];
-  while (at < buf.length) {
-    const len = buf.readUInt32BE(at), type = buf.toString('ascii', at + 4, at + 8), data = buf.subarray(at + 8, at + 8 + len);
-    if (type === 'IHDR') { w = data.readUInt32BE(0); h = data.readUInt32BE(4); ch = { 0: 1, 2: 3, 6: 4 }[data[9]]; if (data[8] !== 8 || !ch || data[12]) throw new Error(`${file}: unsupported PNG`); }
-    else if (type === 'IDAT') idat.push(data);
-    at += 12 + len;
-  }
-  const raw = zlib.inflateSync(Buffer.concat(idat)), stride = w * ch, out = Buffer.alloc(stride * h);
-  for (let y = 0; y < h; y++) {
-    const f = raw[y * (stride + 1)], src = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1)), row = y * stride;
-    for (let i = 0; i < stride; i++) {
-      const a = i >= ch ? out[row + i - ch] : 0, b = y ? out[row - stride + i] : 0, c = i >= ch && y ? out[row - stride + i - ch] : 0;
-      let p = 0;
-      if (f === 1) p = a; else if (f === 2) p = b; else if (f === 3) p = (a + b) >> 1;
-      else if (f === 4) { const e = a + b - c, pa = Math.abs(e - a), pb = Math.abs(e - b), pc = Math.abs(e - c); p = pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
-      out[row + i] = (src[i] + p) & 255;
-    }
-  }
-  return { w, h, ch, data: out };
-}
 
 function pictures(dir, base = dir) {
   let out = [];
@@ -56,10 +34,21 @@ for (const f of want.filter(f => have.includes(f))) {
 for (const f of have) if (!fs.existsSync(path.join(BAKED, f + '.import'))) problems.push(`${f} has no import settings`);
 const manifest = f => JSON.stringify(JSON.parse(fs.readFileSync(path.join(f, 'iso.json'), 'utf8')));
 if (manifest(fresh) !== manifest(BAKED)) problems.push('iso.json differs');
+// The phone's place icons and listing pictures are cut from the map, so they follow it too.
+const PIXEL = path.resolve(__dirname, '..', '..', 'assets', 'pixel'), cut = fs.mkdtempSync(path.join(os.tmpdir(), 'pictures-'));
+const made = placePictures(fresh, cut);
+for (const f of made) {
+  if (!fs.existsSync(path.join(PIXEL, f))) { problems.push(`missing assets/pixel/${f}`); continue; }
+  const a = decode(path.join(cut, f)), b = decode(path.join(PIXEL, f));
+  if (a.w !== b.w || a.h !== b.h || a.ch !== b.ch || !a.data.equals(b.data)) problems.push(`assets/pixel/${f} differs from the map`);
+}
+for (const dir of ['map_places', 'listings'])
+  for (const name of fs.readdirSync(path.join(PIXEL, dir))) if (name.endsWith('.png') && !made.includes(`${dir}/${name}`)) problems.push(`left over assets/pixel/${dir}/${name}`);
+fs.rmSync(cut, { recursive: true, force: true });
 fs.rmSync(fresh, { recursive: true, force: true });
 if (problems.length) {
   console.error(problems.slice(0, 40).join('\n') + (problems.length > 40 ? `\n... ${problems.length - 40} more` : ''));
-  console.error('The baked map is out of date: node tools/iso/bake.js --out assets/iso');
+  console.error('The baked map is out of date: node tools/iso/bake.js --out assets/iso, then node tools/iso/pictures.js');
   process.exit(1);
 }
-console.log(`assets/iso matches the city data: ${want.length} pictures and the manifest`);
+console.log(`assets/iso matches the city data: ${want.length} pictures and the manifest, and ${made.length} place pictures follow it`);

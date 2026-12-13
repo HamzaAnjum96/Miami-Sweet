@@ -2,7 +2,10 @@
 
 [ext_resource type="Script" path="res://game/jobs/asset_def.gd" id="1_gb0jh"]
 
-[ext_resource type="Texture2D" path="res://assets/pixel/property_safe_house.png" id="listing"]
+[ext_resource type="Texture2D" path="res://assets/pixel/listings/safe_house_day.png" id="day"]
+[ext_resource type="Texture2D" path="res://assets/pixel/listings/safe_house_golden.png" id="golden"]
+[ext_resource type="Texture2D" path="res://assets/pixel/listings/safe_house_dusk.png" id="dusk"]
+[ext_resource type="Texture2D" path="res://assets/pixel/listings/safe_house_night.png" id="night"]
 
 [resource]
 script = ExtResource("1_gb0jh")
@@ -13,4 +16,5 @@ inventory_rows = 2
 stack_bonus = {
 "baggie": 1
 }
-listing_art = ExtResource("listing")
+listing_art = ExtResource("day")
+listing_times = Array[Texture2D]([ExtResource("day"), ExtResource("golden"), ExtResource("dusk"), ExtResource("night")])

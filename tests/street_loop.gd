@@ -23,6 +23,35 @@ func check(condition: bool, message: String) -> void:
 		printerr("FAIL: " + message)
 
 
+## The place pictures are cut from the map by tools/iso/pictures.js (checked against it by
+## tools/iso/check.js). Here: every place and listing has them, and Real Estate follows the clock.
+func _place_pictures(catalog: Dictionary) -> void:
+	var city: CityData = load("res://data/city/miami.tres")
+	var icons := 0
+	for place: PlaceDef in city.places:
+		var tex: Texture2D = load("res://assets/pixel/map_places/%s.png" % place.id)
+		if tex and tex.get_size() == Vector2(64, 64):
+			icons += 1
+	check(icons == city.places.size(), "every place has a 64 x 64 icon cut from the map")
+	var listed := 0
+	var lit := 0
+	for job: Job in catalog.values():
+		if not job is AcquireJob or (job as AcquireJob).asset.kind == AssetDef.Kind.VEHICLE:
+			continue
+		var asset := (job as AcquireJob).asset
+		listed += 1
+		var times := asset.listing_times
+		if times.size() == 4 and times.all(func(t: Texture2D) -> bool: return t != null and t.get_size() == Vector2(360, 122)) \
+				and asset.listing_art == times[0] and times[3].resource_path.ends_with("%s_night.png" % job.place):
+			lit += 1
+	check(listed == 5 and lit == listed, "every Real Estate listing has its street at the map's four times of day")
+	var flat: AssetDef = (catalog["buy_stash_flat"] as AcquireJob).asset
+	var Estate = load("res://game/phone/estate_app.gd")
+	check(Estate.listing_picture(flat, 13.0) == flat.listing_times[0] and Estate.listing_picture(flat, 17.8) == flat.listing_times[1]
+		and Estate.listing_picture(flat, 19.5) == flat.listing_times[2] and Estate.listing_picture(flat, 23.5) == flat.listing_times[3]
+		and Estate.listing_picture(flat, 3.0) == flat.listing_times[3], "a listing shows the light the map has at that hour")
+
+
 func frames(n := 2) -> void:
 	for k in n:
 		await process_frame
@@ -70,6 +99,8 @@ func _run() -> void:
 	var bad := SaveStore.new(folders[2])
 	bad.load_state()
 	check(bad.locked and not bad.save(GameState.new()), "an unreadable save locks instead of overwriting")
+
+	_place_pictures(catalog)
 
 	# The phone, with its real buttons, on a Friday night before a bake sale.
 	EventCalendar.shared().enabled = true

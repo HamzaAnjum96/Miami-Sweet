@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ff60fqw6njut"
-path="res://.godot/imported/property_body_shop.png-a406234984df6cc1beb8b1bee292ddc5.ctex"
+uid="uid://uo1j62hgrd8l"
+path="res://.godot/imported/body_shop_day.png-3f398d5e1a26073c1a0cb5b581b80862.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/pixel/property_body_shop.png"
-dest_files=["res://.godot/imported/property_body_shop.png-a406234984df6cc1beb8b1bee292ddc5.ctex"]
+source_file="res://assets/pixel/listings/body_shop_day.png"
+dest_files=["res://.godot/imported/body_shop_day.png-3f398d5e1a26073c1a0cb5b581b80862.ctex"]
 
 [params]
 

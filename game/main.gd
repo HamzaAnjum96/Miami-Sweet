@@ -483,7 +483,12 @@ func _clock_text(t: int) -> String:
 
 
 func _update_map_light(t: int) -> void:
-	apps["maps"].board.view.local_hour = posmod(t + calendar.utc_offset, EventCalendar.DAY) / 3600.0
+	apps["maps"].board.view.local_hour = local_hour(t)
+
+
+## The hour in Miami at t, with minutes as a fraction: 19.5 is half past seven in the evening.
+func local_hour(t: int) -> float:
+	return posmod(t + calendar.utc_offset, EventCalendar.DAY) / 3600.0
 
 
 func _safe_area() -> void:

@@ -283,8 +283,8 @@ static func emblem(key: String, extent: int, tint: Color) -> Control:
 
 
 ## Pixel art drawn at ART_SCALE, centred and cropped to the control.
-static func picture(tex: Texture2D, height := 0) -> Control:
-	var drawn := tex.get_size() * ART_SCALE
+static func picture(tex: Texture2D, height := 0, scale := ART_SCALE) -> Control:
+	var drawn := tex.get_size() * scale
 	var pic := Painted.new(func(ci: Control) -> void:
 		var at := Vector2(floorf((ci.size.x - drawn.x) * 0.5), floorf(ci.size.y - drawn.y))
 		ci.draw_texture_rect(tex, Rect2(at, drawn), false), Vector2(0, height if height > 0 else drawn.y))

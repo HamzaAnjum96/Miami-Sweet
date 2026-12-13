@@ -2,11 +2,15 @@
 
 [ext_resource type="Script" path="res://game/jobs/asset_def.gd" id="1_h2fy7"]
 
-[ext_resource type="Texture2D" path="res://assets/pixel/property_lockup.png" id="listing"]
+[ext_resource type="Texture2D" path="res://assets/pixel/listings/lockup_day.png" id="day"]
+[ext_resource type="Texture2D" path="res://assets/pixel/listings/lockup_golden.png" id="golden"]
+[ext_resource type="Texture2D" path="res://assets/pixel/listings/lockup_dusk.png" id="dusk"]
+[ext_resource type="Texture2D" path="res://assets/pixel/listings/lockup_night.png" id="night"]
 
 [resource]
 script = ExtResource("1_h2fy7")
 id = "lockup"
 title = "Lock-up"
 kind = 1
-listing_art = ExtResource("listing")
+listing_art = ExtResource("day")
+listing_times = Array[Texture2D]([ExtResource("day"), ExtResource("golden"), ExtResource("dusk"), ExtResource("night")])

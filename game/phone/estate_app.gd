@@ -171,11 +171,10 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 	return card
 
 
-## The property's picture: a sunset scene drawn in pixels, with a FROM MAPS
-## tag when Maps sent you here.
+## The property in its street, cut from the map in the light the map has now,
+## with a FROM MAPS tag when Maps sent you here. One map pixel is one unit.
 func _art(asset: AssetDef, chosen: bool) -> Control:
-	var tex: Texture2D = asset.listing_art if asset.listing_art else preload("res://assets/pixel/property_stash_flat.png")
-	var art := StreetStyle.picture(tex, 122)
+	var art := StreetStyle.picture(listing_picture(asset, phone.local_hour(phone.now())), 122, 1)
 	art.name = "Picture"
 	var kind := StreetStyle.badge("Den" if asset.kind == AssetDef.Kind.DEN else "Garage", StreetStyle.GOLD)
 	art.add_child(kind)
@@ -186,3 +185,15 @@ func _art(asset: AssetDef, chosen: bool) -> Control:
 		tag.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
 		tag.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	return art
+
+
+## The listing picture for an hour: the baked time of day that lights the map most then.
+static func listing_picture(asset: AssetDef, hour: float) -> Texture2D:
+	if asset.listing_times.size() != 4:
+		return asset.listing_art
+	var weights := IsoLight.key_weights(hour)
+	var best := 0
+	for k in 4:
+		if weights[k] > weights[best]:
+			best = k
+	return asset.listing_times[best]

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://berv6m1ja42ev"
-path="res://.godot/imported/night_window.png-deefe2c7e1f120c104977c2e7fd6b310.ctex"
+uid="uid://dyksobc3767wj"
+path="res://.godot/imported/lockup_night.png-9693831f8c4321e86c79946d48e9fbee.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/pixel/map_ui/night_window.png"
-dest_files=["res://.godot/imported/night_window.png-deefe2c7e1f120c104977c2e7fd6b310.ctex"]
+source_file="res://assets/pixel/listings/lockup_night.png"
+dest_files=["res://.godot/imported/lockup_night.png-9693831f8c4321e86c79946d48e9fbee.ctex"]
 
 [params]
 

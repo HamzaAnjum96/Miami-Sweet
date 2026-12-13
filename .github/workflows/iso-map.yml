@@ -10,6 +10,10 @@ on:
       - 'tools/miami_city.gd'
       - 'tools/export_city.gd'
       - 'tools/iso/**'
+      - 'assets/pixel/map_places/**'
+      - 'assets/pixel/listings/**'
+      - 'data/jobs/**'
+      - 'data/assets/**'
       - 'project.godot'
       - '.github/workflows/iso-map.yml'
   push:
@@ -22,6 +26,10 @@ on:
       - 'tools/miami_city.gd'
       - 'tools/export_city.gd'
       - 'tools/iso/**'
+      - 'assets/pixel/map_places/**'
+      - 'assets/pixel/listings/**'
+      - 'data/jobs/**'
+      - 'data/assets/**'
       - 'project.godot'
       - '.github/workflows/iso-map.yml'
 

@@ -7,6 +7,9 @@ enum Kind { DEN, GARAGE, VEHICLE }
 @export var id := ""
 @export var title := ""
 @export var listing_art: Texture2D
+## The listing picture at each of the map's baked times of day (day, golden hour, dusk and
+## night), so Real Estate shows the property in the light the map has now.
+@export var listing_times: Array[Texture2D] = []
 @export var kind: Kind = Kind.DEN
 ## Dens: jobs at once. Garages: vehicles stored. Vehicles: unused.
 @export var capacity := 1

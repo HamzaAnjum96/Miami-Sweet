@@ -1,6 +1,6 @@
 """Draws the phone's showpiece pixel art: the home wallpaper (a sky-and-sea
 backdrop plus a foreground of palms and a boardwalk rail), the six app
-icons and a sunset picture for each property. Everything is drawn in code
+icons and the contact portraits. Everything is drawn in code
 on a pixel grid and saved to assets/pixel/. The game shows it at 2 screen
 units per art pixel. Run:
 
@@ -514,205 +514,6 @@ def portrait(data) -> Art:
     return art
 
 
-# ---------------------------------------------------------- property scenes
-PICTURE_W = 200
-PICTURE_H = 50
-
-
-def scene_backdrop(rng, sun_x=140) -> Art:
-    art = Art(PICTURE_W, PICTURE_H, "#2a1a52")
-    horizon = PICTURE_H - 8
-    bands = ["#3a2266", "#5a2a78", "#8a3384", "#bd4384", "#e3587c", "#f97d70", "#ff9d6a", "#ffb46a"]
-    hs = [4, 4, 4, 5, 5, 5, 5, 6]
-    art.bands(0, bands, hs)
-    art.rect(0, sum(hs), PICTURE_W, horizon - sum(hs), "#ffc471")
-    r = 24
-    for dy in range(-r, r + 1):
-        y = horizon - 6 + dy
-        if y >= horizon or y < 0:
-            continue
-        t = (dy + r) / (2 * r)
-        c = SUN[min(len(SUN) - 1, int(t * len(SUN)))]
-        half = int(math.floor(math.sqrt(max(0.0, r * r - dy * dy)) + 0.4))
-        art.hline(sun_x - half, y, half * 2 + 1, c)
-    for y, gap in ((horizon - 12, 1), (horizon - 8, 1), (horizon - 5, 2), (horizon - 2, 2)):
-        for k in range(gap):
-            art.hline(sun_x - 26, y + k, 53, "#ff9d6a" if y < horizon - 6 else "#ffb46a")
-    for y in (6, 11, 17):
-        x = rng.randrange(0, PICTURE_W - 40)
-        art.hline(x, y, rng.randrange(14, 34), "#ff9fb4")
-    x = -2
-    while x < PICTURE_W:
-        w = rng.randrange(7, 14)
-        h = rng.randrange(14, 34) if abs(x - sun_x) > 30 else rng.randrange(6, 14)
-        building(art, x, w, horizon - h, horizon, rng.choice(["#4a2f80", "#3d2872", "#56388a"]), rng, lit=0.4)
-        x += w + rng.randrange(0, 3)
-    art.rect(0, horizon, PICTURE_W, PICTURE_H - horizon, "#1a1233")
-    for dx in range(0, PICTURE_W, 12):
-        art.hline(dx + 2, horizon + 4, 5, "#4a3a7a")
-    art.hline(0, horizon, PICTURE_W, "#2e2152")
-    return art
-
-
-def scene_palms(art: Art, rng) -> None:
-    def frond_set(cx, cy, flip):
-        for angle, length, droop in ((150, 26, 10), (120, 22, 4), (60, 22, 4), (30, 28, 10), (5, 22, 16), (175, 20, 16)):
-            a = math.radians(180 - angle if flip else angle)
-            tip = (cx + math.cos(a) * length, cy - math.sin(a) * length * 0.5 + droop)
-            ctrl = (cx + math.cos(a) * length * 0.5, cy - 7)
-            for k, (x, y) in enumerate(bezier((cx, cy), ctrl, tip, length * 2)):
-                art.px(int(x), int(y), SILHOUETTE)
-                if k % 2 == 0 and k < length * 1.8:
-                    for j in range(int(4 * (1 - k / (length * 2))) + 1):
-                        art.px(int(x), int(y) + 1 + j, SILHOUETTE)
-        art.disc(cx, cy, 2, SILHOUETTE)
-
-    for base_x, top_y, flip in ((30, 6, False), (PICTURE_W - 32, 3, True)):
-        for k, (x, y) in enumerate(bezier((base_x, PICTURE_H - 8), (base_x + (8 if not flip else -8), 26), (base_x + (3 if not flip else -3), top_y), 40)):
-            art.rect(int(x), int(y), 2, 2, SILHOUETTE)
-        frond_set(base_x + (3 if not flip else -3), top_y, flip)
-
-
-def lamp(art: Art, x: int, top: int, bottom: int) -> None:
-    art.vline(x, top, bottom - top, "#1e1238")
-    art.hline(x - 2, top, 5, "#1e1238")
-    art.px(x - 2, top + 1, "#ffd36e")
-    art.px(x + 2, top + 1, "#ffd36e")
-
-
-def paint_flat(art: Art) -> None:
-    """Stash Flat: a three-storey deco block with lit windows and a teal door."""
-    x, w, top, base = 52, 66, 13, PICTURE_H - 8
-    art.rect(x + w - 10, top + 2, 10, base - top - 2, "#b85a7a")
-    art.rect(x, top, w - 10, base - top, "#5e4580")
-    art.rect(x - 2, top - 3, w - 6, 3, "#ff7f8a")
-    art.rect(x + 14, top - 7, 12, 4, "#3a2a5e")
-    art.rect(x + 18, top - 9, 4, 2, "#2a1d44")
-    for floor in range(3):
-        y = top + 4 + floor * 8
-        art.hline(x, y + 6, w - 10, "#ff7f8a" if floor < 2 else "#5e4580")
-        for k in range(6):
-            wx = x + 4 + k * 8
-            lit = (k + floor) % 4 != 1
-            art.rect(wx, y, 4, 4, "#ffd36e" if lit else "#3a2a5e")
-            if lit:
-                art.px(wx, y, "#fff2b0")
-    art.rect(x + 8, base - 9, 14, 2, "#ff7fa0")
-    art.rect(x + 10, base - 7, 10, 7, "#2a1d44")
-    art.rect(x + 11, base - 6, 4, 6, "#3fe0c8")
-    art.rect(x + 16, base - 6, 3, 6, "#3fe0c8")
-    art.hline(x - 4, base - 1, w + 8, "#140c26")
-    lamp(art, x + w + 22, base - 17, base)
-
-
-def paint_house(art: Art) -> None:
-    """Safe House: a low house with a tiled roof, a porch light and palms."""
-    x, w, base = 50, 70, PICTURE_H - 8
-    art.poly([(x - 4, base - 18), (x + w // 2, base - 30), (x + w + 4, base - 18)], "#c4504a")
-    for k in range(5):
-        art.hline(x - 2 + k * 2, base - 18 - k * 2, w + 4 - k * 4, "#e0675a" if k % 2 else "#c4504a")
-    art.rect(x, base - 18, w, 18, "#f2d9b8")
-    art.hline(x, base - 18, w, "#d8b896")
-    for wx in (x + 6, x + w - 18):
-        art.rect(wx, base - 14, 12, 7, "#5a3a5e")
-        art.rect(wx + 1, base - 13, 10, 5, "#ffd36e")
-        art.vline(wx + 6, base - 13, 5, "#c48a4a")
-    art.rect(x + w // 2 - 5, base - 13, 10, 13, "#6a3a3e")
-    art.rect(x + w // 2 - 4, base - 12, 8, 12, "#3fb8a8")
-    art.px(x + w // 2 + 2, base - 6, "#ffd36e")
-    art.px(x + w // 2 - 7, base - 13, "#ffe9a0")
-    art.rect(x - 8, base - 3, w + 16, 3, "#2e6a4a")
-    art.hline(x - 8, base - 3, w + 16, "#3f8a5a")
-
-
-def paint_lockup(art: Art) -> None:
-    """Lock-up: a squat garage with a roll-up door and a teal neon trim."""
-    x, w, base = 48, 64, PICTURE_H - 8
-    art.rect(x, base - 24, w, 24, "#4b3a75")
-    art.rect(x - 3, base - 27, w + 6, 3, "#3a2a5e")
-    art.hline(x - 3, base - 27, w + 6, "#42e8d0")
-    art.hline(x - 3, base - 25, w + 6, "#2aa898")
-    art.rect(x + 14, base - 33, 26, 6, "#2a1d44")
-    art.rect(x + 15, base - 32, 24, 4, "#ff6fae")
-    art.rect(x + 8, base - 19, w - 16, 19, "#2a2040")
-    for y in range(base - 18, base, 2):
-        art.hline(x + 9, y, w - 18, "#8a83a8")
-        art.hline(x + 9, y + 1, w - 18, "#6e6890")
-    art.hline(x + 9, base - 19, w - 18, "#42e8d0")
-    art.rect(x + w // 2 - 3, base - 4, 6, 2, "#ffd36e")
-    lamp(art, x + w + 18, base - 16, base)
-
-
-def paint_body_shop(art: Art) -> None:
-    """Body Shop: two bays, one open with a car inside, under a big sign."""
-    x, w, base = 40, 92, PICTURE_H - 8
-    art.rect(x, base - 26, w, 26, "#3e3070")
-    art.rect(x, base - 30, w, 4, "#2a1d50")
-    art.rect(x + 20, base - 37, 52, 7, "#2a1d44")
-    art.rect(x + 21, base - 36, 50, 5, "#ffd36e")
-    for k in range(9):
-        art.rect(x + 24 + k * 5, base - 35, 3, 3, "#c4823a")
-    for k, bay in enumerate((x + 6, x + 50)):
-        art.rect(bay, base - 20, 36, 20, "#211838")
-        if k == 0:
-            for y in range(base - 19, base, 2):
-                art.hline(bay + 1, y, 34, "#7d76a0")
-        else:
-            art.rect(bay + 1, base - 19, 34, 19, "#4a3a78")
-            art.rect(bay + 6, base - 9, 24, 6, "#ff5a7a")
-            art.rect(bay + 10, base - 13, 14, 4, "#ff5a7a")
-            art.rect(bay + 12, base - 12, 10, 2, "#9fe8ff")
-            art.rect(bay + 8, base - 3, 4, 3, "#140c26")
-            art.rect(bay + 24, base - 3, 4, 3, "#140c26")
-            art.px(bay + 29, base - 7, "#ffe9a0")
-    art.hline(x, base - 21, w, "#42e8d0")
-
-
-def paint_warehouse(art: Art) -> None:
-    """Dodge Island Warehouse: a long shed with a saw-tooth roof, containers
-    and a crane against the sky."""
-    base = PICTURE_H - 8
-    art.rect(150, 4, 3, base - 4, "#2a1d44")
-    art.rect(120, 4, 44, 3, "#2a1d44")
-    art.vline(132, 7, 10, "#2a1d44")
-    art.rect(128, 17, 8, 4, "#ff6f8a")
-    x, w = 24, 104
-    for k in range(6):
-        sx = x + k * 18
-        art.poly([(sx, base - 22), (sx + 18, base - 30), (sx + 18, base - 22)], "#5a4a8a")
-        art.vline(sx + 17, base - 30, 8, "#ffd36e")
-    art.rect(x, base - 22, w + 4, 22, "#463a78")
-    art.hline(x, base - 22, w + 4, "#5e52a0")
-    for k in range(4):
-        dx = x + 8 + k * 25
-        art.rect(dx, base - 15, 16, 15, "#2a2046")
-        for y in range(base - 14, base, 2):
-            art.hline(dx + 1, y, 14, "#6e6890")
-    for k, c in enumerate(("#ff6f8a", "#3fc8d8", "#ffb36b", "#8a6fd8")):
-        cx = 138 + (k % 2) * 16
-        cy = base - 8 - (k // 2) * 7
-        art.rect(cx, cy, 15, 6, c)
-        for vx in range(cx + 2, cx + 14, 3):
-            art.vline(vx, cy + 1, 4, mix(c, "#000000", 0.25))
-
-
-PROPERTIES = {
-    "property_stash_flat": (paint_flat, 3),
-    "property_safe_house": (paint_house, 5),
-    "property_lockup": (paint_lockup, 8),
-    "property_body_shop": (paint_body_shop, 13),
-    "property_warehouse": (paint_warehouse, 21),
-}
-
-
-def property_picture(painter, seed) -> Art:
-    rng = seeded(seed)
-    art = scene_backdrop(rng)
-    scene_palms(art, rng)
-    painter(art)
-    return art
-
-
 # --------------------------------------------------------------------- main
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
@@ -734,17 +535,15 @@ def main() -> None:
     for name, fn in ICONS.items():
         fn().save(OUT / f"{name}.png")
     button_shell().save(OUT / "button_shell.png")
-    for name, (painter, seed) in PROPERTIES.items():
-        property_picture(painter, seed).save(OUT / f"{name}.png")
     for name, data in PORTRAITS.items():
         portrait(data).save(OUT / f"portrait_{name}.png")
-    print("Wrote wallpaper, %d icons, %d property pictures and %d portraits to %s" % (len(ICONS), len(PROPERTIES), len(PORTRAITS), OUT.relative_to(ROOT)))
+    print("Wrote wallpaper, %d icons and %d portraits to %s" % (len(ICONS), len(PORTRAITS), OUT.relative_to(ROOT)))
     if "--preview" in sys.argv:
         preview(back, front)
 
 
 def preview(back: Art, front: Art) -> None:
-    """A 360 x 800 home-screen-sized view at 2x, plus icons and pictures."""
+    """A 360 x 800 home-screen-sized view at 2x, with the app icons."""
     view_w, view_h = 180, 400
     horizon_on_screen = 320
     canvas = Art(view_w, view_h, NIGHT_TOP)
@@ -764,12 +563,7 @@ def preview(back: Art, front: Art) -> None:
             day = Art(ICON, ICON)
             day.apply(np.array(digits) > 0, "#241a33")
             canvas.paste(day, 16 + (k % 3) * 56, 232 + (k // 3) * 44)
-    big = Image.fromarray(canvas.a, "RGBA").resize((view_w * 2, view_h * 2), Image.NEAREST)
-    pics = [Image.open(OUT / f"{n}.png") for n in PROPERTIES]
-    sheet = Image.new("RGBA", (view_w * 2 + 20 + PICTURE_W * 2, max(view_h * 2, len(pics) * (PICTURE_H * 2 + 8))), (40, 40, 40, 255))
-    sheet.paste(big, (0, 0))
-    for k, p in enumerate(pics):
-        sheet.paste(p.resize((PICTURE_W * 2, PICTURE_H * 2), Image.NEAREST), (view_w * 2 + 20, k * (PICTURE_H * 2 + 8)))
+    sheet = Image.fromarray(canvas.a, "RGBA").resize((view_w * 2, view_h * 2), Image.NEAREST)
     path = ROOT / "build" / "scenes-preview.png"
     path.parent.mkdir(exist_ok=True)
     sheet.save(path)

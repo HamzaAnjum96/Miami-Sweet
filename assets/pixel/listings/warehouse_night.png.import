@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b7vywg55wg1s6"
-path="res://.godot/imported/palm_arcade.png-b86688bb3ca131083018a14dc8f1f12e.ctex"
+uid="uid://ob4qnoq4han7"
+path="res://.godot/imported/warehouse_night.png-225c8c2cebea06e4b408258e7fb8e438.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/pixel/map_ui/palm_arcade.png"
-dest_files=["res://.godot/imported/palm_arcade.png-b86688bb3ca131083018a14dc8f1f12e.ctex"]
+source_file="res://assets/pixel/listings/warehouse_night.png"
+dest_files=["res://.godot/imported/warehouse_night.png-225c8c2cebea06e4b408258e7fb8e438.ctex"]
 
 [params]
 
