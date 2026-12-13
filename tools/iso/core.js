@@ -309,15 +309,17 @@ function sunShadow(sc, X, Y, Z, nx, ny, nz, S) {
 // How bright each kind of light is right now.
 function eI(kind, key, t, L) {
   switch (kind) {
-    case 1: var lit = key < L.win, tog = hh((key * 1e6) | 0, Math.floor(t / 7 + key * 13), 3) < 0.035; return (lit !== tog) ? L.winI : 0;
-    case 2: var f = L.neon; if (key > 0.9 && hh((key * 1e6) | 0, Math.floor(t * 12), 5) < 0.3) f *= 0.12; return f;
+    // a window is on or off by the hour; now and then one in a hundred switches for a while
+    case 1: var lit = key < L.win, tog = hh((key * 1e6) | 0, Math.floor(t / 45 + key * 13), 3) < 0.012; return (lit !== tog) ? L.winI : 0;
+    // about one sign in thirty has a bad spell now and then, and stutters through it
+    case 2: var f = L.neon, k2 = (key * 1e6) | 0; if (key > 0.967 && hh(k2, Math.floor(t / 9), 7) < 0.3 && hh(k2, Math.floor(t * 6), 5) < 0.3) f *= 0.15; return f;
     case 3: return L.lamp;
-    case 4: return L.neon * (0.85 + 0.15 * hh((key * 1e6) | 0, Math.floor(t * 3), 2));
+    case 4: return L.neon * (0.92 + 0.08 * hh((key * 1e6) | 0, Math.floor(t), 2));
     case 5: return 0.7 + 0.3 * hh((key * 1e6) | 0, Math.floor(t * 9), 9);
     case 6: return L.lamp > 0.1 ? 1 : 0;
     case 7: return L.shop;
     case 8: return ((Math.floor(t * 2.5) + (key > 0.5 ? 1 : 0)) & 1) ? 1 : 0.08;
-    case 9: return (t % 1.7) < 0.3 ? 1 : 0.05;
+    case 9: return ((t + key * 3) % 3) < 0.4 ? 1 : 0.05; // aviation lights, each on its own beat
     case 10: return L.neon > 0 ? (hh((key * 1e6) | 0, Math.floor(t * 10), 4) < 0.35 ? 0.9 : 0.05) : 0; // broken neon
     case 11: return 1; // signal / always-on
     case 12: return L.neon * 0.75; // facade uplights

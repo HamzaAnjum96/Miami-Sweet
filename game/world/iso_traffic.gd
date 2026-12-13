@@ -10,12 +10,16 @@ extends RefCounted
 
 ## Boats under way: a path in map units, a speed in map units a second and the boat.
 const ROUTES := [
-	[[Vector2(470, 1140), Vector2(620, 1170), Vector2(760, 1232), Vector2(880, 1262), Vector2(990, 1290)], 7.0, "yacht"],
-	[[Vector2(610, 420), Vector2(630, 700), Vector2(612, 880), Vector2(660, 1160), Vector2(560, 1320)], 10.0, "boat"],
-	[[Vector2(760, 1470), Vector2(770, 1700), Vector2(720, 1900), Vector2(610, 1960)], 9.0, "boat"],
-	[[Vector2(20, 1010), Vector2(140, 1058), Vector2(262, 1100), Vector2(396, 1150)], 4.0, "boat"],
-	[[Vector2(700, 300), Vector2(720, 560), Vector2(690, 760)], 6.0, "yacht"],
+	[[Vector2(470, 1140), Vector2(620, 1170), Vector2(760, 1232), Vector2(880, 1262), Vector2(990, 1290)], 2.2, "yacht"],
+	[[Vector2(610, 420), Vector2(630, 700), Vector2(612, 880), Vector2(660, 1160), Vector2(560, 1320)], 3.2, "boat"],
+	[[Vector2(760, 1470), Vector2(770, 1700), Vector2(720, 1900), Vector2(610, 1960)], 3.0, "boat"],
+	[[Vector2(20, 1010), Vector2(140, 1058), Vector2(262, 1100), Vector2(396, 1150)], 1.5, "boat"],
+	[[Vector2(700, 300), Vector2(720, 560), Vector2(690, 760)], 2.0, "yacht"],
 ]
+## Cruising speeds in map units a second: unhurried, so the city drifts rather than races.
+const HIGHWAY_SPEED := 8.0
+const MAIN_SPEED := 5.0
+const CAUSEWAY_SPEED := 6.0
 ## Lane centres either side of a road's middle, in map units, and the gap between cars.
 const MAIN_LANES := [2.0]
 const HIGHWAY_LANES := [1.75, 4.75]
@@ -48,12 +52,12 @@ func _init(city: CityData, manifest: Dictionary, p_projection: Transform2D, p_sh
 	for road in city.roads:
 		var highway := road.kind == RoadDef.Kind.HIGHWAY
 		_add_road(road.path, HIGHWAY_LANES if highway else MAIN_LANES, HIGHWAY_GAP if highway else MAIN_GAP,
-			(24.0 if highway else 15.0), rng, cars, vans, null)
+			(HIGHWAY_SPEED if highway else MAIN_SPEED), rng, cars, vans, null)
 		if not highway:
 			_add_pavements(road.path, rng, int(movers.shirts), int(movers.skins))
 	for bridge in city.causeways:
 		if bridge.path.size() > 1 and bridge.title != "Tide Pier":
-			_add_road(bridge.path, MAIN_LANES, MAIN_GAP, 17.0, rng, cars, vans, bridge)
+			_add_road(bridge.path, MAIN_LANES, MAIN_GAP, CAUSEWAY_SPEED, rng, cars, vans, bridge)
 	for route: Array in ROUTES:
 		var path := PackedVector2Array(route[0])
 		boats.append({"path": path, "cum": _cumulative(path), "speed": route[1], "kind": route[2],
@@ -86,7 +90,7 @@ func _add_pavements(path: PackedVector2Array, rng: RandomNumberGenerator, shirts
 	for side in [-1.0, 1.0]:
 		var people: Array[Array] = []
 		for k in maxi(1, floori(length / WALK_GAP)):
-			people.append([rng.randf() * length * 2.0, rng.randf_range(1.0, 1.8),
+			people.append([rng.randf() * length * 2.0, rng.randf_range(0.45, 0.8),
 				"walker%d_%d" % [rng.randi_range(0, shirts - 1), rng.randi_range(0, skins - 1)]])
 		pavements.append({"path": path, "cum": cum, "length": length, "offset": PAVEMENT * side,
 			"people": people, "box": _bounds(path)})
@@ -126,7 +130,7 @@ func draw(ci: CanvasItem, rect: Rect2, t: float, level := 99, has_car := true) -
 			var p: Vector2 = at[0] + Vector2(-d.y, d.x) * float(walk.offset)
 			var view := projection * p
 			if near.has_point(view):
-				shown.append([p.x + p.y, view, "%s_%d" % [person[2], int(t * 4.0 + float(person[0])) & 1]])
+				shown.append([p.x + p.y, view, "%s_%d" % [person[2], int(t * 2.5 + float(person[0])) & 1]])
 	var wakes: Array[Vector2] = []
 	for boat in boats:
 		if not near.intersects(boat.box):

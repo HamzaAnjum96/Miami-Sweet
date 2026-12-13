@@ -60,8 +60,8 @@ void vertex() {
 // tiling texture of random values (filtered, so a lookup is one fetch), cut into two steps.
 float cloud(vec2 world) {
 	vec2 c = floor(world * 0.5) * 2.0;
-	float nv = texture(clouds_tex, vec2(c.x + clock * 5.0, c.y - clock * 2.5) / (80.0 * CLOUD_CELLS)).r * 0.8
-		+ texture(clouds_tex, vec2(c.x, c.y + clock) / (23.0 * CLOUD_CELLS) + 0.37).r * 0.2;
+	float nv = texture(clouds_tex, vec2(c.x + clock * 2.0, c.y - clock * 1.0) / (80.0 * CLOUD_CELLS)).r * 0.8
+		+ texture(clouds_tex, vec2(c.x, c.y + clock * 0.4) / (23.0 * CLOUD_CELLS) + 0.37).r * 0.2;
 	return nv > 0.66 ? 0.8 : (nv > 0.62 ? 0.9 : 1.0);
 }
 
@@ -70,18 +70,21 @@ float emission(int kind, float key) {
 	int k = int(floor(key * 1000000.0));
 	float t = clock;
 	if (kind == 1) {
+		// on or off by the hour; now and then one in a hundred switches for a while
 		bool lit = key < win;
-		bool toggled = hh(k, int(floor(t / 7.0 + key * 13.0)), 3) < 0.035;
+		bool toggled = hh(k, int(floor(t / 45.0 + key * 13.0)), 3) < 0.012;
 		return lit != toggled ? win_i : 0.0;
 	}
 	if (kind == 2) {
-		return (key > 0.9 && hh(k, int(floor(t * 12.0)), 5) < 0.3) ? neon * 0.12 : neon;
+		// about one sign in thirty has a bad spell now and then, and stutters through it
+		bool spell = key > 0.967 && hh(k, int(floor(t / 9.0)), 7) < 0.3;
+		return (spell && hh(k, int(floor(t * 6.0)), 5) < 0.3) ? neon * 0.15 : neon;
 	}
 	if (kind == 3) {
 		return lamp;
 	}
 	if (kind == 4) {
-		return neon * (0.85 + 0.15 * hh(k, int(floor(t * 3.0)), 2));
+		return neon * (0.92 + 0.08 * hh(k, int(floor(t)), 2));
 	}
 	if (kind == 5) {
 		return 0.7 + 0.3 * hh(k, int(floor(t * 9.0)), 9);
@@ -96,7 +99,7 @@ float emission(int kind, float key) {
 		return ((int(floor(t * 2.5)) + (key > 0.5 ? 1 : 0)) & 1) == 1 ? 1.0 : 0.08;
 	}
 	if (kind == 9) {
-		return mod(t, 1.7) < 0.3 ? 1.0 : 0.05;
+		return mod(t + key * 3.0, 3.0) < 0.4 ? 1.0 : 0.05;
 	}
 	if (kind == 10) {
 		return neon > 0.0 ? (hh(k, int(floor(t * 10.0)), 4) < 0.35 ? 0.9 : 0.05) : 0.0;
@@ -174,7 +177,7 @@ void fragment() {
 	// back, each patch of trees on its own beat
 	if ((code & 15) == 8 && a.g > a.r && a.g > a.b) {
 		ivec2 patch = ivec2(floor(view_px / 16.0)) + 4096;
-		float sway = sin(clock * 1.3 + hh(patch.x, patch.y, 31) * 6.283);
+		float sway = sin(clock * 0.6 + hh(patch.x, patch.y, 31) * 6.283);
 		int dx = sway > 0.6 ? 1 : (sway < -0.6 ? -1 : 0);
 		if (dx != 0) {
 			ivec2 q = ivec2(clamp(t.x + dx, 0, half_size.x - 1), t.y);
@@ -191,16 +194,16 @@ void fragment() {
 		col += sun_c * sun_i * dot(sun_w, SKY);
 		// reflections waver and break up, and the sun or the lamps glint off the water
 		int row = int(floor(view_px.y)) + 4096;
-		int dx = int(round(sin(float(row) * 0.9 + clock * 2.3) * 1.2));
+		int dx = int(round(sin(float(row) * 0.9 + clock * 1.1) * 1.2));
 		ivec2 s = ivec2(clamp(t.x + dx, 0, half_size.x - 1), t.y);
 		vec4 b2 = texelFetch(TEXTURE, s + ivec2(half_size.x, 0), 0);
 		if (((255 - byte(b2.a)) >> 4) == 14) {
 			glow = b2.rgb;
 		}
-		glow *= (row + int(floor(clock * 5.0))) % 3 == 0 ? 0.35 : 1.0;
+		glow *= (row + int(floor(clock * 1.5))) % 3 == 0 ? 0.35 : 1.0;
 		int wx = int(floor(world.x)) + 8192;
 		int wy = int(floor(world.y)) + 8192;
-		if (hh(wx >> 1, wy, int(floor(clock * 1.6 + hh(wx, wy, 1) * 8.0))) > 0.986) {
+		if (hh(wx >> 1, wy, int(floor(clock * 0.7 + hh(wx, wy, 1) * 8.0))) > 0.99) {
 			col += vec3(sun_i > 0.5 ? 70.0 : 28.0 * lamp) / 255.0;
 		}
 	}
