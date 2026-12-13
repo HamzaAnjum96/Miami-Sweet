@@ -88,6 +88,9 @@ func _catalogue() -> void:
 		and int(at_cart.seconds) == 75, "the pool cart takes 6 baggies for $112 in 1 min 15 sec")
 	check(desk.vehicle == "car" and cart.vehicle == "car" and desk.once and cart.once and desk.id == cart.id,
 		"both receiving spots need the car and share one job and one-time guard")
+	var offer_text := Messenger.shared().pitch(hotel, plain)
+	check(hotel.contact == "nico" and offer_text.begins_with("Hotel Mirage") and offer_text.contains("Welcome desk: 4 baggies and 2 taffy packs for $146")
+		and offer_text.contains("Pool cart: 6 baggies for $112"), "Nico's offer names both spots with their goods and payouts")
 	var refill: Job = catalog["hotel_refill"]
 	check(_goods(refill.variant("welcome_desk").quote(plain)) == "3 baggies, 2 taffy packs"
 		and int(refill.variant("welcome_desk").quote(plain).reward.cash) == 115
@@ -268,12 +271,14 @@ func _pool_cart(folder: String) -> void:
 	check(runner.start("round_hotel", clock, "valet", offer) == JobRunner.OFFER_CHANGED and _untouched(state, balance, 6),
 		"an option the hotel doesn't offer is refused")
 	runner.store = func(_state: GameState) -> bool: return false
-	check(runner.start("round_hotel", clock, "pool_cart", offer) == "Couldn't save. Nothing was spent." and _untouched(state, balance, 6),
-		"a failed save leaves the order, the stock and the car available")
+	check(runner.start("round_hotel", clock, "pool_cart", offer) == "Couldn't save. Nothing was spent." and _untouched(state, balance, 6)
+		and not state.flags.has("msg:hotel_cart_sent"), "a failed save leaves the order, the stock and the car available, with no reply")
 	runner.store = store.save
 	check(runner.start("round_hotel", clock, "pool_cart", offer).is_empty(), "the pool cart dispatches on the terms shown")
 	check(not runner.start("round_hotel", clock, "pool_cart", offer).is_empty() and state.contracts.size() == 1
 		and state.count("baggie") == 0, "a second fast tap starts nothing and spends nothing more")
+	check(state.flags.get("msg:hotel_cart_sent", false) and not state.flags.get("msg:hotel_desk_sent", false)
+		and _texts(state, "maps:hotel_mirage:round_hotel").size() == 1, "Nico's one reply on dispatch is about the pool cart")
 	if state.contracts.is_empty():
 		return
 	var deal: Dictionary = state.contracts[0]
@@ -316,9 +321,11 @@ func _pool_cart(folder: String) -> void:
 		"the receipt names the receiving spot and the car comes back")
 	check(_count(state, "hotel_round", "baggie") == 6 and _count(state, "across_bay", "baggie") == 6
 		and _count(state, "hotel_round", "taffy") == 0, "the six baggies count towards every matching target")
-	var replies := state.inbox.filter(func(m: Dictionary) -> bool: return m.link == "maps:hotel_mirage:hotel_refill")
+	var replies := _texts(state, "maps:hotel_mirage:hotel_refill")
 	check(replies.size() == 1 and state.flags.get("msg:pool_thanks", false) and not state.flags.get("msg:round_thanks", false),
 		"one reply links the pool cart restock and the welcome desk reply stays unsent")
+	check(replies.size() == 1 and replies[0].contact == "nico" and str(replies[0].text).contains("four baggies"),
+		"Nico's reply names the restock's goods")
 
 	# The refill follows the choice, and the player can't swap it.
 	state = store.load_state()
@@ -347,6 +354,8 @@ func _welcome_desk(folder: String) -> void:
 	var offer: Dictionary = catalog["round_hotel"].variant("welcome_desk").quote(state)
 	check(runner.start("round_hotel", clock, "welcome_desk", offer).is_empty() and state.count("baggie") == 3
 		and state.count("taffy") == 2, "the welcome desk takes four baggies and two taffy packs")
+	check(state.flags.get("msg:hotel_desk_sent", false) and not state.flags.get("msg:hotel_cart_sent", false),
+		"Nico's reply on dispatch is about the welcome desk")
 	check(runner.start("round_hotel", clock, "pool_cart", catalog["round_hotel"].variant("pool_cart").quote(state)) == "This job is already running"
 		and state.contracts.size() == 1, "the other spot can't run alongside it")
 	if state.contracts.is_empty():
@@ -358,8 +367,9 @@ func _welcome_desk(folder: String) -> void:
 	check(_count(state, "hotel_round", "baggie") == 4 and _count(state, "hotel_round", "taffy") == 2
 		and _count(state, "lobby_account", "taffy") == 2 and _count(state, "across_bay", "baggie") == 4,
 		"both sweets count towards every matching target")
-	check(state.flags.get("msg:round_thanks", false) and not state.flags.get("msg:pool_thanks", false),
-		"the welcome desk reply links its refill")
+	var replies := _texts(state, "maps:hotel_mirage:hotel_refill")
+	check(state.flags.get("msg:round_thanks", false) and not state.flags.get("msg:pool_thanks", false) and replies.size() == 1
+		and str(replies[0].text).contains("Three baggies and two taffy packs"), "the welcome desk reply links its refill and names its goods")
 	var refill: Job = catalog["hotel_refill"].current(store.load_state())
 	var terms := refill.quote(state)
 	check(refill.option_id == "welcome_desk" and _goods(terms) == "3 baggies, 2 taffy packs" and int(terms.reward.cash) == 115
@@ -407,6 +417,8 @@ func _old_hotel_saves(folder: String) -> void:
 		"an old running delivery reads as the welcome desk")
 	if state.contracts.is_empty():
 		return
+	runner.tick(clock)
+	check(not state.flags.has("msg:hotel_desk_sent"), "an old running delivery gets no late dispatch reply")
 	_collect(runner, state.contracts[0])
 	check(state.cash == balance + 146 and state.flags.get("done:round_hotel", false)
 		and state.flags.get(Job.choice_flag("round_hotel", "welcome_desk"), false) and state.flags.get("msg:round_thanks", false),
@@ -443,6 +455,10 @@ func _hotel_runner(save: Callable) -> JobRunner:
 func _untouched(state: GameState, cash: int, baggies: int) -> bool:
 	return state.cash == cash and state.count("baggie") == baggies and state.contracts.is_empty() \
 		and not state.free_vehicle("car").is_empty() and not state.flags.has("done:round_hotel")
+
+
+func _texts(state: GameState, link: String) -> Array[Dictionary]:
+	return state.inbox.filter(func(m: Dictionary) -> bool: return m.link == link)
 
 
 ## "4 baggies, 2 taffy packs"

@@ -5,9 +5,9 @@
 [resource]
 script = ExtResource("1")
 id = "pool_thanks"
-contact = "lio"
+contact = "nico"
 text = "The pool cart sold out before lunch. They'll take four baggies whenever you're passing. The attendant knows your car."
 trigger = 1
 flag = "option:round_hotel:pool_cart"
 link = "maps:hotel_mirage:hotel_refill"
-link_label = "Open pool cart restock"
+link_label = "Open the pool cart restock"

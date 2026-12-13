@@ -60,16 +60,23 @@ static func unread(state: GameState, contact := "") -> int:
 
 
 ## The recommendation for a job, e.g. "Ten-pack at Tide Pier: $90 for 10 baggies."
+## {options} lists a choice's terms: "Pool cart: 6 baggies for $112. ..."
 func pitch(job: Job, state: GameState) -> String:
 	var deal := job.quote(state)
 	var place := job.place
 	var city_place: PlaceDef = (load(EventCalendar.CITY) as CityData).place(job.place)
 	if city_place:
 		place = city_place.title
+	var choices := PackedStringArray()
+	for option in job.options:
+		var terms := job.variant(option.id).quote(state)
+		choices.append("%s: %s for %s" % [option.label, _plain(Ledger.describe(terms.cost, "")),
+			_plain(Ledger.describe(terms.reward, ""))])
 	var text := job.pitch if not job.pitch.is_empty() else "{title} at {place}. Pay {pay}, get {get}."
 	return text.format({"title": job.title, "place": place, "pay": _plain(Ledger.describe(deal.cost, "")),
 		"get": _plain(Ledger.describe(deal.reward, "")), "need": _plain(Ledger.describe(deal.cost, "")),
-		"time": Ledger.duration(int(deal.seconds)), "odds": "%d%%" % roundi(float(deal.odds) * 100.0)})
+		"time": Ledger.duration(int(deal.seconds)), "odds": "%d%%" % roundi(float(deal.odds) * 100.0),
+		"options": ". ".join(choices)})
 
 
 func _due(m: MessageDef, state: GameState) -> bool:
@@ -78,6 +85,9 @@ func _due(m: MessageDef, state: GameState) -> bool:
 			return state.flags.get(m.flag, false)
 		MessageDef.Trigger.LEVEL:
 			return state.level() >= m.level
+		MessageDef.Trigger.JOB_START:
+			return state.contracts.any(func(deal: Dictionary) -> bool:
+				return deal.job == m.job and (m.option.is_empty() or str(deal.get("option", "")) == m.option))
 	return true
 
 

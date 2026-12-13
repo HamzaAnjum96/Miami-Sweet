@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="MessageDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/message_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "hotel_desk_sent"
+contact = "nico"
+text = "Desk has the trays out. Pull in under the canopy, hand them over and keep it quick."
+trigger = 3
+link = "maps:hotel_mirage:round_hotel"
+link_label = "Open in Maps"
+job = "round_hotel"
+option = "welcome_desk"

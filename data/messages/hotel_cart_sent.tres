@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="MessageDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/message_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "hotel_cart_sent"
+contact = "nico"
+text = "Pool cart it is. Take the side lane past the cabanas to the service edge. Six baggies, in and out."
+trigger = 3
+link = "maps:hotel_mirage:round_hotel"
+link_label = "Open in Maps"
+job = "round_hotel"
+option = "pool_cart"

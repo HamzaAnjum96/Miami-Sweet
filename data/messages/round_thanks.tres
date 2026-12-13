@@ -5,9 +5,9 @@
 [resource]
 script = ExtResource("1")
 id = "round_thanks"
-contact = "lio"
-text = "The hotel wants to keep the welcome trays stocked. Bring three baggies and two taffy packs next time. The desk is expecting you."
+contact = "nico"
+text = "The desk wants the welcome trays kept full. Three baggies and two taffy packs whenever you're passing."
 trigger = 1
 flag = "option:round_hotel:welcome_desk"
 link = "maps:hotel_mirage:hotel_refill"
-link_label = "Open hotel refill"
+link_label = "Open the welcome tray refill"
