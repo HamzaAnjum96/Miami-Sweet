@@ -2,13 +2,16 @@ extends SceneTree
 ## Plays the phone in an offscreen window and saves a screenshot of each
 ## app, for design review. Needs a display; on a server:
 ##   xvfb-run godot --rendering-driver opengl3 --script res://tools/phone_preview.gd
-## Writes build/previews/phone-*.png.
+## Writes build/previews/phone-*.png. With LARGE_TEXT=1 in the environment it
+## turns on Settings > Large text and writes phone-*-large.png instead.
 
 const OUT := "res://build/previews"
 const Scene = preload("res://game/main.tscn")
 
 var ui: Control
 var vp: SubViewport
+## Added to every file name (-large with Large text).
+var suffix := ""
 
 
 func _initialize() -> void:
@@ -22,6 +25,9 @@ func _run() -> void:
 	EventCalendar.shared().utc_offset = 0
 	var now := Time.get_unix_time_from_datetime_string("2026-12-11T21:00:00")
 	await _open(folder, now, Vector2i(360, 800))
+	if OS.get_environment("LARGE_TEXT") == "1":
+		ui.set_setting("large_text", true)
+		suffix = "-large"
 	await _shot("phone-01-home")
 	# Keep transient banners from covering controls in subsequent review shots.
 	ui.settings.banners = false
@@ -112,5 +118,5 @@ func _settle(frames: int) -> void:
 func _shot(file: String) -> void:
 	await _settle(24)
 	await RenderingServer.frame_post_draw
-	vp.get_texture().get_image().save_png(ProjectSettings.globalize_path(OUT.path_join(file + ".png")))
-	print("Saved ", file)
+	vp.get_texture().get_image().save_png(ProjectSettings.globalize_path(OUT.path_join(file + suffix + ".png")))
+	print("Saved ", file + suffix)

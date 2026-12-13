@@ -17,6 +17,10 @@ const SMALL_SIZE := 8
 const BODY_SIZE := 14
 const TITLE_SIZE := 24
 const HERO_SIZE := 32
+## How much larger smooth text is with Settings > Large text. Titles grow half
+## as much; the pixel face keeps its whole sizes.
+const LARGE_TEXT := 1.2
+static var text_scale := 1.0
 
 ## Palette.
 const NIGHT := Color("#171425")
@@ -97,7 +101,7 @@ static func _smooth(f: FontFile) -> FontFile:
 
 ## The face and size for a requested face and size. The pixel face snaps to
 ## 8, 16 or 32; titles grow a little in Barlow Condensed; body text settles
-## on DM Sans at 11 to 16.
+## on DM Sans at 11 to 16. Large text scales the smooth faces.
 static func face(requested: Font, size_px: int) -> Array:
 	if requested == PIXEL:
 		if size_px >= 26:
@@ -106,17 +110,45 @@ static func face(requested: Font, size_px: int) -> Array:
 			return [PIXEL, 16]
 		return [PIXEL, 8]
 	if requested == DISPLAY:
-		if size_px >= 17:
-			return [DISPLAY, mini(size_px + 4, 30)]
-		return [DISPLAY, 18]
+		var title := mini(size_px + 4, 30) if size_px >= 17 else 18
+		return [DISPLAY, roundi(title * lerpf(1.0, text_scale, 0.5))]
 	var body: Font = BODY_MEDIUM if requested == BODY_MEDIUM else BODY
+	var picked := 11
 	if size_px <= 11:
-		return [body, 11]
-	if size_px <= 13:
-		return [body, size_px]
-	if size_px <= 16:
-		return [body, 14]
-	return [body, 16]
+		picked = 11
+	elif size_px <= 13:
+		picked = size_px
+	elif size_px <= 16:
+		picked = 14
+	else:
+		picked = 16
+	return [body, roundi(picked * text_scale)]
+
+
+## A button caption's size: 15 or 13, or 14 or 13 for a pill, larger with Large text.
+static func caption_size(size_px: int, pill_sizes := false) -> int:
+	var base := (14 if size_px >= 14 else 13) if pill_sizes else (15 if size_px >= 15 else 13)
+	return roundi(base * text_scale)
+
+
+## Sets Large text on or off and resizes every label and button already built
+## under a node, and the theme's default size. New text picks it up by itself.
+static func set_text_scale(scale: float, root: Node, theme: Theme = null) -> void:
+	text_scale = scale
+	if theme:
+		theme.default_font_size = roundi(BODY_SIZE * scale)
+	_resize_text(root)
+
+
+static func _resize_text(node: Node) -> void:
+	if node is Control:
+		var c := node as Control
+		if c.has_meta("text_size"):
+			c.add_theme_font_size_override("font_size", face(c.get_meta("text_face"), int(c.get_meta("text_size")))[1])
+		elif c.has_meta("caption_size"):
+			c.add_theme_font_size_override("font_size", caption_size(int(c.get_meta("caption_size")), bool(c.get_meta("caption_pill"))))
+	for child in node.get_children():
+		_resize_text(child)
 
 
 ## How many pixels each corner row is cut by, for a corner radius.
@@ -205,6 +237,8 @@ static func label(value: String, size_px: int, color: Color = PAPER, requested: 
 	var picked := face(requested if requested else BODY, size_px)
 	l.add_theme_font_override("font", picked[0])
 	l.add_theme_font_size_override("font_size", picked[1])
+	l.set_meta("text_size", size_px)
+	l.set_meta("text_face", requested if requested else BODY)
 	l.add_theme_color_override("font_color", color)
 	l.add_theme_constant_override("line_spacing", 0 if picked[0] == PIXEL else 2)
 	return l
@@ -244,7 +278,9 @@ static func button(caption: String, fill: Color, fg: Color, size_px := 15) -> Bu
 	b.text = caption
 	b.custom_minimum_size.y = 40
 	b.add_theme_font_override("font", BODY_MEDIUM)
-	b.add_theme_font_size_override("font_size", 15 if size_px >= 15 else 13)
+	b.add_theme_font_size_override("font_size", caption_size(size_px))
+	b.set_meta("caption_size", size_px)
+	b.set_meta("caption_pill", false)
 	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(key, fg)
 	b.add_theme_color_override("font_disabled_color", DIM)
@@ -306,7 +342,8 @@ static func pill(caption: String, fill: Color, fg: Color, size_px := 13, outline
 	var b := button(caption, fill, fg, size_px)
 	b.custom_minimum_size = Vector2(0, 40)
 	b.add_theme_font_override("font", BODY)
-	b.add_theme_font_size_override("font_size", 14 if size_px >= 14 else 13)
+	b.add_theme_font_size_override("font_size", caption_size(size_px, true))
+	b.set_meta("caption_pill", true)
 	for key in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 		var face_fill := Color.TRANSPARENT if outline else fill
 		if key.contains("pressed"):
@@ -348,7 +385,7 @@ static func kicker(text: String, color: Color = CORAL, _size_px := 13) -> Label:
 ## and pop-up dialogs.
 static func dress(theme: Theme) -> void:
 	theme.default_font = BODY
-	theme.default_font_size = BODY_SIZE
+	theme.default_font_size = roundi(BODY_SIZE * text_scale)
 	var grab := box(SCROLL, 4)
 	grab.content_margin_left = 2
 	grab.content_margin_right = 2

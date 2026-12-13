@@ -1,5 +1,5 @@
 extends PhoneApp
-## Settings: motion, haptics, notifications, credits and starting over.
+## Settings: motion, haptics, notifications, text size, credits and starting over.
 
 ## Setting key -> its CheckButton.
 var toggles: Dictionary = {}
@@ -12,7 +12,8 @@ func build() -> void:
 	var content: VBoxContainer = scroll_page()[1]
 	for item in [["reduce_motion", "Reduce motion", "Stills the wallpaper, map activity and screen transitions."],
 			["haptics", "Haptics", "A short buzz when you start or collect a job."],
-			["banners", "Notifications", "Banners for new texts and jobs ready to collect."]]:
+			["banners", "Notifications", "Banners for new texts and jobs ready to collect."],
+			["large_text", "Large text", "Bigger words in every app, for easier reading."]]:
 		var row := StreetStyle.row(12)
 		var words := StreetStyle.column(3)
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
