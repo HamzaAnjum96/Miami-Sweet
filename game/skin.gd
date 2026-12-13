@@ -55,6 +55,7 @@ const MAGENTA := Color("#e0457b")
 const ICONS := {
 	"meet": preload("res://assets/pixel/meet.png"), "pickup": preload("res://assets/pixel/pickup.png"),
 	"sale": preload("res://assets/pixel/sale.png"), "rival": preload("res://assets/pixel/rival.png"),
+	"banknote": preload("res://assets/pixel/banknote.png"), "clock": preload("res://assets/pixel/clock.png"),
 	"drop": preload("res://assets/pixel/drop.png"), "den": preload("res://assets/pixel/den.png"),
 	"garage": preload("res://assets/pixel/garage.png"), "car": preload("res://assets/pixel/car.png"),
 	"bag": preload("res://assets/pixel/bag.png"), "brick": preload("res://assets/pixel/brick.png"),

@@ -413,8 +413,11 @@ func _process(_delta: float) -> void:
 			events.job_ready.emit(deal)
 			just_finished = just_finished or int(deal.due) > t - 3
 			var job: Job = catalog.get(deal.job)
-			var place: PlaceDef = apps["maps"].board.city.place(deal.place)
-			if job and place and int(deal.due) > t - 3:
+			var maps = apps["maps"]
+			var place: PlaceDef = maps.board.city.place(deal.place)
+			var in_view: bool = current == "maps" and maps.selected == deal.place \
+				and (maps.focus_job.is_empty() or maps.focus_job == deal.job)
+			if job and place and not in_view and int(deal.due) > t - 3:
 				banner("MAPS", "%s is ready to collect at %s." % [job.title, place.title], "maps:%s:%s" % [deal.place, deal.job])
 	if just_finished:
 		buzz(15)

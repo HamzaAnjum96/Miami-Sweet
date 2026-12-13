@@ -12,6 +12,10 @@ const KINDS := {"MEETING": "MEET", "PICKUP": "PICKUP", "SALE": "SALE", "DROP": "
 	"ATTACK": "STREET", "DEN": "DEN", "BUY": "BUY"}
 ## The sheet never covers more than this share of the map.
 const SHEET_SHARE := 0.5
+const OFFER_SHARE := 0.36
+const SHEET_INSET := 8.0
+const SHEET_BOTTOM := 6.0
+const SHEET_PADDING := 12
 
 var board: Control
 var selected := ""
@@ -31,6 +35,13 @@ var route_button: Button
 var clock_labels: Dictionary = {}
 var _progress: Dictionary = {}
 var _running_button: Button
+var _handle: Button
+var _drawer_skin: StyleBoxTexture
+var _ticket_skin: StyleBoxTexture
+var _ticket_summary: Button
+var _ticket_title: HBoxContainer
+var _ticket_uid := ""
+var _expanded_ticket_uid := ""
 ## Folded down to its title and button, to give the map more room.
 var collapsed := false
 var _stage := Control.new()
@@ -51,31 +62,29 @@ func build() -> void:
 	board.place_pressed.connect(func(id: String) -> void: select(id))
 	sheet = PanelContainer.new()
 	sheet.name = "JobSheet"
-	var look := StreetStyle.box(StreetStyle.PANEL, 8, StreetStyle.LINE, 1, 0, Color.TRANSPARENT, 3)
-	sheet.add_theme_stylebox_override("panel", look)
+	_drawer_skin = StreetStyle.box(StreetStyle.PANEL, 12, StreetStyle.FRAME, 2, 4, StreetStyle.INK)
+	_ticket_skin = StreetStyle.box(StreetStyle.PANEL, 12, StreetStyle.FRAME, 1, 4, StreetStyle.INK)
+	sheet.add_theme_stylebox_override("panel", _drawer_skin)
 	_stage.add_child(sheet)
-	sheet.anchor_left = 0.0
-	sheet.anchor_right = 1.0
-	sheet.anchor_top = 1.0
-	sheet.anchor_bottom = 1.0
-	sheet.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	var column := StreetStyle.column(8)
-	sheet.add_child(StreetStyle.margin(column, 14, 2, 14, 12))
-	var handle := Button.new()
-	handle.name = "SheetHandle"
-	handle.custom_minimum_size.y = 18
-	handle.focus_mode = Control.FOCUS_NONE
-	handle.accessibility_name = "Fold or unfold the job details"
+	var column := StreetStyle.column(6)
+	sheet.add_child(StreetStyle.margin(column, SHEET_PADDING, 4, SHEET_PADDING, 12))
+	_handle = Button.new()
+	_handle.name = "SheetHandle"
+	_handle.custom_minimum_size.y = 14
+	_handle.focus_mode = Control.FOCUS_NONE
+	_handle.accessibility_name = "Fold or unfold the job details"
 	for state_name in ["normal", "hover", "pressed"]:
-		handle.add_theme_stylebox_override(state_name, StyleBoxEmpty.new())
-	handle.pressed.connect(func() -> void: fold(not collapsed))
-	handle.gui_input.connect(func(event: InputEvent) -> void:
+		_handle.add_theme_stylebox_override(state_name, StyleBoxEmpty.new())
+	_handle.pressed.connect(func() -> void: fold(sheet_scroll.visible))
+	_handle.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventScreenDrag and absf(event.relative.y) > 4.0:
 			fold(event.relative.y > 0.0))
-	column.add_child(handle)
+	column.add_child(_handle)
 	var bar := Painted.new(func(ci: Control) -> void:
-		ci.draw_rect(Rect2(floorf(ci.size.x * 0.5) - 18, floorf(ci.size.y * 0.5) - 2, 36, 4), Color(StreetStyle.PAPER, 0.35)))
-	handle.add_child(bar)
+		var x := floorf(ci.size.x * 0.5) - 16
+		ci.draw_rect(Rect2(x, 6, 32, 3), StreetStyle.FRAME)
+		ci.draw_rect(Rect2(x + 2, 6, 28, 1), StreetStyle.VIOLET))
+	_handle.add_child(bar)
 	bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	sheet_scroll = ScrollContainer.new()
 	sheet_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -83,14 +92,32 @@ func build() -> void:
 	sheet_content = StreetStyle.column(8)
 	sheet_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sheet_scroll.add_child(sheet_content)
+	var footer := StreetStyle.row(8)
+	column.add_child(footer)
+	_ticket_summary = Button.new()
+	_ticket_summary.name = "TicketDetails"
+	_ticket_summary.custom_minimum_size.y = 44
+	_ticket_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ticket_summary.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for state_name in ["normal", "hover", "pressed"]:
+		_ticket_summary.add_theme_stylebox_override(state_name, StyleBoxEmpty.new())
+	_ticket_summary.add_theme_stylebox_override("focus", StreetStyle.box(Color.TRANSPARENT, 4, StreetStyle.MINT, 1))
+	_ticket_summary.pressed.connect(func() -> void: fold(false))
+	footer.add_child(_ticket_summary)
+	_ticket_title = StreetStyle.row(6)
+	_ticket_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ticket_summary.add_child(_ticket_title)
+	_ticket_title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ticket_summary.hide()
 	action_box = StreetStyle.column(8)
-	column.add_child(action_box)
+	action_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(action_box)
 	_floating_button("MapBack", Vector2(10, 10), func(ci: Control) -> void:
 		var c := (ci.size * 0.5).floor()
 		for k in 7:
 			ci.draw_rect(Rect2(c.x - 1 + absf(k - 3.0) * 2 - 3, c.y - 7 + k * 2, 4, 3), StreetStyle.PAPER),
 		func() -> void: phone.back(), "Back")
-	var locate := _floating_button("Locate", Vector2(-50, 10), func(ci: Control) -> void:
+	var locate := _floating_button("Locate", Vector2(-54, 10), func(ci: Control) -> void:
 		var c := ci.size * 0.5
 		var m := c.floor()
 		PinLayer.ring(ci, m, 7, StreetStyle.PAPER)
@@ -121,14 +148,16 @@ func _focus_after_resize() -> void:
 func _floating_button(id: String, at: Vector2, glyph: Callable, action: Callable, spoken: String) -> Button:
 	var b := Button.new()
 	b.name = id
-	b.custom_minimum_size = Vector2(40, 40)
-	b.size = Vector2(40, 40)
+	b.custom_minimum_size = Vector2(44, 44)
+	b.size = b.custom_minimum_size
 	b.position = at
 	b.accessibility_name = spoken
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	for key in ["normal", "hover", "pressed", "focus"]:
-		var round := StreetStyle.box(Color(StreetStyle.INK, 0.9 if key != "pressed" else 0.6), 8,
-			StreetStyle.MINT if key == "focus" else Color(StreetStyle.PAPER, 0.16), 2 if key == "focus" else 1)
-		b.add_theme_stylebox_override(key, round)
+		var fill := StreetStyle.SURFACE if key == "hover" else StreetStyle.PANEL
+		var edge := StreetStyle.MINT if key == "focus" else StreetStyle.FRAME
+		b.add_theme_stylebox_override(key, StreetStyle.box(fill, 10, edge, 2, 3, StreetStyle.INK, 15,
+			2 if key == "pressed" else 0))
 	b.pressed.connect(action)
 	_stage.add_child(b)
 	var art := Painted.new(glyph)
@@ -152,6 +181,9 @@ func reset() -> void:
 	focus_job = ""
 	notice = ""
 	_opened_once = false
+	collapsed = false
+	_ticket_uid = ""
+	_expanded_ticket_uid = ""
 
 
 ## Selects a place: the map glides so its pin sits in the open part of the
@@ -161,6 +193,7 @@ func select(id: String, job := "", instant := false) -> void:
 	focus_job = job
 	notice = ""
 	collapsed = false
+	_expanded_ticket_uid = ""
 	phone.buzz(8)
 	refresh(phone.now())
 	board.focus(id, instant)
@@ -232,12 +265,14 @@ func _locate() -> void:
 func _build_sheet(now: int) -> void:
 	StreetStyle.clear(sheet_content)
 	StreetStyle.clear(action_box)
+	StreetStyle.clear(_ticket_title)
+	_ticket_uid = ""
 	clock_labels.clear()
 	_running_button = null
 	_progress.clear()
 	action_button = null
 	route_button = null
-	var width := maxf(_stage.size.x - 28.0, 200.0)
+	var width := maxf(_stage.size.x - SHEET_INSET * 2.0 - SHEET_PADDING * 2.0, 200.0)
 	if phone.store.locked:
 		_heading("SAVE", "Progress unavailable", phone.store.error, width)
 		return
@@ -255,7 +290,20 @@ func _build_sheet(now: int) -> void:
 	for k in rows.size():
 		if rows[k].job.id == focus_job:
 			lead = k
-	_lead(rows[lead], place, rows.size(), now, width)
+	var row: Dictionary = rows[lead]
+	if int(row.status) == JobBoard.Status.READY:
+		_ticket_uid = str(row.contract.uid)
+		_ticket_summary.accessibility_name = "View details for " + row.job.title
+		_ticket_title.add_child(_place_tile(place, 36))
+		var caption := StreetStyle.column(1)
+		caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_ticket_title.add_child(caption)
+		var title := StreetStyle.label(row.job.title, 18, StreetStyle.PAPER, StreetStyle.DISPLAY)
+		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		caption.add_child(title)
+		caption.add_child(StreetStyle.kicker("Details", StreetStyle.VIOLET))
+	_lead(row, place, now, width)
 	var shown := 0
 	for k in rows.size():
 		if k != lead and shown < 4:
@@ -265,33 +313,41 @@ func _build_sheet(now: int) -> void:
 		sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(phone.store.error, 12, StreetStyle.GOLD), width))
 
 
-func _lead(row: Dictionary, place: PlaceDef, count: int, now: int, width: float) -> void:
+func _place_tile(place: PlaceDef, extent: int) -> Control:
+	var tile := PanelContainer.new()
+	tile.custom_minimum_size = Vector2(extent, extent)
+	tile.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.WIDGET, 8, StreetStyle.FRAME, 1))
+	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var path := "res://assets/pixel/map_places/%s.png" % place.id
+	if ResourceLoader.exists(path, "Texture2D"):
+		var portrait: Texture2D = load(path)
+		var drawn := portrait.get_size() * maxi(1, floori(extent / portrait.get_width()))
+		tile.add_child(Painted.new(func(ci: Control) -> void:
+			ci.draw_texture_rect(portrait, Rect2(((ci.size - drawn) * 0.5).floor(), drawn), false)))
+	else:
+		var key := place.icon if StreetStyle.ICONS.has(place.icon) else "map"
+		tile.add_child(StreetStyle.icon(key, extent, StreetStyle.VIOLET, 2))
+	return tile
+
+
+func _lead(row: Dictionary, place: PlaceDef, now: int, width: float) -> void:
 	var job: Job = row.job
 	var status: int = row.status
 	var state: GameState = phone.state
-	var top := StreetStyle.row(6)
-	sheet_content.add_child(top)
-	var tone := _tone(status)
-	top.add_child(Painted.new(func(ci: Control) -> void:
-		PinLayer.disc(ci, (ci.size * 0.5).floor(), 3, tone), Vector2(8, 12)))
-	var kicker_text: String = {JobBoard.Status.READY: "READY TO COLLECT", JobBoard.Status.RUNNING: "ON THE JOB",
-		JobBoard.Status.LOCKED: "LOCKED"}.get(status, KINDS.get(job.kind(), job.kind()))
-	if status == JobBoard.Status.AVAILABLE and job.id in TUTORIAL:
-		kicker_text = "STARTER OFFER"
-	var kicker := StreetStyle.kicker(kicker_text, tone, 13)
-	kicker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(kicker)
-	if count > 1:
-		top.add_child(StreetStyle.kicker("%d JOBS HERE" % count, StreetStyle.MUTED, 12))
-	var title := StreetStyle.label(job.title, 20, StreetStyle.MUTED if status == JobBoard.Status.LOCKED else StreetStyle.PAPER, StreetStyle.DISPLAY)
-	sheet_content.add_child(StreetStyle.wrap(title, width))
-	var where := StreetStyle.row(6)
-	where.add_child(Painted.new(func(ci: Control) -> void:
-		ci.draw_texture_rect(StreetStyle.ICONS["meet"], Rect2(Vector2(0, floorf(ci.size.y * 0.5) - 7), Vector2(14, 14)), false, StreetStyle.MUTED),
-		Vector2(14, 18)))
+	var header := StreetStyle.row(10)
+	var tile := _place_tile(place, 48)
+	tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header.add_child(tile)
+	var text := StreetStyle.column(2)
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header.add_child(text)
+	var title := StreetStyle.label(job.title, 22, StreetStyle.MUTED if status == JobBoard.Status.LOCKED else StreetStyle.PAPER, StreetStyle.DISPLAY)
+	text.add_child(StreetStyle.wrap(title, width - 58.0))
 	var district: DistrictDef = board.city.district(place.district)
-	where.add_child(StreetStyle.label("%s  ·  %s" % [place.title, district.title if district else ""], 16, StreetStyle.PAPER))
-	sheet_content.add_child(where)
+	var where := "%s  ·  %s" % [place.title, district.title] if district else place.title
+	text.add_child(StreetStyle.wrap(StreetStyle.label(where, 14, StreetStyle.MUTED), width - 58.0))
+	sheet_content.add_child(header)
 	var den_site := job.work_site(state) if job.slot == Job.Slot.DEN else place.id
 	var den_slots := state.capacity(Job.Slot.DEN, den_site)
 	if den_slots > 0:
@@ -306,7 +362,7 @@ func _lead(row: Dictionary, place: PlaceDef, count: int, now: int, width: float)
 		_actions(row, now)
 		return
 	var deal: Dictionary = row.contract if row.has("contract") else job.quote(state)
-	var quote := _facts(deal, job, width)
+	var quote := _facts(deal, width)
 	quote.name = "JobQuote"
 	sheet_content.add_child(quote)
 	if deal.has("events"):
@@ -328,8 +384,11 @@ func _lead(row: Dictionary, place: PlaceDef, count: int, now: int, width: float)
 
 
 ## You pay / You get / Takes, always in that order.
-func _facts(deal: Dictionary, job: Job, width: float) -> Control:
-	var facts := StreetStyle.row(6)
+func _facts(deal: Dictionary, width: float) -> Control:
+	var strip := PanelContainer.new()
+	strip.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.INK, 8, StreetStyle.LINE, 1))
+	var facts := StreetStyle.row(0)
+	strip.add_child(StreetStyle.margin(facts, 2, 5, 2, 5))
 	var usual: Dictionary = deal.get("usual", {})
 	var stock: Dictionary = deal.cost.get("items", {})
 	var mixed := stock.size() > 1
@@ -343,24 +402,33 @@ func _facts(deal: Dictionary, job: Job, width: float) -> Control:
 			got_note = "usually $%d" % int(usual.cash)
 		if int(usual.seconds) != int(deal.seconds):
 			takes_note = "usually " + Ledger.duration(int(usual.seconds))
-	for fact in [["YOU PAY", pay if not pay.is_empty() else "Nothing", "", StreetStyle.PAPER],
-			["YOU GET", got if not got.is_empty() else "—", got_note, StreetStyle.MINT],
-			["TAKES", takes, takes_note, StreetStyle.PAPER]]:
-		var cell := StreetStyle.column(3)
-		cell.add_child(StreetStyle.kicker(fact[0], StreetStyle.MUTED, 11))
-		var value := StreetStyle.label(fact[1], 16, fact[3])
-		var ratio := (1.55 if fact[0] == "YOU PAY" else 1.0) if mixed else (1.25 if fact[0] == "YOU GET" else 1.0)
-		StreetStyle.wrap(value, (width - 12.0) * ratio / (3.55 if mixed else 3.25) - 16.0)
+	var pay_icon := "banknote" if deal.cost.has("cash") else "bag"
+	var get_icon := "banknote" if deal.reward.has("cash") else ("house" if deal.reward.has("asset") else "pickup")
+	for fact in [["PAY", pay_icon, pay if not pay.is_empty() else "Nothing", "", StreetStyle.VIOLET, StreetStyle.PAPER],
+			["GET", get_icon, got if not got.is_empty() else "—", got_note, StreetStyle.MINT, StreetStyle.MINT],
+			["TIME", "clock", takes, takes_note, StreetStyle.GOLD, StreetStyle.PAPER]]:
+		if facts.get_child_count() > 0:
+			var divider := ColorRect.new()
+			divider.color = StreetStyle.LINE
+			divider.custom_minimum_size.x = 1
+			divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			facts.add_child(divider)
+		var cell := StreetStyle.column(2)
+		var label_row := StreetStyle.row(4)
+		label_row.add_child(StreetStyle.icon(fact[1], 12, fact[4], 1))
+		label_row.add_child(StreetStyle.kicker(fact[0], StreetStyle.MUTED))
+		cell.add_child(label_row)
+		var value := StreetStyle.label(fact[2], 16, fact[5])
+		var ratio := (1.45 if fact[0] == "PAY" else 1.0) if mixed else (1.20 if fact[0] == "GET" else 1.0)
+		StreetStyle.wrap(value, (width - 6.0) * ratio / (3.45 if mixed else 3.2) - 16.0)
 		cell.add_child(value)
-		if not str(fact[2]).is_empty():
-			cell.add_child(StreetStyle.label(fact[2], 10, StreetStyle.GOLD))
-		var box := PanelContainer.new()
-		box.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.INK, 4, StreetStyle.LINE, 1))
-		box.add_child(StreetStyle.margin(cell, 8, 6, 6, 7))
-		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		box.size_flags_stretch_ratio = ratio
-		facts.add_child(box)
-	return facts
+		if not str(fact[3]).is_empty():
+			cell.add_child(StreetStyle.wrap(StreetStyle.label(fact[3], 10, StreetStyle.GOLD), value.size.x))
+		var padded := StreetStyle.margin(cell, 8, 1, 8, 1)
+		padded.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		padded.size_flags_stretch_ratio = ratio
+		facts.add_child(padded)
+	return strip
 
 
 func _event_chip(deal: Dictionary) -> Control:
@@ -410,7 +478,12 @@ func _actions(row: Dictionary, now: int, offer: Dictionary = {}) -> void:
 	match status:
 		JobBoard.Status.READY:
 			var deal: Dictionary = row.contract
-			_primary("Collect keys" if property else "Collect", StreetStyle.MINT,
+			var gain: Dictionary = deal.reward
+			var cash := int(gain.get("cash", 0))
+			var caption := "Collect keys" if property else "Collect"
+			if cash > 0 and gain.size() == 1:
+				caption += " " + StreetStyle.money(cash)
+			_primary(caption, StreetStyle.MINT,
 				func() -> void: _collect(str(deal.uid)))
 		JobBoard.Status.AVAILABLE:
 			if property:
@@ -443,6 +516,7 @@ func _primary(caption: String, fill: Color, handler: Callable) -> void:
 func _button(caption: String, fill: Color, fg: Color) -> Button:
 	var b := StreetStyle.button(caption, fill, fg, 16)
 	b.custom_minimum_size.y = 44
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	action_box.add_child(b)
 	return b
 
@@ -498,9 +572,10 @@ func _heading(kicker: String, heading: String, copy: String, width: float) -> vo
 
 ## Folds the sheet down to its button, or opens it again.
 func fold(down: bool) -> void:
-	if down == collapsed:
+	if down == (not sheet_scroll.visible):
 		return
-	collapsed = down
+	collapsed = down and _ticket_uid.is_empty()
+	_expanded_ticket_uid = "" if down else _ticket_uid
 	phone.buzz(6)
 	_fit_sheet()
 	if not selected.is_empty():
@@ -512,17 +587,36 @@ func fold(down: bool) -> void:
 func _fit_sheet() -> void:
 	if not is_instance_valid(sheet) or _stage.size.y <= 0.0:
 		return
-	var limit := _stage.size.y * SHEET_SHARE
+	var limit := _stage.size.y * SHEET_SHARE - SHEET_BOTTOM
 	var wanted := sheet_content.get_combined_minimum_size().y
-	sheet_scroll.visible = not collapsed
+	var ticket := not _ticket_uid.is_empty() and _ticket_uid != _expanded_ticket_uid
+	var details := not collapsed and not ticket
+	_ticket_summary.visible = ticket
+	_handle.visible = not ticket
+	var skin := _ticket_skin if ticket else _drawer_skin
+	if sheet.get_theme_stylebox("panel") != skin:
+		sheet.add_theme_stylebox_override("panel", skin)
+	sheet_scroll.visible = details
 	sheet_scroll.custom_minimum_size.y = 0.0
 	# Everything but the scrolling part: handle, button, margins and gaps.
-	var fixed := sheet.get_combined_minimum_size().y + (0.0 if collapsed else 8.0)
-	sheet_scroll.custom_minimum_size.y = 0.0 if collapsed else clampf(wanted, 40.0, maxf(40.0, limit - fixed))
+	var fixed := sheet.get_combined_minimum_size().y + (6.0 if details else 0.0)
+	var quote := sheet_content.get_node_or_null("JobQuote")
+	if details and quote and _ticket_uid.is_empty():
+		# Keep the whole quote in view on short phones. The rest of the offer
+		# and other jobs can scroll below it.
+		var core_height := fixed
+		for i in quote.get_index() + 1:
+			var part: Control = sheet_content.get_child(i)
+			core_height += part.get_combined_minimum_size().y
+			if i > 0:
+				core_height += sheet_content.get_theme_constant("separation")
+		limit = minf(limit, maxf(_stage.size.y * OFFER_SHARE - SHEET_BOTTOM, core_height))
+	sheet_scroll.custom_minimum_size.y = clampf(wanted, 40.0, maxf(40.0, limit - fixed)) if details else 0.0
 	sheet.reset_size()
-	sheet.size.x = _stage.size.x
-	sheet.position = Vector2(0, _stage.size.y - sheet.get_combined_minimum_size().y)
-	board.inset_bottom = sheet.get_combined_minimum_size().y
+	sheet.size.x = _stage.size.x - SHEET_INSET * 2.0
+	var covered := sheet.get_combined_minimum_size().y + SHEET_BOTTOM
+	sheet.position = Vector2(SHEET_INSET, _stage.size.y - covered)
+	board.inset_bottom = covered
 
 
 # --------------------------------------------------------------- unblocking
@@ -618,6 +712,7 @@ func _start(id: String, offer: Dictionary) -> void:
 		var next_job: String = TUTORIAL[step] if step >= 0 else "pier_pickup"
 		select(phone.catalog[next_job].place, next_job)
 	else:
+		focus_job = id
 		refresh(phone.now())
 	if phone.state.level() > level_before:
 		notice = "Level %d! A perk point is waiting in Stash." % phone.state.level()

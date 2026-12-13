@@ -170,8 +170,9 @@ func _place_pins() -> void:
 	# Reserve every glyph before placing labels, selected place first.
 	for pin in named:
 		var side := 0
-		for direction in [1, -1]:
-			var tag := PinLayer.tag_rect(pin.place.title, direction)
+		var ready := pin.chosen and pin.status == JobBoard.Status.READY
+		for direction in [-1, 1] if ready else [1, -1]:
+			var tag := PinLayer.tag_rect(pin.place.title, direction, ready)
 			tag.position += pin.position + PinButton.ANCHOR
 			if visible_rect.encloses(tag) and not _overlaps(tag, obstacles, _mark(pin.position + PinButton.ANCHOR)):
 				side = direction

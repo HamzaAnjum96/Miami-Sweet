@@ -124,10 +124,12 @@ def colour_boxes(image, colour=CORAL):
 
 
 def locate_control(kind, colour=CORAL):
-    """The job sheet's wide action button, or None."""
+    """Find the drawer action or the collect button on the ticket."""
     img = screenshot()
+    minimum_width = .28 if kind == "ticket" else .55
+    minimum_y = .82 if kind == "ticket" else .4
     found = [b for b in colour_boxes(img, colour)
-             if b[3]-b[1] > img.width*.55 and b[4]-b[2] > 23 and b[2] > img.height*.4]
+             if b[3]-b[1] > img.width*minimum_width and b[4]-b[2] > 23 and b[2] > img.height*minimum_y]
     if found:
         _, x1, y1, x2, y2 = max(found)
         return (x1+x2)//2, (y1+y2)//2
@@ -208,9 +210,9 @@ def main():
     launch()
     # Back on the home screen after a restart; Maps opens on the job that is ready.
     open_app(MAPS_TILE)
-    wait_for(lambda: locate_control("button", MINT), 45)
+    wait_for(lambda: locate_control("ticket", MINT), 45)
     screenshot().save(SCREEN_DIR / "04-ready-to-collect.png")
-    tap_control("button", MINT)
+    tap_control("ticket", MINT)
     final = wait_for(lambda: state() if state().get("stock", {}).get("baggie") == 3 else None)
     assert final["cash"] == 15 and not final["contracts"] and final["rep"] == 23, final
 
@@ -223,6 +225,7 @@ def main():
     x, y = wait_for(arcade_pin)
     adb("shell", "input", "tap", str(x), str(y))
     time.sleep(1)
+    screenshot().save(SCREEN_DIR / "04A-sale-drawer.png")
     tap_control()  # Start sale
     sale = wait_for(lambda: (state().get("contracts") or [None])[0])
     assert sale["job"] == "arcade_sale" and state()["stock"]["baggie"] == 2, sale
@@ -245,6 +248,13 @@ def main():
     rates = [int(n) for n in re.findall(r"map fps (\d+)", log)]
     print("Map frames per second on the emulator (software GPU, 720 x 1600):", rates[-4:])
 
+    wallet = state()["cash"]
+    wait_for(lambda: locate_control("ticket", MINT), 30)
+    screenshot().save(SCREEN_DIR / "05A-sale-ticket.png")
+    tap_control("ticket", MINT)
+    paid = wait_for(lambda: state() if not state().get("contracts") else None)
+    assert paid["cash"] == wallet + sale["reward"]["cash"] and paid["stock"]["baggie"] == 2, paid
+
     # Android Back closes Maps and returns to the home screen, without quitting.
     adb("shell", "input", "keyevent", "4")
     wait_for(lambda: app_tile(MAPS_TILE), 20)
@@ -255,8 +265,8 @@ def main():
     adb("shell", "input", "keyevent", "4")
     wait_for(lambda: app_tile(MAPS_TILE), 20)
     print("Android API", adb("shell", "getprop", "ro.build.version.sdk").decode().strip(),
-          "passed the home screen, the tutorial, a paid pickup across process death, a pin tap, a sale,",
-          "a map drag and Back to the home screen. Wallet $15, two baggies after the sale started.")
+          "passed the home screen, the starter offers, a paid pickup across process death, a pin tap,",
+          "the offer drawer, the sale ticket, a map drag and Back to the home screen.")
 
 
 if __name__ == "__main__":

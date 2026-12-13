@@ -15,6 +15,7 @@ const SURFACE := Color("#2f2552")
 const PAPER := Color("#fff2e0")
 const MUTED := Color("#a493c9")
 const RADIUS := 7
+const READY_TEXT := "READY TO COLLECT"
 
 
 ## Fills a pixel disc of radius r centred on a pixel.
@@ -78,17 +79,27 @@ static func paint(ci: CanvasItem, p: PlaceDef, status: int, done: float, chosen:
 		return
 	var font: Font = StreetStyle.SMALL
 	var text := p.title.to_upper()
-	var tag := tag_rect(p.title, tag_side)
-	ci.draw_rect(tag, NIGHT)
-	ci.draw_rect(Rect2(tag.position, Vector2(tag.size.x, 1)), CORAL if chosen else Color(PAPER, 0.25))
+	var ready := chosen and status == JobBoard.Status.READY
+	var tag := tag_rect(p.title, tag_side, ready)
+	if ready:
+		ci.draw_rect(Rect2(tag.position + Vector2(1, 2), tag.size), Color(0, 0, 0, 0.5))
+	ci.draw_rect(tag, SURFACE if ready else NIGHT)
+	var accent := MINT if ready else (CORAL if chosen else Color(PAPER, 0.25))
+	ci.draw_rect(Rect2(tag.position, Vector2(tag.size.x, 1)), accent)
 	ci.draw_string(font, Vector2(tag.position.x + 3, tag.position.y + 9), text, HORIZONTAL_ALIGNMENT_LEFT, -1,
 		StreetStyle.SMALL_SIZE, PAPER if status != JobBoard.Status.LOCKED else MUTED)
+	if ready:
+		ci.draw_string(font, Vector2(tag.position.x + 3, tag.position.y + 19), READY_TEXT,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, StreetStyle.SMALL_SIZE, MINT)
 
 
 ## Where a place's name sits, relative to the marker: under it, or over it
 ## when side is -1. The map reserves these boxes so names never overlap.
-static func tag_rect(title: String, side: int) -> Rect2:
+static func tag_rect(title: String, side: int, ready := false) -> Rect2:
 	var font: Font = StreetStyle.SMALL
 	var width := font.get_string_size(title.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, StreetStyle.SMALL_SIZE).x
-	var top := RADIUS + 3.0 if side > 0 else -(RADIUS + 3.0) - 11.0
-	return Rect2(Vector2(floorf(-width * 0.5) - 3.0, top), Vector2(ceilf(width) + 6.0, 11.0))
+	if ready:
+		width = maxf(width, font.get_string_size(READY_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, StreetStyle.SMALL_SIZE).x)
+	var height := 22.0 if ready else 11.0
+	var top := RADIUS + 3.0 if side > 0 else -(RADIUS + 3.0) - height
+	return Rect2(Vector2(floorf(-width * 0.5) - 3.0, top), Vector2(ceilf(width) + 6.0, height))

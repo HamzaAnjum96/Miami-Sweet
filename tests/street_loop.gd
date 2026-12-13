@@ -405,6 +405,7 @@ func _run() -> void:
 		await _check_widths(ui, large)
 	ui.set_setting("large_text", false)
 	check(StreetStyle.text_scale == 1.0, "Large text turns off again")
+	await _check_ticket(ui, friday)
 	root.size = Vector2i(360, 800)
 	ui.size = Vector2(360, 800)
 
@@ -466,6 +467,49 @@ func overflow(node: Node, width: float) -> Array[String]:
 				continue
 		out.append_array(overflow(child, width))
 	return out
+
+
+func _check_ticket(ui: Control, now: int) -> void:
+	root.size = Vector2i(320, 568)
+	ui.size = Vector2(320, 568)
+	ui.now_override = now
+	ui.state.stock["baggie"] = 1
+	ui.set_setting("large_text", true)
+	ui.follow("maps:palm_arcade:arcade_sale")
+	await frames(3)
+	var maps = ui.apps["maps"]
+	var expanded_height: float = maps.sheet.size.y
+	check(maps.action_button != null and maps.action_button.text == "Start sale", "the compact offer has a visible sale action")
+	if maps.action_button == null:
+		return
+	maps.action_button.pressed.emit()
+	check(ui.state.contracts.size() == 1, "the drawer starts the selected sale")
+	if ui.state.contracts.is_empty():
+		return
+	var deal: Dictionary = ui.state.contracts[0]
+	ui.now_override = int(deal.due)
+	await frames(3)
+	var details: Button = maps.find_child("TicketDetails", true, false)
+	check(details != null and details.visible and not maps.sheet_scroll.visible and maps.sheet.size.y < expanded_height,
+		"the ready sale automatically opens the smaller ticket with Large text")
+	check(maps.action_button != null and maps.action_button.text == "Collect $20" and overflow(ui, 320.0).is_empty(),
+		"the quoted payout appears on the collection button and the ticket fits the compact phone")
+	if details:
+		details.pressed.emit()
+		await frames(3)
+		check(maps.sheet_scroll.visible and maps.sheet_content.get_node_or_null("JobQuote") != null,
+			"the ticket opens the full saved terms")
+		maps.fold(true)
+		await frames(2)
+	var collect_button: Button = maps.action_button
+	if collect_button and details:
+		var before: int = ui.state.cash
+		collect_button.pressed.emit()
+		collect_button.pressed.emit()
+		await frames(3)
+		check(ui.state.cash == before + 20 and ui.state.contracts.is_empty() and not details.visible,
+			"two collect taps pay the original sale once")
+	ui.set_setting("large_text", false)
 
 
 func _write(path: String, record: Dictionary) -> void:

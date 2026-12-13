@@ -8,7 +8,7 @@ A portrait Android pixel-art game about the street trade in outlawed sugar in Mi
 
 Open `project.godot` in **Godot 4.7.2 Standard** and press F6 on the main scene or F5 on the project. It runs offline. The phone opens on its home screen: a widget with your cash, level and next step, and six apps.
 
-- **Maps** is the isometric city. Drag to move, pinch or use the mouse wheel to zoom, and tap a pin to open its jobs on the sheet at the bottom. The sheet shows what you pay, what you get and how long it takes, keeps its button in reach and scrolls anything longer. A blocked job explains the requirement and links to help. Arrows at the edge point to jobs that are ready or suggested.
+- **Maps** is the isometric city. Drag to move, pinch or use the mouse wheel to zoom, and tap a pin to open its illustrated offer drawer. The quote shows what you pay, what you get and how long it takes. A ready job opens a compact collection ticket. Tap **Details** on the ticket to review its saved terms. Blocked offers link to help, and edge arrows point to ready or suggested jobs.
 - **Messages** carries the tutorial, tips and new work: when a job opens up, the contact who offers it texts you, and the chip under the text opens that pin.
 - **Real Estate** sells dens and garages. Tapping a den or garage you don't own on the map opens its listing; Back returns to the map.
 - **Stash** shows the block grid, perks, tools, running jobs and the last receipt. Tap **Targets** to see all available objectives and their progress.
@@ -52,6 +52,7 @@ To rebake after editing the city data or the baker, use Godot 4.7.2 and Node 22.
 godot --headless --editor --import
 godot --headless --script res://tools/export_city.gd
 node tools/iso/bake.js --out assets/iso
+node tools/iso/bake.js --portraits
 godot --headless --editor --import
 node tools/iso/check.js
 godot --headless --script res://tests/map_camera.gd
