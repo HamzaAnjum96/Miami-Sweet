@@ -30,7 +30,7 @@ var catalog: Dictionary
 var runner: JobRunner
 var events: GameEvents
 var calendar: EventCalendar
-var settings := {"reduce_motion": false, "haptics": true, "banners": true}
+var settings := {"reduce_motion": false, "haptics": true, "banners": true, "large_text": false}
 
 var wallpaper: Wallpaper
 var home: HomeScreen
@@ -399,6 +399,9 @@ func _process(_delta: float) -> void:
 	state.clock = t
 	_status_time.text = _clock_text(t)
 	_update_map_light(t)
+	# Debug builds on Android log the frame rate while Maps is open, for the emulator run.
+	if OS.is_debug_build() and OS.get_name() == "Android" and current == "maps" and t % 5 == 0:
+		print("map fps %d" % Engine.get_frames_per_second())
 	var newly_ready := false
 	var just_finished := false
 	for deal in state.contracts:
@@ -722,6 +725,9 @@ func _load_settings() -> void:
 
 
 func _apply_settings() -> void:
+	var text_scale := StreetStyle.LARGE_TEXT if settings.large_text else 1.0
+	if not is_equal_approx(text_scale, StreetStyle.text_scale):
+		StreetStyle.set_text_scale(text_scale, self, ThemeDB.get_default_theme())
 	if apps.has("maps"):
 		apps["maps"].board.view.reduce_motion = settings.reduce_motion
 		apps["maps"].board.camera.reduce_motion = settings.reduce_motion

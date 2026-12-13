@@ -238,6 +238,13 @@ def main():
     assert moved > 200, moved
     screenshot().save(SCREEN_DIR / "05-map-dragged.png")
 
+    # How smoothly the map runs: debug builds log the frame rate every 5 s while
+    # Maps is open. This emulator draws in software, so phones do better.
+    time.sleep(11)
+    log = adb("logcat", "-d", "-s", "godot:I", check=False).decode(errors="replace")
+    rates = [int(n) for n in re.findall(r"map fps (\d+)", log)]
+    print("Map frames per second on the emulator (software GPU, 720 x 1600):", rates[-4:])
+
     # Android Back closes Maps and returns to the home screen, without quitting.
     adb("shell", "input", "keyevent", "4")
     wait_for(lambda: app_tile(MAPS_TILE), 20)

@@ -7,6 +7,7 @@ extends SceneTree
 const Scene = preload("res://game/main.tscn")
 ## Canvas sizes: a 720 px phone at 3x, a 16:9 1080 px phone at 4x, a 1440 px phone at 5x.
 const SIZES := [Vector2i(360, 640), Vector2i(390, 844), Vector2i(430, 932)]
+const StreetStyle = preload("res://game/skin.gd")
 var failed := 0
 var checks := 0
 
@@ -399,21 +400,11 @@ func _run() -> void:
 	ui.state.cash = 25000
 	ui.state.flags["met_marco"] = true
 	ui.refresh()
-	for dimensions: Vector2i in SIZES:
-		root.size = dimensions
-		ui.size = Vector2(dimensions)
-		for screen in ["home", "maps", "messages", "thread", "calendar", "estate", "stash", "settings"]:
-			if screen == "home":
-				ui.go_home()
-			elif screen == "thread":
-				ui.follow("messages:lio")
-			else:
-				ui.open_app(screen)
-				if screen == "messages" and not ui.apps["messages"].thread.is_empty():
-					ui.back()
-			await frames(3)
-			var over := overflow(ui, float(dimensions.x))
-			check(over.is_empty(), "%s fits the width at %s %s" % [screen, dimensions, over])
+	for large in [false, true]:
+		ui.set_setting("large_text", large)
+		await _check_widths(ui, large)
+	ui.set_setting("large_text", false)
+	check(StreetStyle.text_scale == 1.0, "Large text turns off again")
 	root.size = Vector2i(360, 800)
 	ui.size = Vector2(360, 800)
 
@@ -432,6 +423,29 @@ func _run() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(folder))
 	print("%d checks, %d failed" % [checks, failed])
 	quit(1 if failed else 0)
+
+
+## Every screen fits the width at each size, with or without Large text.
+func _check_widths(ui: Control, large: bool) -> void:
+	if large:
+		var body: Label = StreetStyle.label("Sample", 14)
+		check(body.get_theme_font_size("font_size") == roundi(14 * StreetStyle.LARGE_TEXT), "Large text makes body text bigger")
+		body.free()
+	for dimensions: Vector2i in SIZES:
+		root.size = dimensions
+		ui.size = Vector2(dimensions)
+		for screen in ["home", "maps", "messages", "thread", "calendar", "estate", "stash", "settings"]:
+			if screen == "home":
+				ui.go_home()
+			elif screen == "thread":
+				ui.follow("messages:lio")
+			else:
+				ui.open_app(screen)
+				if screen == "messages" and not ui.apps["messages"].thread.is_empty():
+					ui.back()
+			await frames(3)
+			var over := overflow(ui, float(dimensions.x))
+			check(over.is_empty(), "%s fits the width at %s%s %s" % [screen, dimensions, " with Large text" if large else "", over])
 
 
 ## Visible controls that poke past either side of a screen this wide. The

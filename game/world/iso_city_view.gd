@@ -428,7 +428,7 @@ func _paint_over(ci: CanvasItem) -> void:
 		return
 	for b: Array in manifest().beacons:
 		var at := Vector2(b[0], b[1])
-		var turn := clock * 0.9
+		var turn := clock * 0.35
 		var beam := PackedVector2Array([at])
 		for side: float in [-0.12, 0.12]:
 			var d := Vector2.from_angle(turn + side) * 150.0
@@ -443,14 +443,14 @@ func _paint_gulls(ci: CanvasItem, p: Transform2D) -> void:
 	for h in GULL_HAUNTS.size():
 		for k in 3:
 			var seed := h * 3 + k
-			var turn := clock * (0.21 + 0.03 * k) * (1.0 if seed % 2 == 0 else -1.0) + seed * 2.1
+			var turn := clock * (0.07 + 0.012 * k) * (1.0 if seed % 2 == 0 else -1.0) + seed * 2.1
 			var ground: Vector2 = GULL_HAUNTS[h] + Vector2(cos(turn), sin(turn)) * (40.0 + 18.0 * k)
 			var at := (p * ground).round()
 			if not view.has_point(at):
 				continue
 			var lift := Vector2(0, -60.0 - 8.0 * k)
 			ci.draw_rect(Rect2(at + Vector2(-1, 0), Vector2(3, 1)), GULL_SHADOW)
-			var up := int(clock * 3.0 + seed * 0.37) % 2 == 0
+			var up := int(clock * 1.6 + seed * 0.37) % 2 == 0
 			var body := at + lift
 			for dx in [-2, -1, 0, 1, 2]:
 				var dy := -1 if up and absi(dx) == 2 else 0
