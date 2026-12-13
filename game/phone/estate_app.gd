@@ -80,17 +80,21 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 	layout.add_child(StreetStyle.margin(_art(asset, chosen), 2, 2, 2, 0))
 	var content := StreetStyle.column(8)
 	layout.add_child(StreetStyle.margin(content, 12, 10, 12, 12))
-	var title_row := StreetStyle.row(8)
 	var width := text_width() - 24.0
 	var affordable := state.cash >= job.price
-	var price := StreetStyle.label(StreetStyle.money(job.price), 16, StreetStyle.MINT if affordable else StreetStyle.PAPER, StreetStyle.PIXEL)
+	var price := StreetStyle.label(Ledger.money(job.price), 16, StreetStyle.MINT if affordable else StreetStyle.PAPER, StreetStyle.PIXEL)
+	price.name = "ListingPrice"
+	StreetStyle.fit_pixel(price, 16, width)
 	price.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var price_width := StreetStyle.PIXEL.get_string_size(price.text, HORIZONTAL_ALIGNMENT_LEFT, -1, price.get_theme_font_size("font_size")).x
+	var inline_price := price_width <= width * 0.48
+	var heading: BoxContainer = StreetStyle.row(8) if inline_price else StreetStyle.column(3)
 	var name_label := StreetStyle.wrap(StreetStyle.label(asset.title, 16, StreetStyle.PAPER, StreetStyle.PIXEL),
-		width - price.get_combined_minimum_size().x - 8.0)
+		width - (price_width + 8.0 if inline_price else 0.0))
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_row.add_child(name_label)
-	title_row.add_child(price)
-	content.add_child(title_row)
+	heading.add_child(name_label)
+	heading.add_child(price)
+	content.add_child(heading)
 	var location := PackedStringArray()
 	if district:
 		location.append(district.title)
@@ -149,7 +153,8 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 		var lock := job.lock(state)
 		var why := str(lock.reason) if not lock.is_empty() else job.blocked_reason(state)
 		if why.is_empty():
-			main = StreetStyle.button("Buy for " + StreetStyle.money(job.price), StreetStyle.GOLD, StreetStyle.INK, 16)
+			main = StreetStyle.button("Buy", StreetStyle.GOLD, StreetStyle.INK, 16)
+			main.accessibility_name = "Buy %s for %s" % [asset.title, price.text]
 			var id := job.id
 			main.pressed.connect(func() -> void:
 				var result: String = phone.start_job(id)

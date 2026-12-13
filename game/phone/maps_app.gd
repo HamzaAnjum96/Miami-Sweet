@@ -23,6 +23,7 @@ const OFFER_SHARE := 0.36
 const SHEET_INSET := 6.0
 const SHEET_BOTTOM := 6.0
 const SHEET_PADDING := 10
+const COLLECT_WIDTH := 112
 
 var board: Control
 var selected := ""
@@ -45,6 +46,7 @@ var _running_button: Button
 var _handle: Button
 var _drawer_skin: StyleBoxTexture
 var _ticket_skin: StyleBoxTexture
+var _ticket_panel: PanelContainer
 var _ticket_summary: Button
 var _ticket_title: HBoxContainer
 var _ticket_uid := ""
@@ -115,18 +117,22 @@ func build() -> void:
 	sheet_scroll.add_child(sheet_content)
 	var footer := StreetStyle.row(8)
 	column.add_child(footer)
+	_ticket_panel = PanelContainer.new()
+	_ticket_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	_ticket_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(_ticket_panel)
 	_ticket_summary = Button.new()
 	_ticket_summary.name = "TicketDetails"
 	_ticket_summary.custom_minimum_size.y = 44
-	_ticket_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ticket_summary.size_flags_stretch_ratio = 0.75
 	StreetStyle.style_row(_ticket_summary, DRAWER.lightened(0.02))
 	_ticket_summary.pressed.connect(func() -> void: fold(false))
-	footer.add_child(_ticket_summary)
+	_ticket_panel.add_child(_ticket_summary)
 	_ticket_title = StreetStyle.row(4)
 	_ticket_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	StreetStyle.button_content(_ticket_summary, _ticket_title, 5, 0, 4, 2)
-	_ticket_summary.hide()
+	var summary_pad := StreetStyle.margin(_ticket_title, 5, 3, 4, 3)
+	summary_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ticket_panel.add_child(summary_pad)
+	_ticket_panel.hide()
 	action_box = StreetStyle.column(8)
 	action_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(action_box)
@@ -346,17 +352,7 @@ func _build_sheet(now: int) -> void:
 			lead = k
 	var row: Dictionary = rows[lead]
 	if int(row.status) == JobBoard.Status.READY:
-		_ticket_uid = str(row.contract.uid)
-		_ticket_summary.accessibility_name = "View details for " + row.job.title
-		_ticket_title.add_child(_portrait(place, 28))
-		var caption := StreetStyle.column(1)
-		caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		_ticket_title.add_child(caption)
-		var title := StreetStyle.label(row.job.title, 8, StreetStyle.PAPER, StreetStyle.PIXEL)
-		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		caption.add_child(title)
-		caption.add_child(StreetStyle.kicker("View details", StreetStyle.MINT))
+		_build_ticket(row, place, width)
 	if _shows_choice(row):
 		_choice(row, place, width)
 		for k in rows.size():
@@ -388,6 +384,32 @@ func _build_sheet(now: int) -> void:
 	_actions(row, now, deal)
 	if not phone.store.error.is_empty():
 		sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(phone.store.error, 12, StreetStyle.GOLD), width))
+
+
+func _build_ticket(row: Dictionary, place: PlaceDef, width: float) -> void:
+	var title: String = row.job.title
+	var payout := Ledger.describe(row.contract.reward, "", "  ·  ")
+	_ticket_uid = str(row.contract.uid)
+	_ticket_summary.accessibility_name = "View details for " + title
+	var portrait := _portrait(place, 28)
+	portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_ticket_title.add_child(portrait)
+	var caption := StreetStyle.column(1)
+	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_ticket_title.add_child(caption)
+	var name_label := StreetStyle.kicker(title, StreetStyle.PAPER)
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	caption.add_child(name_label)
+	if not payout.is_empty():
+		_ticket_summary.accessibility_name += ", payout " + payout
+		var amount := StreetStyle.wrap(StreetStyle.label(payout, 14, StreetStyle.MINT, StreetStyle.BODY_MEDIUM), width * 0.5)
+		amount.name = "TicketPayout"
+		amount.max_lines_visible = 2
+		amount.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		caption.add_child(amount)
+	caption.add_child(StreetStyle.kicker("View details", StreetStyle.VIOLET))
 
 
 # ------------------------------------------------------------------ choices
@@ -739,11 +761,19 @@ func _toggle_offer_details() -> void:
 func _facts(deal: Dictionary, width: float) -> Control:
 	var strip := PanelContainer.new()
 	strip.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.WIDGET))
-	var facts := StreetStyle.row(0)
-	strip.add_child(StreetStyle.margin(facts, 2, 5, 2, 5))
 	var usual: Dictionary = deal.get("usual", {})
 	var stock: Dictionary = deal.cost.get("items", {})
 	var mixed := stock.size() > 1
+	var cell_width := (width - 6.0) / (3.45 if mixed else 3.2)
+	var reading_size := int(StreetStyle.face(StreetStyle.BODY, 16)[1])
+	var stacked := false
+	for bundle: Dictionary in [deal.cost, deal.reward]:
+		if bundle.has("cash"):
+			var amount := Ledger.money(int(bundle.cash))
+			if StreetStyle.BODY.get_string_size(amount, HORIZONTAL_ALIGNMENT_LEFT, -1, reading_size).x > cell_width - 16.0:
+				stacked = true
+	var facts: BoxContainer = StreetStyle.column(0) if stacked else StreetStyle.row(0)
+	strip.add_child(StreetStyle.margin(facts, 2, 5, 2, 5))
 	var pay := Ledger.describe(deal.cost, "", "\n" if mixed else "  /  ")
 	var got := Ledger.describe(deal.reward, "")
 	var takes := Ledger.duration(int(deal.seconds)) if int(deal.seconds) > 0 else "Now"
@@ -751,7 +781,7 @@ func _facts(deal: Dictionary, width: float) -> Control:
 	var takes_note := ""
 	if not usual.is_empty():
 		if int(usual.cash) > 0 and int(deal.reward.get("cash", 0)) != int(usual.cash):
-			got_note = "usually $%d" % int(usual.cash)
+			got_note = "usually " + Ledger.money(int(usual.cash))
 		if int(usual.seconds) != int(deal.seconds):
 			takes_note = "usually " + Ledger.duration(int(usual.seconds))
 	var pay_icon := "banknote" if deal.cost.has("cash") else "bag"
@@ -762,21 +792,29 @@ func _facts(deal: Dictionary, width: float) -> Control:
 		if facts.get_child_count() > 0:
 			var divider := ColorRect.new()
 			divider.color = StreetStyle.LINE
-			divider.custom_minimum_size.x = 1
+			divider.custom_minimum_size = Vector2(0, 1) if stacked else Vector2(1, 0)
 			divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			facts.add_child(divider)
-		var cell := StreetStyle.column(2)
+		var cell: BoxContainer = StreetStyle.row(8) if stacked else StreetStyle.column(2)
 		var label_row := StreetStyle.row(4)
 		label_row.add_child(StreetStyle.icon(fact[1], 12, fact[4], 1))
 		label_row.add_child(StreetStyle.kicker(fact[0], StreetStyle.MUTED))
+		if stacked:
+			label_row.custom_minimum_size.x = 52
+			label_row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		cell.add_child(label_row)
 		var value := StreetStyle.label(fact[2], 16, fact[5])
+		value.name = str(fact[0]).capitalize() + "Value"
 		var ratio := (1.45 if fact[0] == "PAY" else 1.0) if mixed else (1.20 if fact[0] == "GET" else 1.0)
-		StreetStyle.wrap(value, (width - 6.0) * ratio / (3.45 if mixed else 3.2) - 16.0)
-		cell.add_child(value)
+		StreetStyle.wrap(value, width - 80.0 if stacked else cell_width * ratio - 16.0)
+		var values := StreetStyle.column(1)
+		values.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		values.add_child(value)
 		if not str(fact[3]).is_empty():
-			cell.add_child(StreetStyle.wrap(StreetStyle.label(fact[3], 10, StreetStyle.GOLD), value.size.x))
-		var padded := StreetStyle.margin(cell, 8, 1, 8, 1)
+			values.add_child(StreetStyle.wrap(StreetStyle.label(fact[3], 10, StreetStyle.GOLD), value.size.x))
+		cell.add_child(values)
+		var v_pad := 3 if stacked else 1
+		var padded := StreetStyle.margin(cell, 8, v_pad, 8, v_pad)
 		padded.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		padded.size_flags_stretch_ratio = ratio
 		facts.add_child(padded)
@@ -830,13 +868,10 @@ func _actions(row: Dictionary, now: int, offer: Dictionary = {}) -> void:
 	match status:
 		JobBoard.Status.READY:
 			var deal: Dictionary = row.contract
-			var gain: Dictionary = deal.reward
-			var cash := int(gain.get("cash", 0))
-			var caption := "Collect keys" if property else "Collect"
-			if cash > 0 and gain.size() == 1:
-				caption += " " + StreetStyle.money(cash)
-			_primary(caption, StreetStyle.MINT,
+			_primary("Collect", StreetStyle.MINT,
 				func() -> void: _collect(str(deal.uid)))
+			action_button.custom_minimum_size.x = COLLECT_WIDTH
+			action_button.autowrap_mode = TextServer.AUTOWRAP_OFF
 		JobBoard.Status.AVAILABLE:
 			if property:
 				_primary("View listing", StreetStyle.GOLD, func() -> void: phone.follow("estate:" + job.id))
@@ -941,7 +976,9 @@ func _fit_sheet() -> void:
 	var wanted := sheet_content.get_combined_minimum_size().y
 	var ticket := not _ticket_uid.is_empty() and _ticket_uid != _expanded_ticket_uid
 	var details := not collapsed and not ticket
-	_ticket_summary.visible = ticket
+	_ticket_panel.visible = ticket
+	action_box.size_flags_horizontal = Control.SIZE_SHRINK_END if ticket else Control.SIZE_EXPAND_FILL
+	action_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER if ticket else Control.SIZE_FILL
 	_handle.visible = not ticket
 	var skin := _ticket_skin if ticket else _drawer_skin
 	if sheet.get_theme_stylebox("panel") != skin:

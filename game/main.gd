@@ -159,7 +159,7 @@ func refresh() -> void:
 	_update_map_light(t)
 	if not (_wallet_tween and _wallet_tween.is_running()):
 		_shown_cash = state.cash
-		_status_wallet.text = StreetStyle.money(state.cash)
+		_display_wallet(state.cash)
 	# Refresh offers and the launcher at boundaries, without rebuilding controls
 	# every second. Also wake at local midnight and when the preview strip opens.
 	_next_calendar_change = t + EventCalendar.DAY - posmod(t + calendar.utc_offset, EventCalendar.DAY)
@@ -451,6 +451,24 @@ func _build_status(column: VBoxContainer) -> void:
 		ci.draw_rect(Rect2(2, top + 2, 15, 6), StreetStyle.PAPER)
 		ci.draw_rect(Rect2(20, top + 3, 2, 4), StreetStyle.PAPER), Vector2(22, 18))
 	row.add_child(battery)
+	row.resized.connect(_fit_wallet)
+
+
+func _display_wallet(amount: int) -> void:
+	_status_wallet.text = Ledger.money(amount)
+	_fit_wallet()
+
+
+func _fit_wallet() -> void:
+	var row := _status_wallet.get_parent() as HBoxContainer
+	var pad := row.get_parent() as MarginContainer
+	var room := minf(_status_bar.size.x, size.x)
+	room -= pad.get_theme_constant("margin_left") + pad.get_theme_constant("margin_right")
+	room -= row.get_theme_constant("separation") * (row.get_child_count() - 1)
+	for sibling: Control in row.get_children():
+		if sibling != _status_wallet:
+			room -= sibling.get_combined_minimum_size().x
+	StreetStyle.fit_pixel(_status_wallet, 16, room)
 
 
 func _build_indicator(column: VBoxContainer) -> void:
@@ -647,16 +665,17 @@ func celebrate(title: String, line: String, color: Color) -> void:
 
 func _on_cash(from: int, to: int) -> void:
 	var delta := to - from
-	var float_label := StreetStyle.outlined(StreetStyle.label(("+" if delta > 0 else "-") + StreetStyle.money(absi(delta)), 8,
+	var float_label := StreetStyle.outlined(StreetStyle.label(("+" if delta > 0 else "") + Ledger.money(delta), 8,
 		StreetStyle.MINT if delta > 0 else StreetStyle.CORAL, StreetStyle.SMALL))
 	_overlay.add_child(float_label)
+	float_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	var anchor := _status_wallet.get_global_rect()
-	float_label.position = Vector2(anchor.position.x - 4.0, anchor.end.y + 2.0).round()
+	float_label.position = Vector2(anchor.end.x - float_label.get_combined_minimum_size().x, anchor.end.y + 2.0).round()
 	if _wallet_tween and _wallet_tween.is_valid():
 		_wallet_tween.kill()
 	if settings.reduce_motion:
 		_shown_cash = to
-		_status_wallet.text = StreetStyle.money(to)
+		_display_wallet(to)
 		var hold := create_tween()
 		hold.tween_interval(1.0)
 		hold.tween_callback(float_label.queue_free)
@@ -664,7 +683,10 @@ func _on_cash(from: int, to: int) -> void:
 	_wallet_tween = create_tween()
 	_wallet_tween.tween_method(func(v: float) -> void:
 		_shown_cash = roundi(v)
-		_status_wallet.text = StreetStyle.money(_shown_cash), float(from), float(to), 0.6)
+		_display_wallet(_shown_cash), float(from), float(to), 0.6)
+	_wallet_tween.tween_callback(func() -> void:
+		_shown_cash = to
+		_display_wallet(to))
 	var drift := create_tween().set_parallel()
 	drift.tween_property(float_label, "position:y", float_label.position.y + 10.0, 0.9)
 	drift.tween_property(float_label, "modulate:a", 0.0, 0.9).set_delay(0.3)

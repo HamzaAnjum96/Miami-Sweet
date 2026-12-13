@@ -5,6 +5,7 @@ extends Control
 
 const StreetStyle = preload("res://game/skin.gd")
 const PREVIEW := 2 * EventCalendar.DAY
+const WIDGET_GUTTER := 14
 const APPS := [["maps", "Maps", StreetStyle.MINT], ["messages", "Messages", StreetStyle.PINK],
 	["estate", "Real Estate", StreetStyle.GOLD], ["stash", "Stash", StreetStyle.VIOLET],
 	["calendar", "Calendar", StreetStyle.PAPER], ["settings", "Settings", StreetStyle.MUTED]]
@@ -33,7 +34,7 @@ func setup(p_phone) -> void:
 	phone = p_phone
 	name = "Home"
 	var column := StreetStyle.column(12)
-	var pad := StreetStyle.margin(column, 14, 8, 14, 0)
+	var pad := StreetStyle.margin(column, WIDGET_GUTTER, 8, WIDGET_GUTTER, 0)
 	add_child(pad)
 	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
@@ -41,7 +42,7 @@ func setup(p_phone) -> void:
 	var card := PanelContainer.new()
 	card.name = "Widget"
 	card.add_theme_stylebox_override("panel", StreetStyle.box(Color(StreetStyle.WIDGET, 0.94), 8, StreetStyle.FRAME, 2))
-	card.add_child(StreetStyle.margin(widget, 14, 12, 14, 12))
+	card.add_child(StreetStyle.margin(widget, WIDGET_GUTTER, 12, WIDGET_GUTTER, 12))
 	column.add_child(card)
 	var top := StreetStyle.row(10)
 	widget.add_child(top)
@@ -60,6 +61,7 @@ func setup(p_phone) -> void:
 	cash_label = StreetStyle.label("$0", 32, StreetStyle.MINT, StreetStyle.PIXEL)
 	cash_label.name = "Cash"
 	widget.add_child(cash_label)
+	resized.connect(_fit_cash)
 	next_button = Button.new()
 	next_button.name = "NextStep"
 	next_button.custom_minimum_size.y = 56
@@ -129,6 +131,10 @@ func _place_horizon(grid: Control) -> void:
 		paper.horizon = grid.get_global_rect().end.y - paper.get_global_rect().position.y + 10.0
 
 
+func _fit_cash() -> void:
+	StreetStyle.fit_pixel(cash_label, StreetStyle.HERO_SIZE, size.x - WIDGET_GUTTER * 4)
+
+
 func refresh(now: int) -> void:
 	var state: GameState = phone.state
 	var lvl := state.level()
@@ -142,7 +148,8 @@ func refresh(now: int) -> void:
 		_rep_share = 1.0
 		rep_label.text = "%d REP" % state.rep
 	rep_bar.queue_redraw()
-	cash_label.text = StreetStyle.money(state.cash)
+	cash_label.text = Ledger.money(state.cash)
+	_fit_cash()
 	update_step(now)
 	var ready := 0
 	for deal in state.contracts:
