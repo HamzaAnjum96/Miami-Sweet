@@ -63,7 +63,7 @@ jobs:
           name: Miami-Sweet-Android
           path: build/Miami-Sweet.apk
           if-no-files-found: error
-      - name: Play the first job on an Android emulator
+      - name: Play the opening and citywide targets on an Android emulator
         run: |
           set -euo pipefail
           image="system-images;android-35;default;x86_64"
@@ -97,7 +97,8 @@ jobs:
           adb install -r build/Miami-Sweet.apk
           python3 -m venv "$RUNNER_TEMP/smoke-python"
           "$RUNNER_TEMP/smoke-python/bin/pip" install --quiet Pillow
-          "$RUNNER_TEMP/smoke-python/bin/python" tests/android_smoke.py
+          godot --headless --script res://tests/android_target_fixtures.gd -- res://build/target-fixtures
+          "$RUNNER_TEMP/smoke-python/bin/python" tests/android_smoke.py --target-fixtures build/target-fixtures
       - name: Save phone screenshots
         if: always()
         uses: actions/upload-artifact@v4

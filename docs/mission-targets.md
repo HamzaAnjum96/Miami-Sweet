@@ -37,3 +37,5 @@ Hotel offers, the market display and freight rerouting can give individual jobs 
 - Use stock from different sources and collect sales at different places. Check that two eligible targets advance together and each pays just once.
 - Restart mid-trade and after completion. Recover from a failed save without losing stock or duplicating a bonus. Open a version 2 save with both completed and running work.
 - Check progress and navigation in Stash at 320 × 568 and use the isometric map to reach the normal offers.
+
+The Android workflow also collects ready trades from populated test saves on a disposable emulator. The stockpile case starts from wages and two sources without a sale. The sales case reopens the app between collecting at Palm Arcade and Tide Pier, then checks the shared target bonuses and opens Stash targets for screenshots. [Android workflow](../.github/workflows/android.yml)

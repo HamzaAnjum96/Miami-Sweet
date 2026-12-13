@@ -1,4 +1,5 @@
 """Play the normal touch UI on an installed debug APK and check saved outcomes."""
+import argparse
 import hashlib
 import io
 import json
@@ -19,6 +20,8 @@ PINK = (251, 125, 163)
 # The main fill of the Maps and Messages tiles in assets/pixel/app_*.png.
 MAPS_TILE = (76, 214, 195)
 MESSAGES_TILE = (253, 119, 159)
+STASH_TILE = (180, 151, 244)
+SURFACE = (51, 40, 68)
 
 
 def adb(*args, check=True):
@@ -82,17 +85,20 @@ def report(img):
         print("  ", line[:220])
 
 
+def read_save(raw):
+    try:
+        envelope = json.loads(raw)
+        if hashlib.sha256(envelope["payload"].encode()).hexdigest() == envelope["hash"]:
+            return json.loads(envelope["payload"])
+    except (ValueError, KeyError, TypeError, AttributeError):
+        pass
+    return {}
+
+
 def state():
-    good = []
-    for slot in range(2):
-        raw = adb("exec-out", "run-as", PACKAGE, "cat", f"files/street-{slot}.save", check=False)
-        try:
-            envelope = json.loads(raw)
-            if hashlib.sha256(envelope["payload"].encode()).hexdigest() == envelope["hash"]:
-                good.append(json.loads(envelope["payload"]))
-        except (ValueError, KeyError, UnicodeDecodeError):
-            continue
-    return max(good, key=lambda record: record["revision"]) if good else {}
+    slots = [read_save(adb("exec-out", "run-as", PACKAGE, "cat", f"files/street-{slot}.save", check=False))
+             for slot in range(2)]
+    return max(slots, key=lambda record: record.get("revision", -1))
 
 
 def colour_boxes(image, colour=CORAL):
@@ -174,6 +180,11 @@ def map_pins(img):
             if 19 <= x2-x1 <= 49 and 19 <= y2-y1 <= 49 and img.height*.08 < y1 < img.height*.62]
 
 
+def press_at(point):
+    x, y = map(str, point)
+    adb("shell", "input", "swipe", x, y, x, y, "300")
+
+
 def act_until(label, check, kind="button", colour=CORAL, seconds=30):
     """Allow the software GPU to draw and receive a touch before retrying."""
     def action():
@@ -182,13 +193,88 @@ def act_until(label, check, kind="button", colour=CORAL, seconds=30):
             return saved
         point = locate_control(kind, colour)
         if point:
-            x, y = map(str, point)
-            adb("shell", "input", "swipe", x, y, x, y, "300")
+            press_at(point)
             time.sleep(1)
         return None
 
     action.__name__ = label
     return wait_for(action, seconds)
+
+
+def install_fixture(folder):
+    saves = (read_save(path.read_bytes()) for path in folder.glob("street-*.save"))
+    fixture = max(saves, key=lambda record: record.get("revision", -1), default={})
+    assert fixture, f"Missing fixture save in {folder}"
+    adb("shell", "am", "force-stop", PACKAGE)
+    fixture["revision"] = max(fixture["revision"], state().get("revision", -1)) + 1
+    payload = json.dumps(fixture, separators=(",", ":"))
+    envelope = json.dumps({"payload": payload, "hash": hashlib.sha256(payload.encode()).hexdigest()})
+    subprocess.run(["adb", "shell", "-T", f"run-as {PACKAGE} sh -c 'cat > files/street-0.save'"],
+                   input=envelope.encode(), check=True)
+    assert state()["revision"] == fixture["revision"], "the fixture must be the newest valid save"
+    launch()
+    return fixture
+
+
+def collect_ready(deal):
+    open_app(MAPS_TILE)
+
+    def collected():
+        record = state()
+        return record if record and all(row["uid"] != deal["uid"] for row in record["contracts"]) else None
+
+    return act_until(f"collecting {deal['job']}", collected, "ticket", MINT, seconds=45)
+
+
+def targets_button(img):
+    for _, x1, y1, x2, y2 in colour_boxes(img, SURFACE):
+        if x1 > img.width * .55 and y2 < img.height * .15 and x2 - x1 > img.width * .17 and y2 - y1 > 50:
+            return (x1 + x2) // 2, (y1 + y2) // 2
+    return None
+
+
+def save_targets_screen(name):
+    adb("shell", "input", "keyevent", "4")
+    open_app(STASH_TILE)
+    press_at(wait_for(lambda: targets_button(screenshot())))
+
+    def targets_open():
+        img = screenshot()
+        return img if targets_button(img) is None else None
+
+    wait_for(targets_open).save(SCREEN_DIR / name)
+
+
+def play_targets(folder):
+    stock = install_fixture(folder / "stockpile")
+    assert stock["stock"]["baggie"] == 3 and not stock["flags"].get("done:tut_sale")
+    assert len(stock["contracts"]) == 1 and stock["contracts"][0]["job"] == "pier_pickup"
+    held = collect_ready(stock["contracts"][0])
+    assert held["stock"]["baggie"] == 6 and held["flags"].get("target:sample_run")
+    assert held["cash"] == stock["cash"] + 25 and not held["flags"].get("done:tut_sale"), held
+    save_targets_screen("08-targets-stockpile.png")
+    print("Stock from Night Window and Tide Pier completed Stock the Shelves before the first sale.")
+
+    sales = install_fixture(folder / "cross-buyer")
+    first, second = sales["contracts"]
+    assert (first["job"], second["job"]) == ("arcade_sale", "pier_counter_sale")
+    partial = collect_ready(first)
+    assert partial["cash"] == sales["cash"] + first["reward"]["cash"], partial
+    assert [deal["uid"] for deal in partial["contracts"]] == [second["uid"]], partial
+    assert partial["target_progress"]["across_bay"] == {"baggie": 17}, partial
+    assert partial["target_progress"]["hotel_round"] == {"baggie": 11, "taffy": 6}, partial
+
+    adb("shell", "am", "force-stop", PACKAGE)
+    launch()
+    wait_for(lambda: app_tile(MAPS_TILE), 45)
+    reopened = state()
+    assert reopened["target_progress"] == partial["target_progress"] and reopened["cash"] == partial["cash"], reopened
+    finished = collect_ready(second)
+    assert not finished["contracts"] and finished["cash"] == partial["cash"] + second["reward"]["cash"] + 75 + 100, finished
+    assert all(finished["flags"].get("target:" + name) for name in ("across_bay", "hotel_round")), finished
+    assert finished["target_progress"]["big_table"] == {"baggie": 11, "taffy": 5}, finished
+    save_targets_screen("09-targets-cross-buyer.png")
+    print("Palm Arcade and Tide Pier advanced the same targets across a restart and paid both bonuses once.")
 
 
 def main():
@@ -282,4 +368,11 @@ def main():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--target-fixtures", type=Path, help="Run the target scenarios on the disposable emulator")
+    args = parser.parse_args()
+    if args.target_fixtures and not adb("get-serialno").strip().startswith(b"emulator-"):
+        parser.error("--target-fixtures needs a disposable Android emulator")
     main()
+    if args.target_fixtures:
+        play_targets(args.target_fixtures)
