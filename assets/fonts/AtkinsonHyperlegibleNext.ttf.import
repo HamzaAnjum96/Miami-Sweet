@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://om83bjwr3lya"
-path="res://.godot/imported/dmsans_medium.ttf-1867edf88bc8164989b4f5ebde81e25f.fontdata"
+uid="uid://gf2xedaybl50"
+path="res://.godot/imported/AtkinsonHyperlegibleNext.ttf-1aa557f5ba792ec3105f8574ba4a0fbc.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/dmsans_medium.ttf"
-dest_files=["res://.godot/imported/dmsans_medium.ttf-1867edf88bc8164989b4f5ebde81e25f.fontdata"]
+source_file="res://assets/fonts/AtkinsonHyperlegibleNext.ttf"
+dest_files=["res://.godot/imported/AtkinsonHyperlegibleNext.ttf-1aa557f5ba792ec3105f8574ba4a0fbc.fontdata"]
 
 [params]
 

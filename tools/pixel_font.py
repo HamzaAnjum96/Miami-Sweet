@@ -89,6 +89,11 @@ GLYPHS = {
     "←": [".....", ".#...", "#....", "#####", "#....", ".#...", "....."],
     "−": [".....", ".....", ".....", "#####", ".....", ".....", "....."],
 }
+ACCENTS = {
+    "Á": ("A", "..##."), "É": ("E", "..##."), "Í": ("I", ".##"),
+    "Ó": ("O", "..##."), "Ú": ("U", "..##."), "Ü": ("U", ".#.#."),
+    "Ñ": ("N", ".##.#"),
+}
 SPACE_WIDTH = 2
 
 
@@ -96,10 +101,10 @@ def glyph_name(char: str) -> str:
     return "uni%04X" % ord(char)
 
 
-def draw(rows: list[str]):
+def draw(rows: list[str], height: int = 7):
     pen = TTGlyphPen(None)
     for r, row in enumerate(rows):
-        top = (7 - r) * PIXEL
+        top = (height - r) * PIXEL
         bottom = top - PIXEL
         x = 0
         while x < len(row):
@@ -118,17 +123,18 @@ def draw(rows: list[str]):
 
 
 def build() -> None:
-    for char, rows in GLYPHS.items():
+    glyph_rows = GLYPHS | {char: [accent, *GLYPHS[base]] for char, (base, accent) in ACCENTS.items()}
+    for char, rows in glyph_rows.items():
         width = len(rows[0])
         assert all(len(row) == width for row in rows), char
         assert len(rows) in (7, 8), char
-    order = [".notdef", "space"] + [glyph_name(c) for c in GLYPHS]
+    order = [".notdef", "space"] + [glyph_name(c) for c in glyph_rows]
     glyphs = {".notdef": draw(["###", "#.#", "#.#", "#.#", "#.#", "#.#", "###"]), "space": TTGlyphPen(None).glyph()}
     metrics = {".notdef": (4 * PIXEL, 0), "space": ((SPACE_WIDTH + 1) * PIXEL, 0)}
     cmap = {32: "space", 0xA0: "space"}
-    for char, rows in GLYPHS.items():
+    for char, rows in glyph_rows.items():
         name = glyph_name(char)
-        glyphs[name] = draw(rows)
+        glyphs[name] = draw(rows, 8 if char in ACCENTS else 7)
         # The first column of every glyph starts at x = 0, so the left side bearing
         # is the leftmost lit pixel.
         lit = [row.index("#") for row in rows if "#" in row]
@@ -148,7 +154,7 @@ def build() -> None:
     builder.setupPost()
     OUT.parent.mkdir(parents=True, exist_ok=True)
     builder.save(str(OUT))
-    print("Wrote", OUT.relative_to(OUT.parent.parent.parent), "with", len(GLYPHS), "glyphs")
+    print("Wrote", OUT.relative_to(OUT.parent.parent.parent), "with", len(glyph_rows), "glyphs")
 
 
 if __name__ == "__main__":

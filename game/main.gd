@@ -432,11 +432,10 @@ func _build_status(column: VBoxContainer) -> void:
 	column.add_child(_status_bar)
 	var row := StreetStyle.row(8)
 	_status_bar.add_child(StreetStyle.margin(row, 16, 6, 14, 4))
-	_status_time = StreetStyle.label("", 13, StreetStyle.PAPER, StreetStyle.BODY_MEDIUM)
+	_status_time = StreetStyle.label("", 16, StreetStyle.PAPER, StreetStyle.PIXEL)
 	_status_time.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_status_time)
-	_status_wallet = StreetStyle.label("", 18, StreetStyle.MINT, StreetStyle.DISPLAY)
-	_status_wallet.add_theme_font_size_override("font_size", 17)
+	_status_wallet = StreetStyle.label("", 16, StreetStyle.MINT, StreetStyle.PIXEL)
 	_status_wallet.name = "Wallet"
 	row.add_child(_status_wallet)
 	var signal_bars := Painted.new(func(ci: Control) -> void:

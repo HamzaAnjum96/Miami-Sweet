@@ -18,7 +18,8 @@ func build() -> void:
 	_content = page[1]
 	_targets_button = StreetStyle.button("Targets", StreetStyle.SURFACE, StreetStyle.PAPER, 16)
 	_targets_button.name = "Targets"
-	_targets_button.custom_minimum_size = Vector2(88, 44)
+	_targets_button.custom_minimum_size = Vector2(108, 44)
+	_targets_button.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_targets_button.pressed.connect(func() -> void: phone.open_app("stash", {"targets": true}))
 	header.add_child(_targets_button)
 
@@ -60,30 +61,26 @@ func refresh(now: int) -> void:
 	var incoming := inv.reserved(state)
 	var capacity := inv.capacity(state)
 	var locker := StreetStyle.column(9)
-	var top := StreetStyle.row(9)
-	top.add_child(StreetStyle.emblem("inventory", 40, accent))
 	var stock_summary := HFlowContainer.new()
 	stock_summary.name = "StockSummary"
-	stock_summary.add_theme_constant_override("h_separation", 12)
-	stock_summary.add_theme_constant_override("v_separation", 2)
+	stock_summary.add_theme_constant_override("h_separation", 16)
+	stock_summary.add_theme_constant_override("v_separation", 4)
 	stock_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stock_summary.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var limits := PackedStringArray()
 	for item in items:
 		var tint: Color = InventoryGrid.TINT.get(item, StreetStyle.PAPER)
-		var quantity := StreetStyle.label(Ledger.label(item, state.count(item)), 16, tint, StreetStyle.DISPLAY)
+		var quantity := StreetStyle.label(Ledger.label(item, state.count(item)), 16, tint, StreetStyle.PIXEL)
 		quantity.name = "Stock_" + item
 		stock_summary.add_child(quantity)
 		limits.append(_per_block(item))
-	top.add_child(stock_summary)
-	locker.add_child(top)
+	locker.add_child(stock_summary)
 	var capacity_text := "%d of %d blocks used" % [used, capacity]
 	if incoming > 0:
 		capacity_text += "  ·  %d incoming" % incoming
 	locker.add_child(StreetStyle.wrap(StreetStyle.label(capacity_text, 13, StreetStyle.MUTED), width - 24.0))
 	locker.add_child(StreetStyle.meter(float(used) / capacity, StreetStyle.MINT, float(incoming) / capacity))
 	var tray := PanelContainer.new()
-	tray.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.INK, 10, StreetStyle.LINE, 1))
+	tray.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.INK, 6))
 	grid = InventoryGrid.new()
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tray.add_child(StreetStyle.margin(grid, 7, 7, 7, 7))
@@ -91,7 +88,7 @@ func refresh(now: int) -> void:
 	grid.show_cells(inv.layout(state))
 	locker.add_child(_legend())
 	locker.add_child(StreetStyle.wrap(StreetStyle.label("  ·  ".join(limits), 12, StreetStyle.MUTED), width - 24.0))
-	_content.add_child(panel(locker, StreetStyle.PANEL, StreetStyle.FRAME))
+	_content.add_child(panel(locker))
 	var sources := inv.sources(state)
 	if sources.size() > 1:
 		_content.add_child(StreetStyle.wrap(StreetStyle.label("\n".join(sources), 12, StreetStyle.MUTED), width))
@@ -100,34 +97,41 @@ func refresh(now: int) -> void:
 	_content.add_child(section("Perks  ·  %d point%s" % [points, "" if points == 1 else "s"]))
 	var perks: Array = inv.perks.values()
 	perks.sort_custom(func(a: PerkDef, b: PerkDef) -> bool: return a.min_level < b.min_level)
+	var perk_list := StreetStyle.column(9)
 	for perk: PerkDef in perks:
-		var row := StreetStyle.row(12)
+		var row := StreetStyle.row(9)
 		var text := StreetStyle.column(3)
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		text.add_child(StreetStyle.label("%s  %d/%d" % [perk.title, state.rank(perk.id), perk.max_rank], 17))
-		text.add_child(StreetStyle.wrap(StreetStyle.label(perk.effect() + "  ·  " + perk.blurb, 12, StreetStyle.MUTED), width - 140.0))
+		var info_width := width - 112.0
+		text.add_child(StreetStyle.wrap(StreetStyle.label(perk.title, 16, StreetStyle.PAPER, StreetStyle.PIXEL), info_width))
+		text.add_child(StreetStyle.kicker("Rank %d / %d" % [state.rank(perk.id), perk.max_rank], accent))
+		text.add_child(StreetStyle.wrap(StreetStyle.label(perk.effect() + "  ·  " + perk.blurb, 13, StreetStyle.MUTED), info_width))
 		row.add_child(text)
 		var why := perk.blocked_reason(state)
 		if why.is_empty():
-			var learn := StreetStyle.button("Learn", StreetStyle.CORAL, StreetStyle.INK, 14)
-			learn.custom_minimum_size = Vector2(72, 40)
+			var learn := StreetStyle.button("Learn", StreetStyle.CORAL, StreetStyle.INK, 16)
+			learn.custom_minimum_size = Vector2(84, 44)
 			learn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			var id := perk.id
 			learn.pressed.connect(func() -> void: phone.learn(id))
 			row.add_child(learn)
 			perk_buttons[perk.id] = learn
 		else:
-			var reason := StreetStyle.label(why, 12, StreetStyle.MINT if why == "Maxed" else StreetStyle.MUTED)
+			var reason := StreetStyle.wrap(StreetStyle.label(why, 12, StreetStyle.MINT if why == "Maxed" else StreetStyle.MUTED), 72.0)
+			reason.custom_minimum_size.x = 72
+			reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			reason.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			row.add_child(reason)
-		_content.add_child(panel(row))
+		_append_row(perk_list, row)
+	_content.add_child(panel(perk_list))
 
 	if not state.assets.is_empty():
 		_content.add_child(section("Your tools"))
+		var tools := StreetStyle.column(9)
 		for asset in state.assets:
-			var tool_row := StreetStyle.row(6)
-			var name_label := StreetStyle.label(str(asset.get("title", asset.def)), 17)
-			name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var tool_row := StreetStyle.column(4)
+			var name_label := StreetStyle.wrap(StreetStyle.label(str(asset.get("title", asset.def)),
+				16, StreetStyle.PAPER, StreetStyle.PIXEL), width - 24.0)
 			tool_row.add_child(name_label)
 			var what: String = ["%d den room%s", "%d garage bay%s", "Vehicle"][int(asset.kind)]
 			if int(asset.kind) != AssetDef.Kind.VEHICLE:
@@ -135,15 +139,15 @@ func refresh(now: int) -> void:
 			var def: AssetDef = inv.assets.get(asset.def)
 			if def and not def.inventory_effect().is_empty():
 				what += "\n" + def.inventory_effect()
-			var detail := StreetStyle.label(what, 13, StreetStyle.MUTED)
-			detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			var detail := StreetStyle.wrap(StreetStyle.label(what, 13, StreetStyle.MUTED), width - 24.0)
 			tool_row.add_child(detail)
-			_content.add_child(panel(tool_row))
+			_append_row(tools, tool_row)
+		_content.add_child(panel(tools))
 	if not state.contracts.is_empty():
 		_content.add_child(section("On the job"))
 		for deal in state.contracts:
 			var b := StreetStyle.button("", StreetStyle.SURFACE, StreetStyle.PAPER)
-			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			StreetStyle.set_type(b, StreetStyle.BODY_MEDIUM, 14)
 			var link := "maps:%s:%s" % [deal.place, deal.job]
 			b.pressed.connect(func() -> void: phone.follow(link))
 			job_buttons[deal.uid] = b
@@ -174,7 +178,7 @@ func _show_targets(state: GameState) -> void:
 			continue
 		var card := StreetStyle.column(5)
 		var header := StreetStyle.row(8)
-		var label := StreetStyle.wrap(StreetStyle.label(target.title, 20, StreetStyle.PAPER, StreetStyle.DISPLAY), width - 76.0)
+		var label := StreetStyle.wrap(StreetStyle.label(target.title, 16, StreetStyle.PAPER, StreetStyle.PIXEL), width - 76.0)
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		header.add_child(label)
 		var tone := StreetStyle.MINT if completed else StreetStyle.GOLD
@@ -191,6 +195,16 @@ func _show_targets(state: GameState) -> void:
 		var target_card := panel(card, StreetStyle.PANEL, StreetStyle.LINE.lerp(tone, 0.46 if completed else 0.15))
 		target_card.name = "Target_" + target.id
 		_content.add_child(target_card)
+
+
+func _append_row(list: VBoxContainer, row: Control) -> void:
+	if list.get_child_count() > 0:
+		var rule := ColorRect.new()
+		rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rule.color = StreetStyle.PANEL.lerp(StreetStyle.LINE, 0.6)
+		rule.custom_minimum_size.y = 1
+		list.add_child(rule)
+	list.add_child(row)
 
 
 ## Shapes as well as colour: a filled block, a dashed block on its way, an

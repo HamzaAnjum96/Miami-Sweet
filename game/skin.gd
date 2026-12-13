@@ -1,24 +1,21 @@
 extends RefCounted
-## The phone's kit: pixel pictures with sharp text. Titles and body text are
-## smooth (Barlow Condensed and DM Sans); numbers and small labels use our
-## 5 x 7 pixel font at whole multiples. Panels and buttons have stepped
-## pixel corners, built as tiny nine-slice textures so the steps stay square
-## at any scale.
+## The phone uses the map's bitmap letters for headings and actions. Atkinson
+## Hyperlegible Next carries sentences and longer labels. Short pixel edges
+## on the controls share the same grid as the app and map art.
 
 ## Fonts. PIXEL is crisp at 8, 16, 24 and 32; SMALL and HERO are the same
 ## face kept under the names the screens already use.
-static var BODY: FontFile = _smooth(preload("res://assets/fonts/dmsans_regular.ttf"))
-static var BODY_MEDIUM: FontFile = _smooth(preload("res://assets/fonts/dmsans_medium.ttf"))
-static var DISPLAY: FontFile = _smooth(preload("res://assets/fonts/barlow_condensed_bold.ttf"))
+static var BODY: FontFile = _smooth(preload("res://assets/fonts/AtkinsonHyperlegibleNext.ttf"))
+static var BODY_MEDIUM: FontVariation = _medium(BODY)
 static var PIXEL: FontFile = _pixel(preload("res://assets/fonts/miami_pixel.ttf"))
+static var DISPLAY: FontFile = PIXEL
 static var SMALL: FontFile = PIXEL
 static var HERO: FontFile = PIXEL
 const SMALL_SIZE := 8
 const BODY_SIZE := 14
 const TITLE_SIZE := 24
 const HERO_SIZE := 32
-## How much larger smooth text is with Settings > Large text. Titles grow half
-## as much; the pixel face keeps its whole sizes.
+## The reading face scales with Large text. Grid lettering keeps its sizes.
 const LARGE_TEXT := 1.2
 static var text_scale := 1.0
 
@@ -74,10 +71,8 @@ const APP_TILES := {
 ## Art pixels are drawn this many screen units wide.
 const ART_SCALE := 2
 
-const BUTTON_SHELL := preload("res://assets/pixel/button_shell.png")
-const BUTTON_TRAVEL := 2
+const BUTTON_TRAVEL := 1
 static var _boxes := {}
-static var _shell_mask: Image
 static var _key_boxes := {}
 static var _key_focus: StyleBoxTexture
 
@@ -106,36 +101,19 @@ static func _smooth(f: FontFile) -> FontFile:
 	return f
 
 
-## The face and size for a requested face and size. The pixel face snaps to
-## 8, 16 or 32; titles grow a little in Barlow Condensed; body text settles
-## on DM Sans at 11 to 16. Large text scales the smooth faces.
+static func _medium(font: Font) -> FontVariation:
+	var heavier := FontVariation.new()
+	heavier.base_font = font
+	heavier.variation_opentype = {"wght": 600}
+	return heavier
+
+
+## The 5 x 7 face uses integer font pixels. Reading sizes follow Large text.
 static func face(requested: Font, size_px: int) -> Array:
 	if requested == PIXEL:
-		if size_px >= 26:
-			return [PIXEL, 32]
-		if size_px >= 14:
-			return [PIXEL, 16]
-		return [PIXEL, 8]
-	if requested == DISPLAY:
-		var title := mini(size_px + 4, 30) if size_px >= 17 else 18
-		return [DISPLAY, roundi(title * lerpf(1.0, text_scale, 0.5))]
+		return [PIXEL, clampi(roundi(size_px / 8.0), 1, 4) * 8]
 	var body: Font = BODY_MEDIUM if requested == BODY_MEDIUM else BODY
-	var picked := 11
-	if size_px <= 11:
-		picked = 11
-	elif size_px <= 13:
-		picked = size_px
-	elif size_px <= 16:
-		picked = 14
-	else:
-		picked = 16
-	return [body, roundi(picked * text_scale)]
-
-
-## A button caption's size: 15 or 13, or 14 or 13 for a pill, larger with Large text.
-static func caption_size(size_px: int, pill_sizes := false) -> int:
-	var base := (14 if size_px >= 14 else 13) if pill_sizes else (15 if size_px >= 15 else 13)
-	return roundi(base * text_scale)
+	return [body, roundi(clampi(size_px, 11, 16) * text_scale)]
 
 
 ## Sets Large text on or off and resizes every label and button already built
@@ -152,8 +130,6 @@ static func _resize_text(node: Node) -> void:
 		var c := node as Control
 		if c.has_meta("text_size"):
 			c.add_theme_font_size_override("font_size", face(c.get_meta("text_face"), int(c.get_meta("text_size")))[1])
-		elif c.has_meta("caption_size"):
-			c.add_theme_font_size_override("font_size", caption_size(int(c.get_meta("caption_size")), bool(c.get_meta("caption_pill"))))
 	for child in node.get_children():
 		_resize_text(child)
 
@@ -245,14 +221,18 @@ static func label(value: String, size_px: int, color: Color = PAPER, requested: 
 	var l := Label.new()
 	l.text = value
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var picked := face(requested if requested else BODY, size_px)
-	l.add_theme_font_override("font", picked[0])
-	l.add_theme_font_size_override("font_size", picked[1])
-	l.set_meta("text_size", size_px)
-	l.set_meta("text_face", requested if requested else BODY)
+	set_type(l, requested if requested else BODY, size_px)
 	l.add_theme_color_override("font_color", color)
-	l.add_theme_constant_override("line_spacing", 0 if picked[0] == PIXEL else 2)
+	l.add_theme_constant_override("line_spacing", 0 if requested == PIXEL else 2)
 	return l
+
+
+static func set_type(control: Control, requested: Font, size_px: int) -> void:
+	var picked := face(requested, size_px)
+	control.add_theme_font_override("font", picked[0])
+	control.add_theme_font_size_override("font_size", picked[1])
+	control.set_meta("text_face", requested)
+	control.set_meta("text_size", size_px)
 
 
 ## Gives a label a dark outline so it reads over busy art.
@@ -292,15 +272,13 @@ static func picture(tex: Texture2D, height := 0, scale := ART_SCALE) -> Control:
 	return pic
 
 
-## The same stepped, lit face and dark base as the launcher tiles.
+## Short actions borrow the map's lettering and keep a full touch target.
 static func button(caption: String, fill: Color, fg: Color, size_px := 15, tint := Color.TRANSPARENT) -> Button:
 	var b := Button.new()
 	b.text = caption
-	b.custom_minimum_size.y = 40
-	b.add_theme_font_override("font", BODY_MEDIUM)
-	b.add_theme_font_size_override("font_size", caption_size(size_px))
-	b.set_meta("caption_size", size_px)
-	b.set_meta("caption_pill", false)
+	b.custom_minimum_size.y = 44
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	set_type(b, PIXEL, size_px)
 	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(key, fg)
 	b.add_theme_color_override("font_disabled_color", DIM)
@@ -308,75 +286,77 @@ static func button(caption: String, fill: Color, fg: Color, size_px := 15, tint 
 	return b
 
 
-## Uses the launcher shell for controls with custom contents as well as text keys.
+## A chamfered face, shaded inside its perimeter.
 static func style_button(control: Button, fill: Color, tint := Color.TRANSPARENT) -> void:
-	var styles := _button_looks(fill, tint)
+	_style(control, _button_looks(fill, tint))
+
+
+## List rows and segments sit flush in their parent surface.
+static func style_row(control: Button, fill: Color) -> void:
+	var pressed := box(fill.darkened(0.15))
+	_style(control, {"normal": box(fill), "hover": box(fill.lightened(0.06)),
+		"pressed": pressed, "hover_pressed": pressed, "disabled": box(fill), "focus": _focus()})
+
+
+static func _style(control: Button, styles: Dictionary) -> void:
 	for state: String in styles:
 		control.add_theme_stylebox_override(state, styles[state])
 	control.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	control.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 
-static func _button_looks(fill: Color, tint: Color) -> Dictionary:
-	var rim := fill if tint == Color.TRANSPARENT else fill.lerp(tint, 0.64)
-	var shine := lerpf(0.49, 0.92, rim.get_luminance())
-	var down := _key(fill.darkened(0.09), rim.darkened(0.08), BUTTON_TRAVEL, shine * 0.76)
+static func _focus() -> StyleBoxTexture:
 	if not _key_focus:
-		var outline: Array[Color] = [MINT]
-		outline.resize(8)
-		for i in range(1, outline.size()):
-			outline[i] = Color.TRANSPARENT
-		_key_focus = _shell(outline, 0)
+		_key_focus = box(Color.TRANSPARENT, 6, MINT, 1)
 		_key_focus.draw_center = false
-	return {"normal": _key(fill, rim, 0, shine), "hover": _key(fill.lightened(0.04), rim.lightened(0.08), 0, shine),
-		"pressed": down, "hover_pressed": down, "disabled": _key(SURFACE, SURFACE, 0, 0.28), "focus": _key_focus}
+	return _key_focus
 
 
-## A small control can use the same painted shell as a sprite.
-static func button_art(fill: Color, pressed := false) -> Texture2D:
-	return _key(fill, fill, BUTTON_TRAVEL if pressed else 0).texture
+static func _button_looks(fill: Color, tint: Color) -> Dictionary:
+	var rim := fill if tint == Color.TRANSPARENT else fill.lerp(tint, 0.32)
+	var down := _key(fill.darkened(0.09), rim, BUTTON_TRAVEL)
+	return {"normal": _key(fill, rim, 0), "hover": _key(fill.lightened(0.05), rim, 0),
+		"pressed": down, "hover_pressed": down, "disabled": _key(SURFACE, SURFACE, 0), "focus": _focus()}
 
 
-static func _key(fill: Color, rim: Color, travel := 0, shine := 0.78) -> StyleBoxTexture:
-	var cache_key := "%s|%s|%d|%.2f" % [fill.to_html(), rim.to_html(), travel, shine]
+static func _key(fill: Color, rim: Color, travel: int) -> StyleBoxTexture:
+	var cache_key := "%s|%s|%d" % [fill.to_html(), rim.to_html(), travel]
 	var style: StyleBoxTexture = _key_boxes.get(cache_key)
-	if not style:
-		var shade := rim.lerp(NIGHT, 0.34)
-		var light := rim.lerp(PAPER, shine * 0.5)
-		var colours: Array[Color] = [INK, rim.lerp(NIGHT, 0.62), shade, fill.lerp(shade, 0.45),
-			fill, fill.lerp(light, 0.45), light, rim.lerp(PAPER, shine)]
-		style = _shell(colours, travel)
-		_key_boxes[cache_key] = style
-	return style
-
-
-## Recolour the launcher shell's material swatches. The face compresses
-## inside the same bounds on press, with one outline around the entire shell.
-static func _shell(colours: Array[Color], travel: int) -> StyleBoxTexture:
-	if not _shell_mask:
-		_shell_mask = BUTTON_SHELL.get_image()
-	var extent := _shell_mask.get_size()
-	var image := Image.create_empty(extent.x, extent.y, false, Image.FORMAT_RGBA8)
+	if style:
+		return style
+	const SIDE := 13
+	const CORNERS := 15
+	const RIM := 5
+	var steps := steps_for(8)
+	var image := Image.create_empty(SIDE, SIDE + BUTTON_TRAVEL, false, Image.FORMAT_RGBA8)
 	image.fill(Color.TRANSPARENT)
-	var drop := roundi(travel / float(ART_SCALE))
-	for y in range(drop, extent.y):
-		var sample_y := floori((y - drop + 0.5) * extent.y / float(extent.y - drop))
-		for x in extent.x:
-			var sample := _shell_mask.get_pixel(x, sample_y)
-			if sample.a > 0.0:
-				image.set_pixel(x, y, colours[roundi(sample.r8 / 32.0)])
-	image.resize(extent.x * ART_SCALE, extent.y * ART_SCALE, Image.INTERPOLATE_NEAREST)
-	const RIM := 9 * ART_SCALE
-	var style := StyleBoxTexture.new()
+	var shade := rim.lerp(INK, 0.57)
+	var light := rim.lerp(PAPER, lerpf(0.20, 0.46, rim.get_luminance()))
+	for y in SIDE:
+		for x in SIDE:
+			if _cut(x, y, SIDE, steps, CORNERS):
+				continue
+			var tone := fill
+			if _cut(x + 1, y, SIDE, steps, CORNERS) or _cut(x, y + 1, SIDE, steps, CORNERS):
+				tone = shade
+			elif _cut(x, y - 1, SIDE, steps, CORNERS) or _cut(x - 1, y, SIDE, steps, CORNERS):
+				tone = light.lerp(fill, 0.25 if x >= RIM and y > 0 else 0.0)
+			elif x < RIM and y < RIM and (_cut(x, y - 2, SIDE, steps, CORNERS) or _cut(x - 2, y, SIDE, steps, CORNERS)):
+				tone = fill.lerp(light, 0.45)
+			elif _cut(x + 2, y, SIDE, steps, CORNERS) or _cut(x, y + 2, SIDE, steps, CORNERS):
+				tone = fill.lerp(shade, 0.32)
+			image.set_pixel(x, y + travel, tone)
+	style = StyleBoxTexture.new()
 	style.texture = ImageTexture.create_from_image(image)
 	style.texture_margin_left = RIM
 	style.texture_margin_right = RIM
 	style.texture_margin_top = RIM + travel
-	style.texture_margin_bottom = RIM
+	style.texture_margin_bottom = RIM + BUTTON_TRAVEL - travel
 	style.content_margin_left = 10
 	style.content_margin_right = 10
-	style.content_margin_top = 1 + travel
-	style.content_margin_bottom = 5 - travel
+	style.content_margin_top = 2 + travel
+	style.content_margin_bottom = 3 - travel
+	_key_boxes[cache_key] = style
 	return style
 
 
@@ -421,13 +401,10 @@ static func clear(node: Node) -> void:
 		child.queue_free()
 
 
-## A secondary key with a quieter face. It still has a rim and travel.
+## Secondary actions use a quieter face and keep the same reading rhythm.
 static func pill(caption: String, fill: Color, fg: Color, size_px := 13, outline := false) -> Button:
 	var face_fill := PANEL.lerp(fill, 0.11) if outline else fill
 	var b := button(caption, face_fill, fg, size_px, fill if outline else Color.TRANSPARENT)
-	b.add_theme_font_override("font", BODY)
-	b.add_theme_font_size_override("font_size", caption_size(size_px, true))
-	b.set_meta("caption_pill", true)
 	return b
 
 
@@ -436,7 +413,7 @@ static func badge(text: String, tint: Color) -> PanelContainer:
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plate.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	plate.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	plate.add_theme_stylebox_override("panel", box(NIGHT.lerp(tint, 0.14), 4, NIGHT.lerp(tint, 0.6), 1, 2, INK))
+	plate.add_theme_stylebox_override("panel", box(NIGHT.lerp(tint, 0.14), 3, NIGHT.lerp(tint, 0.38), 1))
 	var caption := kicker(text, tint)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var pad := margin(caption, 7, 3, 7, 5)
@@ -492,6 +469,8 @@ static func dress(theme: Theme) -> void:
 	var buttons := _button_looks(SURFACE, FRAME)
 	for state: String in buttons:
 		theme.set_stylebox(state, "Button", buttons[state])
+	theme.set_font("font", "Button", PIXEL)
+	theme.set_font_size("font_size", "Button", 16)
 	var grab := box(SCROLL, 4)
 	grab.content_margin_left = 2
 	grab.content_margin_right = 2
@@ -502,13 +481,13 @@ static func dress(theme: Theme) -> void:
 	track.content_margin_right = 2
 	theme.set_stylebox("scroll", "VScrollBar", track)
 	theme.set_stylebox("scroll_focus", "VScrollBar", track)
-	var sheet := box(PANEL, 14, FRAME, 2, 4, INK)
+	var sheet := box(PANEL, 6, FRAME, 1)
 	sheet.content_margin_left = 12
 	sheet.content_margin_right = 12
 	sheet.content_margin_top = 10
 	sheet.content_margin_bottom = 10
 	theme.set_stylebox("panel", "AcceptDialog", sheet)
-	theme.set_stylebox("embedded_border", "Window", box(PANEL, 14, FRAME, 2, 4, INK))
+	theme.set_stylebox("embedded_border", "Window", box(PANEL, 6, FRAME, 1))
 	theme.set_font("title_font", "Window", DISPLAY)
-	theme.set_font_size("title_font_size", "Window", 22)
+	theme.set_font_size("title_font_size", "Window", 16)
 	theme.set_color("title_color", "Window", PAPER)

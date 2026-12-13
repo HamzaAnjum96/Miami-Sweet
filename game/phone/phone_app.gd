@@ -30,7 +30,7 @@ func setup(p_phone, id: String, p_title: String) -> void:
 	name = id.capitalize() + "App"
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var background := ColorRect.new()
-	background.color = Color(StreetStyle.WIDGET, 0.86) if wants_header() else StreetStyle.NIGHT
+	background.color = Color(StreetStyle.WIDGET, 0.90) if wants_header() else StreetStyle.NIGHT
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -41,15 +41,17 @@ func setup(p_phone, id: String, p_title: String) -> void:
 	if wants_header():
 		header = StreetStyle.row(9)
 		var title_bar := PanelContainer.new()
-		title_bar.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.PANEL, 14, StreetStyle.LINE.lerp(accent, 0.28),
-			2, 4, StreetStyle.INK))
-		title_bar.add_child(StreetStyle.margin(header, 7, 6, 9, 9))
-		column.add_child(StreetStyle.margin(title_bar, 10, 5, 10, 9))
+		title_bar.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.NIGHT))
+		title_bar.add_child(StreetStyle.margin(header, 12, 5, 14, 5))
+		column.add_child(title_bar)
+		column.add_child(Painted.new(func(ci: Control) -> void:
+			ci.draw_rect(Rect2(0, 0, ci.size.x, 1), StreetStyle.LINE)
+			ci.draw_rect(Rect2(12, 0, 44, 2), accent), Vector2(0, 2)))
 		back_button = StreetStyle.button("", StreetStyle.SURFACE, StreetStyle.PAPER)
 		back_button.name = "Back"
 		back_button.custom_minimum_size = Vector2(44, 44)
 		var chevron := Painted.new(func(ci: Control) -> void:
-			var c := (ci.size * 0.5).floor() + Vector2(0, -2 + StreetStyle.BUTTON_TRAVEL * int(back_button.is_pressed()))
+			var c := (ci.size * 0.5).floor() + Vector2(0, -1 + StreetStyle.BUTTON_TRAVEL * int(back_button.is_pressed()))
 			for k in 7:
 				ci.draw_rect(Rect2(c.x - 1 + absf(k - 3.0) * 2 - 3, c.y - 7 + k * 2, 4, 3), StreetStyle.PAPER))
 		back_button.add_child(chevron)
@@ -64,10 +66,10 @@ func setup(p_phone, id: String, p_title: String) -> void:
 			ci.draw_texture(art, ((ci.size - art.get_size()) * 0.5).floor()), art.get_size())
 		app_mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		header.add_child(app_mark)
-		var heading := StreetStyle.column(0)
+		var heading := StreetStyle.column(2)
 		heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		heading.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		title_label = StreetStyle.label(p_title, 25, StreetStyle.PAPER, StreetStyle.DISPLAY)
+		title_label = StreetStyle.label(p_title, 16, StreetStyle.PAPER, StreetStyle.PIXEL)
 		title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		heading.add_child(title_label)
 		subtitle_label = StreetStyle.kicker("", accent)
@@ -122,7 +124,7 @@ func scroll_page() -> Array:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(scroll)
 	var content := StreetStyle.column(12)
-	var pad := StreetStyle.margin(content, 16, 2, 16, 16)
+	var pad := StreetStyle.margin(content, 16, 11, 16, 16)
 	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(pad)
 	return [scroll, content]
@@ -135,7 +137,7 @@ func text_width(padding := 32.0) -> float:
 
 func panel(content: Control, fill: Color = StreetStyle.PANEL, border: Color = StreetStyle.LINE) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", StreetStyle.box(fill, 12, border, 2, 4, StreetStyle.INK))
+	p.add_theme_stylebox_override("panel", StreetStyle.box(fill, 6, border.lerp(fill, 0.45), 1))
 	p.add_child(StreetStyle.margin(content, 12, 10, 12, 12))
 	return p
 

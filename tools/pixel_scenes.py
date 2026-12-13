@@ -464,32 +464,6 @@ def traced(name):
 ICONS = {"app_" + name: traced(name) for name in ("maps", "messages", "estate", "stash", "calendar", "settings")}
 
 
-def button_shell() -> Art:
-    """Turn the launcher Messages tile into a stretchable, painted shell."""
-    rows = list(TILES["messages"]["rows"])
-    for y in range(7, 25):
-        rows[y] = rows[y][:5] + "a" * 22 + rows[y][27:]
-    # Let the solid rail stretch. Keep the changes in light at the corners.
-    rows[2] = rows[2][:9] + "g" * 14 + rows[2][23:]
-    rows[3] = rows[3][:7] + "l" * 18 + rows[3][25:]
-    # Feather the light and shade into the face with short pixel clusters.
-    for y, span in enumerate(("ggll", "gl", "gll", "ll", "l", "ll", "l"), 4):
-        x = 4 if y < 7 else 3
-        rows[y] = rows[y][:x] + span + rows[y][x + len(span):]
-    for y in range(12, 27):
-        width = 1 if y < 21 else 2
-        edge = 29 if y < 23 else 28 if y == 23 else 27
-        rows[y] = rows[y][:edge - width] + "s" * width + rows[y][edge:]
-    rows[25] = rows[25][:8] + "s" * 16 + rows[25][24:]
-    rows[26] = rows[26][:5] + "s" * 22 + rows[26][27:]
-    # Eight swatches from outline to highlight. The game supplies their colours.
-    swatches = {name: "#%02x%02x%02x" % (tone, tone, tone)
-        for name, tone in zip("bedsalgf", range(0, 256, 32))}
-    art = Art(ICON, ICON)
-    art.sprite(0, 0, rows, swatches)
-    return art
-
-
 # ---------------------------------------------------------------- portraits
 DISC = [6, 10, 12, 14, 14, 16, 16, 16, 16, 16, 16, 14, 14, 12, 10, 6]
 
@@ -534,7 +508,6 @@ def main() -> None:
     use_season("")
     for name, fn in ICONS.items():
         fn().save(OUT / f"{name}.png")
-    button_shell().save(OUT / "button_shell.png")
     for name, data in PORTRAITS.items():
         portrait(data).save(OUT / f"portrait_{name}.png")
     print("Wrote wallpaper, %d icons and %d portraits to %s" % (len(ICONS), len(PORTRAITS), OUT.relative_to(ROOT)))

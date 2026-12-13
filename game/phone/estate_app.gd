@@ -71,23 +71,23 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 	var district := city.district(place.district) if place else null
 	var asset := job.asset
 	var chosen := job.id == highlight
-	var content := StreetStyle.column(8)
+	var layout := StreetStyle.column(0)
 	var card := PanelContainer.new()
 	card.name = "Listing_" + job.id
-	card.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.PANEL, 14,
-		StreetStyle.CORAL if chosen else StreetStyle.LINE.lerp(StreetStyle.GOLD, 0.28), 2, 5, StreetStyle.INK))
-	card.add_child(StreetStyle.margin(content, 12, 12, 12, 12))
-	content.add_child(_art(asset, chosen))
+	var edge := StreetStyle.PANEL.lerp(StreetStyle.CORAL if chosen else StreetStyle.LINE, 0.6)
+	card.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.PANEL, 6, edge, 1))
+	card.add_child(layout)
+	layout.add_child(StreetStyle.margin(_art(asset, chosen), 2, 2, 2, 0))
+	var content := StreetStyle.column(8)
+	layout.add_child(StreetStyle.margin(content, 12, 10, 12, 12))
 	var title_row := StreetStyle.row(8)
 	var width := text_width() - 24.0
 	var affordable := state.cash >= job.price
-	var price := StreetStyle.label(StreetStyle.money(job.price), 20, StreetStyle.MINT if affordable else StreetStyle.PAPER, StreetStyle.DISPLAY)
+	var price := StreetStyle.label(StreetStyle.money(job.price), 16, StreetStyle.MINT if affordable else StreetStyle.PAPER, StreetStyle.PIXEL)
 	price.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var name_label := StreetStyle.label(asset.title, 20, StreetStyle.PAPER, StreetStyle.DISPLAY)
-	StreetStyle.wrap(name_label, width - price.get_combined_minimum_size().x - 8.0)
+	var name_label := StreetStyle.wrap(StreetStyle.label(asset.title, 16, StreetStyle.PAPER, StreetStyle.PIXEL),
+		width - price.get_combined_minimum_size().x - 8.0)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	# Long names wrap so the price keeps its place on a narrow phone.
-	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_row.add_child(name_label)
 	title_row.add_child(price)
 	content.add_child(title_row)
@@ -97,7 +97,7 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 	if place and place.title != asset.title:
 		location.append(place.title)
 	if not location.is_empty():
-		content.add_child(StreetStyle.wrap(StreetStyle.label("  ·  ".join(location), 13, StreetStyle.MUTED), width))
+		content.add_child(StreetStyle.wrap(StreetStyle.label("  ·  ".join(location), 8, StreetStyle.MUTED, StreetStyle.PIXEL), width))
 	var feature := ""
 	if asset.kind == AssetDef.Kind.DEN:
 		feature = "%d room%s for den work" % [asset.capacity, "" if asset.capacity == 1 else "s"]
@@ -114,10 +114,12 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 		caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(caption)
 		facts.add_child(line)
-	var spec := PanelContainer.new()
-	spec.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.WIDGET, 8, StreetStyle.LINE, 1))
-	spec.add_child(StreetStyle.margin(facts, 9, 7, 9, 7))
-	content.add_child(spec)
+	var rule := ColorRect.new()
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rule.color = StreetStyle.PANEL.lerp(StreetStyle.LINE, 0.6)
+	rule.custom_minimum_size.y = 1
+	content.add_child(rule)
+	content.add_child(facts)
 
 	var deal := {}
 	for c in state.contracts:
@@ -155,6 +157,7 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 					refresh(phone.now()))
 		else:
 			main = StreetStyle.button("Locked  ·  " + why if why.begins_with("Reach") else why, StreetStyle.SURFACE, StreetStyle.MUTED, 15)
+			StreetStyle.set_type(main, StreetStyle.BODY_MEDIUM, 13)
 			main.disabled = true
 	if main:
 		main.custom_minimum_size.y = 44
@@ -162,7 +165,7 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 		main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		actions.add_child(main)
 		buy_buttons[job.id] = main
-	var on_map := StreetStyle.pill("Map", StreetStyle.MINT, StreetStyle.MINT, 13, true)
+	var on_map := StreetStyle.pill("Map", StreetStyle.MINT, StreetStyle.MINT, 16, true)
 	on_map.custom_minimum_size = Vector2(72, 44)
 	on_map.accessibility_name = "Show %s on the map" % asset.title
 	var place_id := job.place

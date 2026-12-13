@@ -13,16 +13,16 @@ func build() -> void:
 	var content: VBoxContainer = scroll_page()[1]
 	content.add_child(section("Display"))
 	_settings_group(content, [
-		["large_text", "Large text", "Larger text in the phone apps.", "text_size", StreetStyle.VIOLET],
-		["reduce_motion", "Reduce motion", "Stills the wallpaper, map activity and transitions.", "motion", StreetStyle.MINT],
+		["large_text", "Large text", "Use larger reading text.", "text_size", StreetStyle.VIOLET],
+		["reduce_motion", "Reduce motion", "Still the map, wallpaper and transitions.", "motion", StreetStyle.MINT],
 	])
 	content.add_child(section("Feedback"))
 	_settings_group(content, [
-		["banners", "Notifications", "Banners for new texts and jobs ready to collect.", "bell", StreetStyle.PINK],
-		["haptics", "Haptics", "A short buzz when you start or collect a job.", "haptic", StreetStyle.GOLD],
+		["banners", "Notifications", "Show alerts for texts and jobs ready to collect.", "bell", StreetStyle.PINK],
+		["haptics", "Haptics", "Vibrate when a job starts or pays out.", "haptic", StreetStyle.GOLD],
 	])
 	content.add_child(section("Game data"))
-	var actions := StreetStyle.column(8)
+	var actions := StreetStyle.column(5)
 	var licence := StreetStyle.button("Credits and licences", StreetStyle.SURFACE, StreetStyle.PAPER, 15)
 	licence.custom_minimum_size.y = 44
 	licence.pressed.connect(show_credits)
@@ -38,7 +38,7 @@ func build() -> void:
 
 
 func _settings_group(content: VBoxContainer, options: Array) -> void:
-	var rows := StreetStyle.column(10)
+	var rows := StreetStyle.column(0)
 	for item in options:
 		if rows.get_child_count() > 0:
 			var divider := ColorRect.new()
@@ -46,21 +46,23 @@ func _settings_group(content: VBoxContainer, options: Array) -> void:
 			divider.custom_minimum_size.y = 1
 			divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			rows.add_child(divider)
-		var row := StreetStyle.row(10)
+		var row := StreetStyle.row(9)
 		var key: String = item[0]
-		row.add_child(StreetStyle.emblem(item[3], 40, item[4]))
+		var icon := StreetStyle.icon(item[3], 27, item[4], 2)
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(icon)
 		var words := StreetStyle.column(1)
 		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		words.add_child(StreetStyle.wrap(StreetStyle.label(item[1], 17, StreetStyle.PAPER, StreetStyle.DISPLAY), text_width() - 140.0))
-		words.add_child(StreetStyle.wrap(StreetStyle.label(item[2], 12, StreetStyle.MUTED), text_width() - 140.0))
+		words.add_child(StreetStyle.wrap(StreetStyle.label(item[1], 16, StreetStyle.PAPER, StreetStyle.PIXEL), text_width() - 123.0))
+		words.add_child(StreetStyle.wrap(StreetStyle.label(item[2], 13, StreetStyle.MUTED), text_width() - 123.0))
 		row.add_child(words)
 		var control := StreetStyle.column(0)
 		control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var toggle := CheckButton.new()
 		toggle.name = key.to_pascal_case()
 		toggle.accessibility_name = item[1]
-		toggle.custom_minimum_size = Vector2(62, 44)
+		toggle.custom_minimum_size = Vector2(54, 44)
 		toggle.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		_pixel_switch(toggle)
 		toggle.toggled.connect(func(on: bool) -> void:
@@ -73,8 +75,11 @@ func _settings_group(content: VBoxContainer, options: Array) -> void:
 		toggles[key] = toggle
 		_readouts[key] = readout
 		row.add_child(control)
-		rows.add_child(row)
-	content.add_child(panel(rows))
+		rows.add_child(StreetStyle.margin(row, 10, 5, 10, 5))
+	var tray := PanelContainer.new()
+	tray.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.PANEL, 6))
+	tray.add_child(rows)
+	content.add_child(tray)
 
 
 func refresh(_now: int) -> void:
@@ -94,20 +99,20 @@ static func _pixel_switch(toggle: CheckButton) -> void:
 	toggle.add_theme_stylebox_override("focus", focus)
 	for state in [["checked", true], ["unchecked", false], ["checked_disabled", true], ["unchecked_disabled", false]]:
 		var on: bool = state[1]
-		var img := Image.create_empty(29, 16, false, Image.FORMAT_RGBA8)
+		var img := Image.create_empty(26, 13, false, Image.FORMAT_RGBA8)
 		img.fill(Color.TRANSPARENT)
-		img.fill_rect(Rect2i(2, 1, 25, 15), StreetStyle.INK)
-		img.fill_rect(Rect2i(0, 3, 29, 11), StreetStyle.INK)
-		var track := StreetStyle.MINT.darkened(0.45) if on else StreetStyle.SURFACE
-		img.fill_rect(Rect2i(2, 3, 25, 11), track)
-		img.fill_rect(Rect2i(3, 2, 23, 1), track.lightened(0.3))
-		img.fill_rect(Rect2i(3, 13, 23, 1), track.darkened(0.28))
-		var knob := 15 if on else 0
-		var cap := StreetStyle.MINT.lightened(0.33) if on else StreetStyle.VIOLET
-		var thumb := StreetStyle.button_art(cap).get_image()
-		thumb.resize(14, 14, Image.INTERPOLATE_NEAREST)
-		img.blend_rect(thumb, Rect2i(0, 0, 14, 14), Vector2i(knob, 1))
-		img.resize(58, 32, Image.INTERPOLATE_NEAREST)
+		img.fill_rect(Rect2i(1, 0, 24, 13), StreetStyle.INK)
+		img.fill_rect(Rect2i(0, 1, 26, 11), StreetStyle.INK)
+		var track := StreetStyle.MINT.darkened(0.66) if on else StreetStyle.SURFACE
+		img.fill_rect(Rect2i(1, 1, 24, 11), track)
+		img.fill_rect(Rect2i(2, 1, 22, 1), track.lerp(StreetStyle.INK, 0.40))
+		var knob := 13 if on else 2
+		var cap := StreetStyle.MINT if on else StreetStyle.VIOLET.darkened(0.22)
+		img.fill_rect(Rect2i(knob + 1, 2, 9, 9), cap.lerp(StreetStyle.INK, 0.42))
+		img.fill_rect(Rect2i(knob, 3, 11, 7), cap)
+		img.fill_rect(Rect2i(knob + 1, 2, 9, 1), cap.lerp(StreetStyle.PAPER, 0.48))
+		img.fill_rect(Rect2i(knob + 4, 5, 3, 2), cap.lerp(StreetStyle.INK, 0.32))
+		img.resize(52, 26, Image.INTERPOLATE_NEAREST)
 		toggle.add_theme_icon_override(state[0], ImageTexture.create_from_image(img))
 
 
@@ -153,7 +158,6 @@ func show_credits() -> void:
 	var licences := Engine.get_license_info()
 	for key in licences:
 		copy.text += "\n\n" + str(key) + "\n" + str(licences[key])
-	for path in ["res://assets/fonts/DMSans-OFL.txt", "res://assets/fonts/BarlowCondensed-OFL.txt"]:
-		copy.text += "\n\n" + FileAccess.get_file_as_string(path)
+	copy.text += "\n\n" + FileAccess.get_file_as_string("res://assets/fonts/AtkinsonHyperlegibleNext-OFL.txt")
 	credits.add_child(copy)
 	credits.popup_centered(extent)

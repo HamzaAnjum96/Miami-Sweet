@@ -36,8 +36,8 @@ func refresh(now: int) -> void:
 	_content.add_child(section("On now"))
 	if on.is_empty():
 		var empty := StreetStyle.row(9)
-		empty.add_child(StreetStyle.emblem("clock", 32, StreetStyle.VIOLET))
-		var label := StreetStyle.label("No active events", 16, StreetStyle.MUTED)
+		empty.add_child(StreetStyle.icon("clock", 24, accent, 1))
+		var label := StreetStyle.label("No active events", 14, StreetStyle.MUTED)
 		label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		empty.add_child(label)
 		_content.add_child(panel(empty))
@@ -54,13 +54,13 @@ func refresh(now: int) -> void:
 func _card(occ: Dictionary, now: int, live: bool) -> void:
 	var cal: EventCalendar = phone.calendar
 	var e: EventDef = occ.event
-	var row := StreetStyle.row(12)
+	var row := StreetStyle.row(10)
 	var date := Time.get_datetime_dict_from_unix_time(int(occ.start) + cal.utc_offset)
 	row.add_child(_date_tile(date.day, EventCalendar.MONTHS[date.month - 1], e.color))
-	var text := StreetStyle.column(4)
-	var width := text_width() - 92.0
+	var text := StreetStyle.column(5)
+	var width := text_width() - 88.0
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.add_child(StreetStyle.wrap(StreetStyle.label(e.title, 22, StreetStyle.PAPER, StreetStyle.DISPLAY), width))
+	text.add_child(StreetStyle.wrap(StreetStyle.label(e.title, 16, StreetStyle.PAPER, StreetStyle.PIXEL), width))
 	var when := _timing(occ, now, live, cal)
 	text.add_child(StreetStyle.wrap(StreetStyle.label(when, 13, e.color), width))
 	var where := cal.where(occ)
@@ -69,7 +69,7 @@ func _card(occ: Dictionary, now: int, live: bool) -> void:
 	if not e.blurb.is_empty():
 		text.add_child(StreetStyle.wrap(StreetStyle.label(e.blurb, 12, StreetStyle.MUTED), width))
 	row.add_child(text)
-	var edge := StreetStyle.LINE.lerp(e.color, 0.65 if live else 0.25)
+	var edge := StreetStyle.LINE.lerp(e.color, 0.40) if live else StreetStyle.LINE
 	var card := panel(row, StreetStyle.PANEL, edge)
 	card.name = "Event_" + str(occ.key).replace("@", "_")
 	_content.add_child(card)
@@ -92,8 +92,7 @@ func _date_tile(day: int, month: String, tint: Color) -> PanelContainer:
 	var tile := PanelContainer.new()
 	tile.custom_minimum_size.x = 54
 	tile.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	tile.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.PAPER.lerp(tint, 0.12), 8, StreetStyle.INK,
-		2, 4, tint.darkened(0.56)))
+	tile.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.PAPER.lerp(tint, 0.12), 6, StreetStyle.INK, 1))
 	var leaf := StreetStyle.column(0)
 	var band := PanelContainer.new()
 	band.add_theme_stylebox_override("panel", StreetStyle.box(tint.darkened(0.55), 4))
@@ -101,8 +100,8 @@ func _date_tile(day: int, month: String, tint: Color) -> PanelContainer:
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	band.add_child(StreetStyle.margin(name_label, 2, 3, 2, 3))
 	leaf.add_child(band)
-	var number := StreetStyle.label("%02d" % day, 24, StreetStyle.INK, StreetStyle.DISPLAY)
+	var number := StreetStyle.label("%02d" % day, 24, StreetStyle.INK, StreetStyle.PIXEL)
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	leaf.add_child(number)
-	tile.add_child(StreetStyle.margin(leaf, 3, 3, 3, 8))
+	tile.add_child(StreetStyle.margin(leaf, 3, 3, 3, 3))
 	return tile

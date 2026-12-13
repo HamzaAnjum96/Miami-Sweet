@@ -56,9 +56,11 @@ func refresh(now: int) -> void:
 	if thread.is_empty():
 		title_label.text = "Messages"
 		subtitle_label.hide()
+		_content.add_theme_constant_override("separation", 3)
 		_list(now)
 		_scroll.set_deferred("scroll_vertical", 0)
 	else:
+		_content.add_theme_constant_override("separation", 9)
 		_chat(now)
 
 
@@ -80,12 +82,16 @@ func _list(now: int) -> void:
 		var fill := StreetStyle.PANEL.lerp(tint, 0.07) if unread > 0 else StreetStyle.PANEL
 		var row := Button.new()
 		row.name = "Chat_" + id
-		row.custom_minimum_size.y = 86
-		StreetStyle.style_button(row, fill, tint if unread > 0 else StreetStyle.LINE)
+		row.custom_minimum_size.y = 72
+		StreetStyle.style_row(row, fill)
+		var rail := Painted.new(func(ci: Control) -> void:
+			ci.draw_rect(Rect2(0, 0, 2, ci.size.y), tint if unread > 0 else StreetStyle.LINE))
+		row.add_child(rail)
+		rail.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		var line := StreetStyle.row(10)
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		StreetStyle.button_content(row, line, 9, 7, 10, 11)
-		var portrait := avatar(who, 52)
+		StreetStyle.button_content(row, line, 10, 5, 10, 5)
+		var portrait := avatar(who, 44)
 		portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		line.add_child(portrait)
 		var words := StreetStyle.column(2)
@@ -94,7 +100,7 @@ func _list(now: int) -> void:
 		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var heading := StreetStyle.row(5)
 		heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var contact := StreetStyle.label(who.title if who else id, 19, StreetStyle.PAPER, StreetStyle.DISPLAY)
+		var contact := StreetStyle.label(who.title if who else id, 16, StreetStyle.PAPER, StreetStyle.PIXEL)
 		contact.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		contact.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		heading.add_child(contact)
@@ -126,43 +132,40 @@ func _chat(now: int) -> void:
 	subtitle_label.text = who.role.to_upper() if who else ""
 	subtitle_label.visible = not subtitle_label.text.is_empty()
 	subtitle_label.add_theme_color_override("font_color", tint)
-	var width := text_width() - 48.0
+	var width := text_width() - 43.0
 	var previous := -1
 	var newest: Control
 	for text in state.inbox:
 		if text.contact != thread:
 			continue
 		var new_group := previous < 0 or int(text.at) - previous > 900
-		if new_group:
-			var when := StreetStyle.badge(stamp(int(text.at), now), StreetStyle.MUTED)
-			when.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			_content.add_child(when)
 		previous = int(text.at)
-		var line := StreetStyle.row(8)
-		var face := avatar(who, 36) if new_group else Control.new()
-		face.custom_minimum_size.x = 36
+		var line := StreetStyle.row(9)
+		var face := avatar(who, 34) if new_group else Control.new()
+		face.custom_minimum_size.x = 34
 		face.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		line.add_child(face)
 		var bubble := PanelContainer.new()
-		var look := StreetStyle.box(StreetStyle.PANEL.lerp(tint, 0.08), 10, StreetStyle.LINE.lerp(tint, 0.52), 1, 3, StreetStyle.INK, 14)
-		bubble.add_theme_stylebox_override("panel", look)
+		bubble.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.PANEL.lerp(tint, 0.035), 4))
 		bubble.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var card := StreetStyle.column(8)
+		var band := StreetStyle.row(0)
+		var edge := ColorRect.new()
+		edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		edge.color = tint if new_group else StreetStyle.PANEL.lerp(tint, 0.42)
+		edge.custom_minimum_size.x = 2
+		band.add_child(edge)
+		var card := StreetStyle.column(6)
+		if new_group:
+			card.add_child(StreetStyle.kicker(stamp(int(text.at), now), tint.lightened(0.12)))
 		var words := StreetStyle.label(str(text.text), 16, StreetStyle.PAPER)
-		card.add_child(StreetStyle.wrap(words, width - 22.0))
+		card.add_child(StreetStyle.wrap(words, width - 23.0))
 		if not str(text.get("link", "")).is_empty():
 			var link: String = text.link
-			var tone := StreetStyle.MINT if link.begins_with("maps:") else tint
-			var chip := StreetStyle.pill(str(text.get("link_label", "Open")) + "  ›", tone, tone, 14, true)
-			chip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-			var label_width := StreetStyle.BODY.get_string_size(chip.text, HORIZONTAL_ALIGNMENT_LEFT, -1, StreetStyle.caption_size(14, true)).x
-			chip.custom_minimum_size.x = minf(width - 24.0, ceilf(label_width) + 22.0)
-			chip.custom_minimum_size.y = 44
-			chip.pressed.connect(func() -> void: phone.follow(link))
-			card.add_child(chip)
-			link_buttons.append(chip)
-		bubble.add_child(StreetStyle.margin(card, 11, 9, 11, 11))
+			card.add_child(_message_link(link, str(text.get("link_label", "Open")), tint))
+		var pad := StreetStyle.margin(card, 10, 8, 10, 8)
+		pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		band.add_child(pad)
+		bubble.add_child(band)
 		line.add_child(bubble)
 		_content.add_child(line)
 		newest = line
@@ -171,6 +174,33 @@ func _chat(now: int) -> void:
 		phone.home.refresh(now)
 	if newest:
 		_reveal_latest(newest)
+
+
+func _message_link(link: String, caption: String, tint: Color) -> Button:
+	var map_link := link.begins_with("maps:")
+	var tone := StreetStyle.MINT if map_link else tint
+	var key := Button.new()
+	key.custom_minimum_size.y = 44
+	key.accessibility_name = caption
+	StreetStyle.style_button(key, StreetStyle.NIGHT.lerp(tone, 0.13), tone)
+	var line := StreetStyle.row(7)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if map_link:
+		line.add_child(StreetStyle.icon("map", 16, tone, 1))
+	var ordinary := caption.length() > 17
+	var label := StreetStyle.label(caption, 14 if ordinary else 16, tone,
+		StreetStyle.BODY_MEDIUM if ordinary else StreetStyle.PIXEL)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.add_child(label)
+	var arrow := StreetStyle.label("→", 16, tone, StreetStyle.PIXEL)
+	arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(arrow)
+	StreetStyle.button_content(key, line, 8, 1, 7, 2)
+	key.pressed.connect(func() -> void: phone.follow(link))
+	link_buttons.append(key)
+	return key
 
 
 func _reveal_latest(message: Control) -> void:
@@ -204,7 +234,7 @@ static func avatar(who: ContactDef, side: float) -> Control:
 static func _face(ci: Control, who: ContactDef, side: float) -> void:
 	var tone := who.color if who else StreetStyle.VIOLET
 	var base := Rect2(((ci.size - Vector2(side, side)) * 0.5).floor(), Vector2(side, side))
-	ci.draw_style_box(StreetStyle.box(StreetStyle.INK.lerp(tone, 0.22), 8, tone.darkened(0.38), 2, 3, StreetStyle.INK), base)
+	ci.draw_style_box(StreetStyle.box(StreetStyle.INK.lerp(tone, 0.22), 6, tone.darkened(0.42), 1), base)
 	var tex: Texture2D = who.portrait if who else null
 	if tex == null:
 		_disc(ci, tone, who.title.left(1) if who else "?", side - 9.0)
