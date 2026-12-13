@@ -446,14 +446,15 @@ static func wrap(l: Label, width: float) -> Label:
 	return l
 
 
-## "$1,240"
-static func money(amount: int) -> String:
-	var digits := str(absi(amount))
-	var out := ""
-	while digits.length() > 3:
-		out = "," + digits.right(3) + out
-		digits = digits.left(digits.length() - 3)
-	return ("-" if amount < 0 else "") + "$" + digits + out
+## Fit a display value by whole bitmap pixels so its digits stay sharp.
+static func fit_pixel(value: Label, preferred: int, width: float) -> void:
+	if width <= 0.0:
+		return
+	var size_px := preferred
+	while size_px > 8 and PIXEL.get_string_size(value.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x > width:
+		size_px -= 8
+	if value.get_theme_font_size("font_size") != size_px:
+		set_type(value, PIXEL, size_px)
 
 
 ## Small caps heading in the pixel face.

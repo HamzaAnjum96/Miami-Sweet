@@ -251,6 +251,9 @@ func _run() -> void:
 	check(ui.back() and ui.current == "maps" and maps.selected == "stash_flat", "back returns to the den on the map")
 	ui.follow("estate:buy_stash_flat")
 	await frames()
+	var flat_price := estate.cards["buy_stash_flat"].find_child("ListingPrice", true, false) as Label
+	check(estate.buy_buttons["buy_stash_flat"].text == "Buy" and flat_price != null and flat_price.text == "$600",
+		"a listing shows its price beside a verb-only purchase action")
 	estate.buy_buttons["buy_stash_flat"].pressed.emit()
 	await frames()
 	check(ui.state.cash == 400 and ui.state.contracts.any(func(c: Dictionary) -> bool: return c.job == "buy_stash_flat"),
@@ -568,10 +571,11 @@ func _check_ticket(ui: Control, now: int) -> void:
 	ui.now_override = int(deal.due)
 	await frames(3)
 	var details: Button = maps.find_child("TicketDetails", true, false)
-	check(details != null and details.visible and not maps.sheet_scroll.visible and maps.sheet.size.y < expanded_height,
+	check(details != null and details.is_visible_in_tree() and not maps.sheet_scroll.visible and maps.sheet.size.y < expanded_height,
 		"the ready sale automatically opens the smaller ticket with Large text")
-	check(maps.action_button != null and maps.action_button.text == "Collect $20" and overflow(ui, 320.0).is_empty(),
-		"the quoted payout appears on the collection button and the ticket fits the compact phone")
+	var payout := maps.find_child("TicketPayout", true, false) as Label
+	check(maps.action_button != null and maps.action_button.text == "Collect" and payout != null and payout.text == "$20",
+		"the ticket puts the payout in the details beside a verb-only collection action")
 	check(absf(maps.sheet.position.y + maps.board.inset_bottom - maps.board.size.y) < 1.0
 		and maps.board.inset_bottom < 86.0, "the compact ticket leaves the map open and stays at the bottom")
 	if details:
@@ -581,14 +585,36 @@ func _check_ticket(ui: Control, now: int) -> void:
 			"the ticket opens the full saved terms")
 		maps.fold(true)
 		await frames(2)
+	var button_width: float = maps.action_button.size.x
+	var late_payout := 12_345_678_901
+	deal.reward["cash"] = late_payout
+	maps.refresh(ui.now())
+	await frames(3)
 	var collect_button: Button = maps.action_button
+	payout = maps.find_child("TicketPayout", true, false) as Label
+	check(payout != null and payout.text == "$12,345,678,901" and collect_button != null
+		and payout.is_visible_in_tree() and payout.get_global_rect().end.x <= collect_button.get_global_rect().position.x
+		and is_equal_approx(collect_button.size.x, button_width) and overflow(ui, 320.0).is_empty(),
+		"a late-game payout fits left of the same collection button at compact Large Text")
+	if details:
+		details.pressed.emit()
+		await frames(3)
+		var full_amount := maps.sheet_content.find_child("GetValue", true, false) as Label
+		check(full_amount != null and full_amount.text == "$12,345,678,901" and full_amount.get_line_count() == 1,
+			"the expanded quote keeps the large payout together")
+		maps.fold(true)
+		await frames(2)
 	if collect_button and details:
 		var before: int = ui.state.cash
 		collect_button.pressed.emit()
 		collect_button.pressed.emit()
 		await frames(3)
-		check(ui.state.cash == before + 20 and ui.state.contracts.is_empty() and not details.visible,
-			"two collect taps pay the original sale once")
+		check(ui.state.cash == before + late_payout and ui.state.contracts.is_empty() and not details.is_visible_in_tree(),
+			"two collect taps pay the saved late-game sale once")
+	ui.go_home()
+	await frames(3)
+	check(ui.home.cash_label.text == Ledger.money(ui.state.cash) and overflow(ui, 320.0).is_empty(),
+		"the compact launcher keeps the full late-game balance in view")
 	ui.set_setting("large_text", false)
 
 

@@ -5,6 +5,16 @@ extends RefCounted
 const NAMES := {"baggie": ["baggie", "baggies"], "brick": ["brick", "bricks"]}
 
 
+## "$1,240"
+static func money(amount: int) -> String:
+	var digits := str(amount).trim_prefix("-")
+	var tail := ""
+	while digits.length() > 3:
+		tail = "," + digits.right(3) + tail
+		digits = digits.left(digits.length() - 3)
+	return ("-" if amount < 0 else "") + "$" + digits + tail
+
+
 ## "20 sec", "6 min", "1 hr 36 min".
 static func duration(seconds: int) -> String:
 	if seconds < 60:
@@ -44,7 +54,7 @@ static func scaled(bundle: Dictionary, share: float) -> Dictionary:
 static func describe(bundle: Dictionary, prefix := "+", separator := "  /  ") -> String:
 	var parts := PackedStringArray()
 	if int(bundle.get("cash", 0)) != 0:
-		parts.append("%s$%d" % [prefix, int(bundle.cash)])
+		parts.append(prefix + money(int(bundle.cash)))
 	var items: Dictionary = bundle.get("items", {})
 	for item: String in items:
 		if int(items[item]) != 0:
@@ -58,7 +68,7 @@ static func describe(bundle: Dictionary, prefix := "+", separator := "  /  ") ->
 static func shortfall(state: GameState, bundle: Dictionary) -> String:
 	var need := int(bundle.get("cash", 0)) - state.cash
 	if need > 0:
-		return "Needs $%d more" % need
+		return "Needs %s more" % money(need)
 	var items: Dictionary = bundle.get("items", {})
 	for item: String in items:
 		var short := int(items[item]) - state.count(item)
