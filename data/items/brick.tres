@@ -1,6 +1,8 @@
 [gd_resource type="Resource" script_class="ItemDef" format=3]
 
 [ext_resource type="Script" path="res://game/inventory/item_def.gd" id="1_fhinb"]
+[ext_resource type="Texture2D" path="res://assets/pixel/products/brick.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/pixel/products/brick_small.png" id="3"]
 
 [resource]
 script = ExtResource("1_fhinb")
@@ -8,3 +10,5 @@ id = "brick"
 title = "Sugar brick"
 plural = "Sugar bricks"
 icon = "brick"
+sprite = ExtResource("2")
+small_sprite = ExtResource("3")

@@ -224,7 +224,7 @@ func go_home() -> void:
 
 
 ## Follows a link from a text, a widget or a button: "maps:<place>",
-## "maps:<place>:<job>", "estate:<job>", "messages:<contact>", "stash",
+## "maps:<place>:<job>[:<uid>]", "estate:<job>", "messages:<contact>", "stash",
 ## "calendar".
 func follow(link: String) -> void:
 	var parts := link.split(":")
@@ -232,11 +232,12 @@ func follow(link: String) -> void:
 		"maps":
 			var place := parts[1] if parts.size() > 1 else ""
 			var job_id := parts[2] if parts.size() > 2 else ""
+			var uid := parts[3] if parts.size() > 3 else ""
 			var job: Job = catalog.get(job_id)
 			# Texts can outlive a move. The job ID identifies the current place.
 			if job:
 				place = job.place
-			open_app("maps", {"place": place, "job": job_id})
+			open_app("maps", {"place": place, "job": job_id, "uid": uid})
 		"estate":
 			open_app("estate", {"listing": parts[1] if parts.size() > 1 else ""})
 		"messages":
@@ -321,7 +322,7 @@ func next_step(t: int) -> Dictionary:
 	for deal in state.contracts:
 		if t >= int(deal.due):
 			var job := Job.of(catalog, deal)
-			return {"text": "Collect %s" % (job.title if job else "your job"), "link": "maps:%s:%s" % [deal.place, deal.job],
+			return {"text": "Collect %s" % (job.title if job else "your job"), "link": contract_link(deal),
 				"place": str(deal.place)}
 	if state.perk_points() > 0 and tutorial_step() < 0:
 		return {"text": "Spend your perk point in Stash", "link": "stash", "place": ""}
@@ -333,7 +334,7 @@ func next_step(t: int) -> Dictionary:
 		var deal: Dictionary = running[0]
 		var job := Job.of(catalog, deal)
 		return {"text": "%s · ready in %s" % [job.title if job else "Job", Ledger.duration(maxi(0, int(deal.due) - t))],
-			"link": "maps:%s:%s" % [deal.place, deal.job], "place": str(deal.place)}
+			"link": contract_link(deal), "place": str(deal.place)}
 	if not lead.is_empty():
 		return {"text": lead.title, "link": lead.link, "place": lead.place, "lead": lead.id}
 	var best_sale := ""
@@ -369,6 +370,10 @@ func saw_place(id: String) -> void:
 	state.flags[flag] = true
 	if guide_lead().get("id", "") != before.get("id", ""):
 		runner.tick(now())
+
+
+func contract_link(deal: Dictionary) -> String:
+	return "maps:%s:%s:%s" % [deal.place, deal.job, deal.uid]
 
 
 # ------------------------------------------------------------------ playing
@@ -437,10 +442,9 @@ func _process(_delta: float) -> void:
 			var job := Job.of(catalog, deal)
 			var maps = apps["maps"]
 			var place: PlaceDef = maps.board.city.place(deal.place)
-			var in_view: bool = current == "maps" and maps.selected == deal.place \
-				and (maps.focus_job.is_empty() or maps.focus_job == deal.job)
+			var in_view: bool = current == "maps" and maps.showing_contract(str(deal.uid))
 			if job and place and not in_view and int(deal.due) > t - 3:
-				banner("MAPS", "%s is ready to collect at %s." % [job.title, place.title], "maps:%s:%s" % [deal.place, deal.job])
+				banner("MAPS", "%s is ready to collect at %s." % [job.title, place.title], contract_link(deal))
 	if just_finished:
 		buzz(15)
 	if calendar_changed or t >= _next_tick:
@@ -485,7 +489,8 @@ func _build_status(column: VBoxContainer) -> void:
 
 
 func _display_wallet(amount: int) -> void:
-	_status_wallet.text = Ledger.money(amount)
+	_status_wallet.text = Ledger.compact_money(amount)
+	_status_wallet.accessibility_name = "Cash balance " + Ledger.money(amount)
 	_fit_wallet()
 
 

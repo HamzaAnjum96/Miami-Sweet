@@ -38,7 +38,6 @@ func _get_minimum_size() -> Vector2:
 
 func _draw() -> void:
 	var s := side()
-	var items: Dictionary = Inventory.shared().items
 	for k in cells.size():
 		var cell: Dictionary = cells[k]
 		var column := k % Inventory.COLUMNS
@@ -49,27 +48,29 @@ func _draw() -> void:
 			paint_key(self, rect, "empty")
 			_extra_mark(rect, cell)
 			continue
-		var tint: Color = TINT.get(item, StreetStyle.PAPER)
-		var def: ItemDef = items.get(item)
-		var icon: Texture2D = StreetStyle.ICONS.get(def.icon if def else "bag", StreetStyle.ICONS["bag"])
-		# Icons drawn at a whole-number scale so their pixels stay square.
-		var scale := 2.0 if s >= 30.0 else 1.0
-		var art := Rect2((rect.position + (rect.size - Vector2(12, 12) * scale) * 0.5 - Vector2(0, 2)).floor(), Vector2(12, 12) * scale)
+		var extent := s - 12.0
+		var icon := StreetStyle.product_texture(item, extent)
+		var scale := maxi(1, floori(extent / maxf(icon.get_width(), icon.get_height())))
+		var drawn := icon.get_size() * scale
+		var at := (rect.get_center() - drawn * 0.5 - Vector2(0, 2)).floor()
+		var art := Rect2(at, drawn)
 		if cell.get("incoming", false):
 			paint_key(self, rect, "incoming")
-			draw_texture_rect(icon, art, false, Color(tint, 0.35))
+			draw_texture_rect(icon, art, false, Color(1, 1, 1, 0.55))
 			_extra_mark(rect, cell)
 			continue
 		paint_key(self, rect, "held")
-		_extra_mark(rect, cell)
 		if cell.get("over", false):
 			draw_rect(rect.grow(-1), StreetStyle.CORAL, false, 1.0)
-		draw_texture_rect(icon, art, false, tint)
+		draw_texture_rect(icon, art, false)
+		_extra_mark(rect, cell)
 		if int(cell.get("limit", 1)) > 1:
 			var text := str(cell.count)
 			var font: Font = StreetStyle.SMALL
 			var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-			draw_string(font, (rect.end - Vector2(width + 3, 3)).floor(), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
+			var baseline := (rect.end - Vector2(width + 4, 4)).floor()
+			draw_string_outline(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, 1, StreetStyle.INK)
+			draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8,
 				StreetStyle.PAPER if int(cell.count) < int(cell.limit) else StreetStyle.GOLD)
 
 

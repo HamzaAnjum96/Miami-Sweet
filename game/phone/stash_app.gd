@@ -148,7 +148,7 @@ func refresh(now: int) -> void:
 		for deal in state.contracts:
 			var b := StreetStyle.button("", StreetStyle.SURFACE, StreetStyle.PAPER)
 			StreetStyle.set_type(b, StreetStyle.BODY_MEDIUM, 14)
-			var link := "maps:%s:%s" % [deal.place, deal.job]
+			var link: String = phone.contract_link(deal)
 			b.pressed.connect(func() -> void: phone.follow(link))
 			job_buttons[deal.uid] = b
 			_content.add_child(b)
@@ -185,12 +185,20 @@ func _show_targets(state: GameState) -> void:
 		header.add_child(StreetStyle.badge("Complete" if completed else "$%d bonus" % target.cash_bonus, tone))
 		card.add_child(header)
 		card.add_child(StreetStyle.wrap(StreetStyle.label(target.description, 14, StreetStyle.MUTED), width))
-		for item: String in target.items:
+		var items := target.items.keys()
+		for item: String in items:
 			var amount := target.amount(state, item)
 			var goal := int(target.items[item])
-			var progress := StreetStyle.wrap(StreetStyle.label("%d / %s" % [amount, Ledger.label(item, goal)], 15), width)
-			progress.name = "Progress" if not card.has_node("Progress") else "Progress_" + item
-			card.add_child(progress)
+			var line := StreetStyle.row(5)
+			var glyph := StreetStyle.product_icon(item, 16)
+			glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			line.add_child(glyph)
+			var progress := StreetStyle.wrap(StreetStyle.label("%d / %s" % [amount, Ledger.label(item, goal)], 15), width - 21.0)
+			progress.name = "Progress" if item == items[0] else "Progress_" + item
+			progress.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			progress.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			line.add_child(progress)
+			card.add_child(line)
 			card.add_child(StreetStyle.meter(float(amount) / goal, tone))
 		var target_card := panel(card, StreetStyle.PANEL, StreetStyle.LINE.lerp(tone, 0.46 if completed else 0.15))
 		target_card.name = "Target_" + target.id
@@ -210,13 +218,19 @@ func _append_row(list: VBoxContainer, row: Control) -> void:
 ## Shapes as well as colour: a filled block, a dashed block on its way, an
 ## empty outline.
 func _legend() -> Control:
-	var row := StreetStyle.row(8)
+	var legend := HFlowContainer.new()
+	legend.add_theme_constant_override("h_separation", 10)
+	legend.add_theme_constant_override("v_separation", 3)
 	for item in [["held", "Held"], ["incoming", "On the way"], ["empty", "Free"]]:
 		var key: String = item[0]
-		row.add_child(Painted.new(func(ci: Control) -> void:
+		var group := StreetStyle.row(4)
+		group.add_child(Painted.new(func(ci: Control) -> void:
 			InventoryGrid.paint_key(ci, Rect2(1, floorf(ci.size.y * 0.5) - 7, 14, 14), key), Vector2(16, 18)))
-		row.add_child(StreetStyle.label(item[1], 12, StreetStyle.MUTED))
-	return row
+		var caption := StreetStyle.label(item[1], 12, StreetStyle.MUTED)
+		caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		group.add_child(caption)
+		legend.add_child(group)
+	return legend
 
 
 ## "3 baggies to a block".

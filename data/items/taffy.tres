@@ -1,6 +1,8 @@
 [gd_resource type="Resource" script_class="ItemDef" format=3]
 
 [ext_resource type="Script" path="res://game/inventory/item_def.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/pixel/products/taffy.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/pixel/products/taffy_small.png" id="3"]
 
 [resource]
 script = ExtResource("1")
@@ -8,4 +10,6 @@ id = "taffy"
 title = "taffy pack"
 plural = "taffy packs"
 icon = "taffy"
+sprite = ExtResource("2")
+small_sprite = ExtResource("3")
 stack = 4

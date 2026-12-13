@@ -11,7 +11,6 @@ const TUTORIAL := ["tut_meet", "tut_pickup", "tut_sale"]
 const KINDS := {"MEETING": "MEET", "PICKUP": "PICKUP", "SALE": "SALE", "DROP": "DROP", "STEAL": "STEAL",
 	"ATTACK": "STREET", "DEN": "DEN", "BUY": "BUY"}
 const STARTER_STOPS: Array[String] = ["tide_pier", "palm_arcade", "night_window"]
-const BAGGIE := preload("res://assets/pixel/map_ui/baggie.png")
 const DRAWER := Color("#21182f")
 const TRIM := Color("#aa82d6")
 const QUIET_TRIM := Color("#695285")
@@ -29,6 +28,7 @@ var board: Control
 var selected := ""
 ## The job shown in full on the sheet; others at the place are listed below it.
 var focus_job := ""
+var _focus_uid := ""
 ## A receipt shown at the top of the sheet right after a collection.
 var notice := ""
 var sheet: PanelContainer
@@ -42,7 +42,10 @@ var route_button: Button
 ## Contract uid -> its countdown label.
 var clock_labels: Dictionary = {}
 var _progress: Dictionary = {}
-var _running_button: Button
+var _jobs_open := false
+var _jobs_button: Button
+var _jobs_caption: Label
+var _jobs_status: Label
 var _handle: Button
 var _drawer_skin: StyleBoxTexture
 var _ticket_skin: StyleBoxTexture
@@ -154,6 +157,7 @@ func build() -> void:
 		func() -> void: _locate(), "Show the next stop")
 	locate.anchor_left = 1.0
 	locate.anchor_right = 1.0
+	_build_jobs_button()
 	# A deep link builds the sheet while the app is still hidden behind the
 	# screen transition, before its controls have widths. Fit it again once
 	# it shows and has been laid out.
@@ -207,18 +211,25 @@ func _floating_button(id: String, at: Vector2, glyph: Callable, action: Callable
 ## map because the player asked.
 func opened(payload: Dictionary) -> void:
 	_trail.clear()
+	_jobs_open = false
 	var place: String = payload.get("place", "")
 	var job: String = payload.get("job", "")
+	var deal := _contract(str(payload.get("uid", "")))
+	if not deal.is_empty():
+		place = str(deal.place)
+		job = str(deal.job)
 	if place.is_empty() and selected.is_empty() and not _opened_once:
 		place = phone.next_step(phone.now()).place
 	if not place.is_empty():
-		select(place, job, not _opened_once)
+		select(place, job, not _opened_once, str(deal.get("uid", "")))
 	_opened_once = true
 
 
 func reset() -> void:
 	selected = ""
 	focus_job = ""
+	_focus_uid = ""
+	_jobs_open = false
 	notice = ""
 	_opened_once = false
 	collapsed = false
@@ -234,24 +245,36 @@ func reset() -> void:
 ## Back returns to the offer a supplier or vehicle link was followed from,
 ## until the player picks a place by hand.
 func handle_back() -> bool:
+	if _jobs_open:
+		_toggle_jobs()
+		return true
 	if _trail.is_empty():
 		return false
 	var last: Dictionary = _trail.pop_back()
-	_show_place(last.place, last.job)
+	if last.get("jobs", false):
+		if not _jobs_button.visible:
+			return false
+		_toggle_jobs()
+		return true
+	_show_place(last.place, last.job, false, str(last.get("uid", "")))
 	return true
 
 
 ## Selects a place: the map glides so its pin sits in the open part of the
 ## map, and the sheet shows its jobs.
-func select(id: String, job := "", instant := false) -> void:
+func select(id: String, job := "", instant := false, uid := "") -> void:
 	# Choosing a place by hand starts a new path for Back.
 	_trail.clear()
-	_show_place(id, job, instant)
+	_show_place(id, job, instant, uid)
 
 
-func _show_place(id: String, job := "", instant := false) -> void:
+func _show_place(id: String, job := "", instant := false, uid := "") -> void:
+	if board.city.place(id) == null:
+		return
 	selected = id
 	focus_job = job
+	_focus_uid = uid
+	_jobs_open = false
 	notice = ""
 	collapsed = false
 	_expanded_ticket_uid = ""
@@ -265,10 +288,14 @@ func _show_place(id: String, job := "", instant := false) -> void:
 
 
 func refresh(now: int) -> void:
+	var scroll := sheet_scroll.scroll_vertical
 	_show_pins(now)
+	_update_jobs_button(now)
 	_build_sheet(now)
 	_fit_sheet()
 	call_deferred("_fit_sheet")
+	if _jobs_open:
+		sheet_scroll.set_deferred("scroll_vertical", scroll)
 
 
 func tick(now: int) -> void:
@@ -279,18 +306,23 @@ func tick(now: int) -> void:
 		if deal.is_empty() or not is_instance_valid(clock):
 			continue
 		var remaining := Ledger.duration(maxi(0, int(deal.due) - now))
-		clock.text = "Ready in " + remaining
-		_running_button.text = "In progress  ·  " + remaining
+		clock.text = remaining if _jobs_open else "Ready in " + remaining
 		var bar: Painted = _progress.get(uid)
 		if is_instance_valid(bar):
 			bar.queue_redraw()
 
 
 func _contract(uid: String) -> Dictionary:
+	if uid.is_empty():
+		return {}
 	for deal in phone.state.contracts:
 		if deal.uid == uid:
 			return deal
 	return {}
+
+
+func showing_contract(uid: String) -> bool:
+	return not _jobs_open and (_ticket_uid == uid or clock_labels.has(uid))
 
 
 func _show_pins(now: int) -> void:
@@ -318,11 +350,129 @@ func _show_pins(now: int) -> void:
 
 
 func _locate() -> void:
-	var target: String = phone.next_step(phone.now()).place
-	if target.is_empty():
-		target = selected
-	if not target.is_empty():
-		select(target)
+	var step: Dictionary = phone.next_step(phone.now())
+	if not str(step.place).is_empty():
+		phone.follow(step.link)
+	elif not selected.is_empty():
+		select(selected)
+
+
+# ---------------------------------------------------------------- active jobs
+
+func _build_jobs_button() -> void:
+	_jobs_button = Button.new()
+	_jobs_button.name = "ActiveJobs"
+	_jobs_button.custom_minimum_size = Vector2(112, 44)
+	StreetStyle.style_button(_jobs_button, DRAWER, TRIM)
+	_jobs_button.pressed.connect(_toggle_jobs)
+	_stage.add_child(_jobs_button)
+	_jobs_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_jobs_button.offset_left = -122
+	_jobs_button.offset_right = -10
+	_jobs_button.offset_top = 62
+	_jobs_button.offset_bottom = 106
+	var contents := StreetStyle.row(7)
+	contents.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	contents.add_child(StreetStyle.icon("clock", 22, StreetStyle.VIOLET, 1))
+	var labels := StreetStyle.column(2)
+	labels.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	labels.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_jobs_caption = StreetStyle.label("Jobs", 16, StreetStyle.PAPER, StreetStyle.PIXEL)
+	_jobs_status = StreetStyle.kicker("")
+	labels.add_child(_jobs_caption)
+	labels.add_child(_jobs_status)
+	contents.add_child(labels)
+	StreetStyle.button_content(_jobs_button, contents, 8, 1, 8, 2)
+	_jobs_button.hide()
+
+
+func _active_deals() -> Array[Dictionary]:
+	var deals: Array[Dictionary] = []
+	for deal: Dictionary in phone.state.contracts:
+		if phone.catalog.has(deal.job) and board.city.place(deal.place) != null:
+			deals.append(deal)
+	return deals
+
+
+func _update_jobs_button(now: int) -> void:
+	var deals := _active_deals()
+	_jobs_button.visible = not deals.is_empty()
+	if deals.is_empty():
+		_jobs_open = false
+		return
+	var ready := 0
+	for deal in deals:
+		if int(deal.due) <= now:
+			ready += 1
+	var running := deals.size() - ready
+	_jobs_caption.text = "Close" if _jobs_open else "Jobs"
+	_jobs_status.text = "%d ready" % ready if ready > 0 else "%d running" % running
+	_jobs_status.add_theme_color_override("font_color", StreetStyle.MINT if ready > 0 else StreetStyle.GOLD)
+	_jobs_button.accessibility_name = "%s jobs, %d ready, %d running" % ["Close" if _jobs_open else "View", ready, running]
+
+
+func _toggle_jobs() -> void:
+	_jobs_open = not _jobs_open
+	if _jobs_open:
+		_trail.clear()
+	refresh(phone.now())
+	sheet_scroll.set_deferred("scroll_vertical", 0)
+
+
+func _active_jobs(now: int) -> void:
+	var heading := StreetStyle.label("Active jobs", 16, StreetStyle.PAPER, StreetStyle.PIXEL)
+	var title := StreetStyle.margin(heading, 1, 5, 1, 3)
+	title.name = "ActiveJobsTitle"
+	sheet_content.add_child(title)
+	var deals := _active_deals()
+	deals.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.due) < int(b.due))
+	for deal in deals:
+		sheet_content.add_child(_active_job_row(deal, now))
+
+
+func _active_job_row(deal: Dictionary, now: int) -> Button:
+	var job := Job.of(phone.catalog, deal)
+	var place: PlaceDef = board.city.place(deal.place)
+	var ready := int(deal.due) <= now
+	var tone := StreetStyle.MINT if ready else StreetStyle.GOLD
+	var key := Button.new()
+	key.name = "ActiveJob_" + str(deal.uid)
+	key.custom_minimum_size.y = 50
+	key.accessibility_name = "View %s at %s" % [job.title, place.title]
+	StreetStyle.style_row(key, DRAWER.lerp(StreetStyle.MINT, 0.10) if ready else StreetStyle.WIDGET)
+	var row := StreetStyle.row(7)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(_portrait(place, 32))
+	var labels := StreetStyle.column(2)
+	labels.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	labels.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	labels.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var title := StreetStyle.label(job.title, 16, StreetStyle.PAPER, StreetStyle.PIXEL)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	labels.add_child(title)
+	var location := place.title
+	if ready:
+		var payout := Ledger.describe(deal.reward, "", "  /  ")
+		if not payout.is_empty():
+			location += "  ·  " + payout
+	var where := StreetStyle.kicker(location, StreetStyle.MUTED)
+	where.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	labels.add_child(where)
+	row.add_child(labels)
+	var status := StreetStyle.kicker("Ready" if ready else Ledger.duration(int(deal.due) - now), tone)
+	status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(status)
+	if not ready:
+		clock_labels[deal.uid] = status
+	var arrow := StreetStyle.kicker("→", tone)
+	arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(arrow)
+	StreetStyle.button_content(key, row, 8, 3, 8, 4)
+	key.pressed.connect(func() -> void:
+		if not _contract(str(deal.uid)).is_empty():
+			select(deal.place, deal.job, false, deal.uid)
+			_trail.append({"jobs": true}))
+	return key
 
 
 # ------------------------------------------------------------------ the sheet
@@ -334,13 +484,15 @@ func _build_sheet(now: int) -> void:
 	_ticket_uid = ""
 	_choice_open = false
 	clock_labels.clear()
-	_running_button = null
 	_progress.clear()
 	action_button = null
 	route_button = null
 	var width := maxf(_stage.size.x - SHEET_INSET * 2.0 - SHEET_PADDING * 2.0, 200.0)
 	if phone.store.locked:
 		_heading("SAVE", "Progress unavailable", phone.store.error, width)
+		return
+	if _jobs_open:
+		_active_jobs(now)
 		return
 	if selected.is_empty():
 		_heading("MIAMI", "Pick a place", "Tap a pin to see its jobs.", width)
@@ -357,10 +509,12 @@ func _build_sheet(now: int) -> void:
 		sheet_content.add_child(_place_rail(place))
 		_heading(place.title.to_upper(), "Nothing here right now", "Check back as you level up.", width)
 		return
-	var lead := 0
-	for k in rows.size():
-		if rows[k].job.id == focus_job:
-			lead = k
+	var lead := -1
+	if not _focus_uid.is_empty():
+		lead = rows.find_custom(func(info: Dictionary) -> bool: return info.get("contract", {}).get("uid", "") == _focus_uid)
+	if lead < 0 and not focus_job.is_empty():
+		lead = rows.find_custom(func(info: Dictionary) -> bool: return info.job.id == focus_job)
+	lead = maxi(lead, 0)
 	var row: Dictionary = rows[lead]
 	if int(row.status) == JobBoard.Status.READY:
 		_build_ticket(row, place, width)
@@ -561,10 +715,10 @@ func _option_card(copy: Job, option: JobOption, terms: Dictionary, why: String, 
 	deal_line.add_theme_constant_override("h_separation", 12)
 	deal_line.add_theme_constant_override("v_separation", 0)
 	var timer_icon := "car" if StreetStyle.ICONS.has(copy.vehicle) else "clock"
-	for part in [["bag", need, StreetStyle.VIOLET], [timer_icon, takes, StreetStyle.GOLD]]:
+	for part in [["bag", need, StreetStyle.VIOLET, terms.cost], [timer_icon, takes, StreetStyle.GOLD, {}]]:
 		var group := StreetStyle.row(4)
 		group.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var glyph := StreetStyle.icon(part[0], 12, part[2], 1)
+		var glyph := _bundle_icon(part[3], part[0], part[2])
 		glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		group.add_child(glyph)
 		group.add_child(StreetStyle.label(part[1], 13, StreetStyle.PAPER, StreetStyle.BODY_MEDIUM))
@@ -692,13 +846,14 @@ func _lead(row: Dictionary, place: PlaceDef, deal: Dictionary, now: int, width: 
 	if not compact:
 		var title := StreetStyle.label(job.title, 16, StreetStyle.MUTED if status == JobBoard.Status.LOCKED else StreetStyle.PAPER, StreetStyle.PIXEL)
 		caption.add_child(StreetStyle.wrap(title, width))
-	caption.add_child(StreetStyle.wrap(StreetStyle.label(where, 13, StreetStyle.MUTED), width))
+	caption.add_child(StreetStyle.wrap(StreetStyle.label(where, 8, StreetStyle.MUTED, StreetStyle.PIXEL), width))
 	sheet_content.add_child(caption)
 	var den_site := job.work_site(state) if job.slot == Job.Slot.DEN else place.id
 	var den_slots := state.capacity(Job.Slot.DEN, den_site)
 	if den_slots > 0:
 		var busy := state.used(Job.Slot.DEN, den_site)
-		var slots := StreetStyle.label("Den slots  ·  %d busy  ·  %d free" % [busy, maxi(0, den_slots - busy)], 13, StreetStyle.MUTED)
+		var slots := StreetStyle.label("Den slots  ·  %d busy  ·  %d free" % [busy, maxi(0, den_slots - busy)], 8,
+			StreetStyle.MUTED, StreetStyle.PIXEL)
 		slots.name = "DenSlots"
 		sheet_content.add_child(slots)
 	if status == JobBoard.Status.LOCKED:
@@ -716,9 +871,7 @@ func _lead(row: Dictionary, place: PlaceDef, deal: Dictionary, now: int, width: 
 		var odds := "%d%% clean  ·  messy keeps half%s" % [roundi(float(deal.odds) * 100.0),
 			("  ·  busted costs $%d" % fine) if fine > 0 else "  ·  busted pays nothing"]
 		sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(odds, 12, StreetStyle.MUTED), width))
-	if status == JobBoard.Status.RUNNING:
-		_running(deal, now)
-	elif status == JobBoard.Status.BLOCKED:
+	if status == JobBoard.Status.BLOCKED:
 		sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(_why(str(row.reason)), 13, StreetStyle.CORAL), width))
 	if not job.blurb.is_empty():
 		var brief := StreetStyle.wrap(StreetStyle.label(job.blurb, 13, StreetStyle.MUTED), width)
@@ -735,10 +888,11 @@ func _offer_summary(job: Job, deal: Dictionary, width: float) -> Button:
 	if paid.is_empty() or received.is_empty() or deal.cost.get("items", {}).size() > 1:
 		return null
 	var takes := Ledger.duration(int(deal.seconds)) if int(deal.seconds) > 0 else "Now"
-	var line := StreetStyle.row(9)
+	const GAP := 9
+	const PAD := 8
+	const TERM_GAP := 6
+	var line := StreetStyle.row(GAP)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_child(_pixel_picture(BAGGIE, 25) if deal.cost.get("items", {}).has("baggie") else
-		StreetStyle.icon("pickup" if job is PickupJob else "sale", 24, StreetStyle.VIOLET, 2))
 	var words := StreetStyle.column(3)
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -747,29 +901,41 @@ func _offer_summary(job: Job, deal: Dictionary, width: float) -> Button:
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	words.add_child(title)
 	line.add_child(words)
-	var terms := StreetStyle.row(6)
+	var terms := StreetStyle.row(TERM_GAP)
 	terms.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var face := StreetStyle.face(StreetStyle.BODY_MEDIUM, 13)
+	var font: Font = face[0]
+	var terms_width := 0.0
 	for term in [[paid, StreetStyle.MUTED], ["·", StreetStyle.DIM], [received, StreetStyle.MINT],
 			["·", StreetStyle.DIM], [takes, StreetStyle.MUTED]]:
 		var label := StreetStyle.label(term[0], 13, term[1], StreetStyle.BODY_MEDIUM)
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		terms.add_child(label)
+		terms_width += ceilf(font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, face[1]).x)
 	words.add_child(terms)
-	if line.get_combined_minimum_size().x + 38.0 > width:
-		line.free()
-		return null
 	var caret := Painted.new(func(ci: Control) -> void:
 		var y := floorf(ci.size.y * 0.5)
 		var direction := -1 if _offer_details else 1
 		for k in 3:
 			ci.draw_rect(Rect2(1 + k, y + k * direction - 1, 7 - k * 2, 1), StreetStyle.VIOLET), Vector2(9, 9))
 	line.add_child(caret)
+	var gutter := sheet_scroll.get_v_scroll_bar().get_combined_minimum_size().x
+	terms_width += (terms.get_child_count() - 1) * TERM_GAP
+	var art_room := width - gutter - PAD * 2 - GAP * 2 - caret.custom_minimum_size.x - terms_width
+	if art_room < 16.0:
+		line.free()
+		return null
+	var pickup := job is PickupJob
+	var art := _bundle_icon(deal.reward if pickup else deal.cost, "pickup" if pickup else "sale",
+		StreetStyle.VIOLET, 32 if art_room >= 32.0 else 16)
+	line.add_child(art)
+	line.move_child(art, 0)
 	var key := Button.new()
 	StreetStyle.style_row(key, DRAWER.lightened(0.025))
 	key.custom_minimum_size.y = 54
 	key.accessibility_name = "%s. Pay %s, get %s, takes %s. %s details." % [job.title, paid, received, takes,
 		"Hide" if _offer_details else "Show"]
-	StreetStyle.button_content(key, line, 8, 3, 8, 3)
+	StreetStyle.button_content(key, line, PAD, 3, PAD, 3)
 	key.pressed.connect(_toggle_offer_details)
 	return key
 
@@ -783,6 +949,16 @@ func _toggle_offer_details() -> void:
 			sheet_scroll.ensure_control_visible.call_deferred(quote)
 	else:
 		sheet_scroll.set_deferred("scroll_vertical", 0)
+
+
+## A single stock type gets its own art. Mixed bundles keep their category glyph.
+func _bundle_icon(bundle: Dictionary, fallback: String, tint: Color, extent := 16) -> Control:
+	var items: Dictionary = bundle.get("items", {})
+	if items.size() == 1 and int(bundle.get("cash", 0)) == 0 and not bundle.has("asset"):
+		var item: String = items.keys()[0]
+		if int(items[item]) != 0:
+			return StreetStyle.product_icon(item, extent)
+	return StreetStyle.icon(fallback, extent, tint)
 
 
 ## You pay / You get / Takes, always in that order.
@@ -814,9 +990,9 @@ func _facts(deal: Dictionary, width: float) -> Control:
 			takes_note = "usually " + Ledger.duration(int(usual.seconds))
 	var pay_icon := "banknote" if deal.cost.has("cash") else "bag"
 	var get_icon := "banknote" if deal.reward.has("cash") else ("house" if deal.reward.has("asset") else "pickup")
-	for fact in [["PAY", pay_icon, pay if not pay.is_empty() else "Nothing", "", StreetStyle.VIOLET, StreetStyle.PAPER],
-			["GET", get_icon, got if not got.is_empty() else "—", got_note, StreetStyle.MINT, StreetStyle.MINT],
-			["TIME", "clock", takes, takes_note, StreetStyle.GOLD, StreetStyle.PAPER]]:
+	for fact in [["PAY", pay_icon, pay if not pay.is_empty() else "Nothing", "", StreetStyle.VIOLET, StreetStyle.PAPER, deal.cost],
+			["GET", get_icon, got if not got.is_empty() else "—", got_note, StreetStyle.MINT, StreetStyle.MINT, deal.reward],
+			["TIME", "clock", takes, takes_note, StreetStyle.GOLD, StreetStyle.PAPER, {}]]:
 		if facts.get_child_count() > 0:
 			var divider := ColorRect.new()
 			divider.color = StreetStyle.LINE
@@ -825,7 +1001,7 @@ func _facts(deal: Dictionary, width: float) -> Control:
 			facts.add_child(divider)
 		var cell: BoxContainer = StreetStyle.row(8) if stacked else StreetStyle.column(2)
 		var label_row := StreetStyle.row(4)
-		label_row.add_child(StreetStyle.icon(fact[1], 12, fact[4], 1))
+		label_row.add_child(_bundle_icon(fact[6], fact[1], fact[4]))
 		label_row.add_child(StreetStyle.kicker(fact[0], StreetStyle.MUTED))
 		if stacked:
 			label_row.custom_minimum_size.x = 52
@@ -876,15 +1052,27 @@ func _event_chip(deal: Dictionary) -> Control:
 
 func _running(deal: Dictionary, now: int) -> void:
 	var uid: String = deal.uid
+	var panel := PanelContainer.new()
+	panel.name = "RunningJobStatus"
+	panel.custom_minimum_size.y = 40
+	panel.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.WIDGET, 4))
+	var content := StreetStyle.column(5)
+	panel.add_child(StreetStyle.margin(content, 10, 8, 10, 8))
+	var header := StreetStyle.row(8)
+	var title := StreetStyle.kicker("In progress", StreetStyle.MUTED)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	var clock := StreetStyle.kicker("Ready in " + Ledger.duration(maxi(0, int(deal.due) - now)), StreetStyle.GOLD)
+	header.add_child(clock)
+	content.add_child(header)
 	var bar := Painted.new(func(ci: Control) -> void:
 		var d := _contract(uid)
 		var share := 1.0 if d.is_empty() else clampf(float(phone.now() - int(d.started)) / maxf(1.0, float(d.seconds)), 0.0, 1.0)
 		ci.draw_rect(Rect2(0, 0, ci.size.x, ci.size.y), Color(StreetStyle.PAPER, 0.1))
-		ci.draw_rect(Rect2(0, 0, floorf(ci.size.x * share), ci.size.y), StreetStyle.MINT), Vector2(0, 4))
-	sheet_content.add_child(bar)
+		ci.draw_rect(Rect2(0, 0, floorf(ci.size.x * share), ci.size.y), StreetStyle.GOLD), Vector2(0, 4))
+	content.add_child(bar)
+	action_box.add_child(panel)
 	_progress[uid] = bar
-	var clock := StreetStyle.label("Ready in " + Ledger.duration(maxi(0, int(deal.due) - now)), 16, StreetStyle.MINT, StreetStyle.PIXEL)
-	sheet_content.add_child(clock)
 	clock_labels[uid] = clock
 
 
@@ -906,10 +1094,7 @@ func _actions(row: Dictionary, now: int, offer: Dictionary = {}) -> void:
 			else:
 				_primary(job.action(), StreetStyle.CORAL, func() -> void: _start(job.id, offer))
 		JobBoard.Status.RUNNING:
-			var deal: Dictionary = row.contract
-			_running_button = _button("In progress  ·  " + Ledger.duration(maxi(0, int(deal.due) - now)),
-				StreetStyle.SURFACE, StreetStyle.MUTED)
-			_running_button.disabled = true
+			_running(row.contract, now)
 		JobBoard.Status.BLOCKED, JobBoard.Status.LOCKED:
 			var route := _route(job, str(row.reason))
 			if not route.is_empty():
@@ -961,6 +1146,7 @@ func _compact(row: Dictionary) -> void:
 	b.accessibility_name = "%s, %s" % [job.title, state_text]
 	b.pressed.connect(func() -> void:
 		focus_job = job.id
+		_focus_uid = str(row.get("contract", {}).get("uid", ""))
 		notice = ""
 		_next_stop = {}
 		refresh(phone.now()))
@@ -1004,11 +1190,12 @@ func _fit_sheet() -> void:
 	var limit := _stage.size.y * (CHOICE_SHARE if _choice_open else SHEET_SHARE) - SHEET_BOTTOM
 	var wanted := sheet_content.get_combined_minimum_size().y
 	var ticket := not _ticket_uid.is_empty() and _ticket_uid != _expanded_ticket_uid
-	var details := not collapsed and not ticket
+	var details := _jobs_open or (not collapsed and not ticket)
 	_ticket_panel.visible = ticket
 	action_box.size_flags_horizontal = Control.SIZE_SHRINK_END if ticket else Control.SIZE_EXPAND_FILL
 	action_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER if ticket else Control.SIZE_FILL
-	_handle.visible = not ticket
+	_handle.visible = not ticket and not _jobs_open
+	action_box.get_parent().visible = not _jobs_open
 	var skin := _ticket_skin if ticket else _drawer_skin
 	if sheet.get_theme_stylebox("panel") != skin:
 		sheet.add_theme_stylebox_override("panel", skin)
@@ -1085,14 +1272,15 @@ func _route(job: Job, reason: String) -> Dictionary:
 		for deal in state.contracts:
 			var active: Job = catalog.get(deal.job)
 			if active and active.vehicle == vehicle and not str(deal.vehicle).is_empty():
-				return {"label": "Go to your %s" % vehicle, "link": "maps:%s:%s" % [deal.place, deal.job]}
+				return {"label": "Go to your %s" % vehicle, "link": phone.contract_link(deal)}
 		return {}
 	if reason.begins_with("No room"):
 		return {"label": "Make room in Stash", "link": "stash"}
 	if reason == "You're already on a job":
 		for deal in state.contracts:
 			if int(deal.slot) == Job.Slot.STREET:
-				return {"label": "Go to your job at %s" % city.place(str(deal.place)).title, "link": "maps:" + str(deal.place)}
+				return {"label": "Go to your job at %s" % city.place(str(deal.place)).title,
+					"link": phone.contract_link(deal)}
 		return {}
 	if reason.begins_with("Needs $"):
 		for other: Job in catalog.values():
@@ -1138,6 +1326,8 @@ func _start(id: String, offer: Dictionary) -> void:
 		return
 	_last_start = {"job": id, "at": tapped}
 	focus_job = id
+	var deals: Array[Dictionary] = phone.state.contracts
+	_focus_uid = str(deals[-1].uid) if not deals.is_empty() and deals[-1].job == id else ""
 	_offer_next(lead_before, id)
 	refresh(phone.now())
 	if phone.state.level() > level_before:
@@ -1146,7 +1336,7 @@ func _start(id: String, offer: Dictionary) -> void:
 
 ## Follows a link from the sheet. Back from a place it opens in Maps returns here.
 func _follow(link: String) -> void:
-	var here := {"place": selected, "job": focus_job}
+	var here := {"place": selected, "job": focus_job, "uid": _focus_uid}
 	phone.follow(link)
 	if link.begins_with("maps:") and not here.place.is_empty():
 		_trail.append(here)

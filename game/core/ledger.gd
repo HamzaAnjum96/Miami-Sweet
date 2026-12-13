@@ -3,6 +3,7 @@ extends RefCounted
 ## Helpers for bundles of cash and stock, e.g. {"cash": 30, "items": {"baggie": 3}}.
 
 const NAMES := {"baggie": ["baggie", "baggies"], "brick": ["brick", "bricks"]}
+const CASH_SUFFIXES := ["K", "M", "B", "T", "Qa", "Qi"]
 
 
 ## "$1,240"
@@ -13,6 +14,15 @@ static func money(amount: int) -> String:
 		tail = "," + digits.right(3) + tail
 		digits = digits.left(digits.length() - 3)
 	return ("-" if amount < 0 else "") + "$" + digits + tail
+
+
+## "$1.2M" for balances. Use the first fractional digit without rounding up.
+static func compact_money(amount: int) -> String:
+	var groups := money(amount).split(",")
+	if groups.size() == 1:
+		return groups[0]
+	var tenth := groups[1].left(1)
+	return groups[0] + ("." + tenth if tenth != "0" else "") + CASH_SUFFIXES[groups.size() - 2]
 
 
 ## "20 sec", "6 min", "1 hr 36 min".

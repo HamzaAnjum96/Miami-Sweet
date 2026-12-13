@@ -1,4 +1,4 @@
-"""Draw the Maps drawer's starter landmarks and baggie at native pixel size."""
+"""Draw the Maps drawer's starter landmarks at native pixel size."""
 from pathlib import Path
 
 from pixel_kit import Art
@@ -103,21 +103,7 @@ def night_window():
     return art
 
 
-def baggie():
-    art = Art(13, 14)
-    art.poly([(2, 0), (11, 0), (11, 4), (12, 12), (10, 13), (1, 13), (0, 11), (2, 4)], "#765c87")
-    art.hline(2, 0, 10, "#e0c6e2")
-    art.hline(2, 1, 10, "#f47884")
-    art.hline(2, 2, 10, "#ac465e")
-    art.hline(3, 3, 7, "#9587b4")
-    art.poly([(1, 11), (3, 10), (5, 10), (7, 8), (10, 9), (11, 12), (2, 12)], "#e3bc9b")
-    art.poly([(2, 11), (5, 10), (7, 8), (9, 9), (10, 11)], "#ffe9bd")
-    art.px(5, 6, "#c6b5d1")
-    art.px(8, 5, "#c6b5d1")
-    return art
-
-
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
-    for draw in (tide_pier, palm_arcade, night_window, baggie):
+    for draw in (tide_pier, palm_arcade, night_window):
         draw().save(OUT / f"{draw.__name__}.png")
