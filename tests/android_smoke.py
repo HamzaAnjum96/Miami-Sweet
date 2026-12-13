@@ -68,6 +68,9 @@ def report(img):
     for name, colour in (("maps tile", MAPS_TILE), ("messages tile", MESSAGES_TILE), ("mint", MINT), ("coral", CORAL)):
         print(" ", name, "fills (area, box):", sorted(colour_boxes(img, colour), reverse=True)[:5])
     print("App process:", adb("shell", "pidof", PACKAGE, check=False).decode().strip() or "not running")
+    record = state()
+    print("Completed starter offers:", [flag for flag in record.get("flags", {}) if flag.startswith("done:tut_")])
+    print("Running jobs:", [deal["job"] for deal in record.get("contracts", [])])
     for line in adb("shell", "dumpsys", "window", check=False).decode(errors="replace").splitlines():
         if "mCurrentFocus" in line:
             print("Focus:", line.strip())
@@ -171,12 +174,21 @@ def map_pins(img):
             if 19 <= x2-x1 <= 49 and 19 <= y2-y1 <= 49 and img.height*.08 < y1 < img.height*.62]
 
 
-def tap_control(kind="button", colour=CORAL):
-    def locate():
-        return locate_control(kind, colour)
-    x, y = wait_for(locate)
-    adb("shell", "input", "tap", str(x), str(y))
-    time.sleep(.6)
+def act_until(label, check, kind="button", colour=CORAL, seconds=30):
+    """Allow the software GPU to draw and receive a touch before retrying."""
+    def action():
+        saved = check()
+        if saved:
+            return saved
+        point = locate_control(kind, colour)
+        if point:
+            x, y = map(str, point)
+            adb("shell", "input", "swipe", x, y, x, y, "300")
+            time.sleep(1)
+        return None
+
+    action.__name__ = label
+    return wait_for(action, seconds)
 
 
 def main():
@@ -194,15 +206,13 @@ def main():
     screenshot().save(SCREEN_DIR / "02-maps.png")
     # The tutorial: each step's sheet has one coral button, and the map glides to the next stop.
     for flag in ("done:tut_meet", "done:tut_pickup", "done:tut_sale"):
-        tap_control()
-        wait_for(lambda: state().get("flags", {}).get(flag))
+        act_until(flag, lambda: state().get("flags", {}).get(flag))
     result = state()
     assert (result["cash"], result["stock"].get("baggie"), result["rep"]) == (45, 0, 20), result
     assert any(text["contact"] == "lio" for text in result.get("inbox", [])), "Lio's texts are saved"
     screenshot().save(SCREEN_DIR / "03-first-sale.png")
     # Tide Pier is suggested next: a pickup now costs cash up front.
-    tap_control()
-    deal = wait_for(lambda: (state().get("contracts") or [None])[0])
+    deal = act_until("the paid pickup", lambda: (state().get("contracts") or [None])[0])
     assert deal["job"] == "pier_pickup" and state()["cash"] == 15, deal
     adb("shell", "am", "force-stop", PACKAGE)
     remaining = int(deal["due"]) - int(adb("shell", "date", "+%s"))
@@ -212,8 +222,8 @@ def main():
     open_app(MAPS_TILE)
     wait_for(lambda: locate_control("ticket", MINT), 45)
     screenshot().save(SCREEN_DIR / "04-ready-to-collect.png")
-    tap_control("ticket", MINT)
-    final = wait_for(lambda: state() if state().get("stock", {}).get("baggie") == 3 else None)
+    final = act_until("the pickup collection", lambda: state() if state().get("stock", {}).get("baggie") == 3 else None,
+                      "ticket", MINT)
     assert final["cash"] == 15 and not final["contracts"] and final["rep"] == 23, final
 
     # Tap a pin on the map. Tide Pier is centred (now waiting for cash), and
@@ -226,8 +236,7 @@ def main():
     adb("shell", "input", "tap", str(x), str(y))
     time.sleep(1)
     screenshot().save(SCREEN_DIR / "04A-sale-drawer.png")
-    tap_control()  # Start sale
-    sale = wait_for(lambda: (state().get("contracts") or [None])[0])
+    sale = act_until("the arcade sale", lambda: (state().get("contracts") or [None])[0])
     assert sale["job"] == "arcade_sale" and state()["stock"]["baggie"] == 2, sale
 
     # Drag the map and check it moved.
@@ -251,8 +260,11 @@ def main():
     wallet = state()["cash"]
     wait_for(lambda: locate_control("ticket", MINT), 30)
     screenshot().save(SCREEN_DIR / "05A-sale-ticket.png")
-    tap_control("ticket", MINT)
-    paid = wait_for(lambda: state() if not state().get("contracts") else None)
+    def sale_paid():
+        record = state()
+        return record if record and not record["contracts"] else None
+
+    paid = act_until("the sale collection", sale_paid, "ticket", MINT)
     assert paid["cash"] == wallet + sale["reward"]["cash"] and paid["stock"]["baggie"] == 2, paid
 
     # Android Back closes Maps and returns to the home screen, without quitting.
