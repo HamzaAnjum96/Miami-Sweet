@@ -393,11 +393,22 @@ def main():
     assert final["cash"] == 15 and not final["contracts"] and final["rep"] == 23, final
 
     # Tap a pin on the map. Tide Pier is centred (now waiting for cash), and
-    # Palm Arcade is the nearest coral pin to its left, ready for a sale.
+    # Palm Arcade is the nearest coral pin to its left, ready for a sale. At
+    # this zoom it sits right at the screen's edge, so drag the map right once
+    # if it isn't in full view.
+    dragged = []
+
     def arcade_pin():
         img = screenshot()
         left = [p for p in map_pins(img) if p[0] < img.width/2 - 40]
-        return max(left, key=lambda p: p[0]) if left else None
+        if left:
+            return max(left, key=lambda p: p[0])
+        if not dragged:
+            y0 = int(img.height * .3)
+            adb("shell", "input", "swipe", str(img.width//2), str(y0), str(img.width//2 + 160), str(y0), "400")
+            dragged.append(True)
+            time.sleep(1)
+        return None
     x, y = wait_for(arcade_pin)
     adb("shell", "input", "tap", str(x), str(y))
     time.sleep(1)
