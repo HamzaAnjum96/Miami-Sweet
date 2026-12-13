@@ -9,13 +9,17 @@ extends Node2D
 ## background as the camera moves (half-size pictures stand in meanwhile), the
 ## least recently seen are let go over a budget, and open water with no chunk
 ## is drawn by the same shaders from tiny made-up chunks. Over the top: gates
-## on causeways that are closed and the lighthouse beam.
+## on causeways that are closed and the lighthouse beam. Cars and boats
+## (IsoTraffic) are drawn each frame into a picture the size of the view,
+## which the chunk shader hides behind anything nearer and lights.
 
 const DIR := "res://assets/iso/"
 const CHUNK := 256
 const NEAR := preload("res://game/world/iso_city.gdshader")
 const FAR := preload("res://game/world/iso_far.gdshader")
 const DISTRICTS := preload("res://assets/iso/districts.png")
+const MOVERS := preload("res://assets/iso/movers.png")
+const MOVER_SHADER := preload("res://game/world/iso_movers.gdshader")
 ## Chunks kept in memory close up and at half size; each is about a megabyte.
 const KEEP := [40, 16]
 ## How high over the ground, at most, pins float at the overview.
@@ -61,6 +65,7 @@ var areas: Array
 ## 0 for the lit chunks, 2 for the quarter-size overview.
 var lod := 0
 var light: IsoLight
+var traffic: IsoTraffic
 ## The animation clock in seconds.
 var clock := 0.0
 
@@ -75,6 +80,9 @@ var _tex: Array[Dictionary] = [{}, {}, {}]
 var _seen: Array[Dictionary] = [{}, {}, {}]
 var _loading: Dictionary = {}
 var _frame := 0
+## The cars and boats on screen, drawn into a picture the chunk shader reads.
+var _dyn_vp: SubViewport
+var _dyn: Layer
 var _sea_near: ImageTexture
 var _sea_far: ImageTexture
 ## How brightly the street lights burn now (the lighthouse turns with them).
@@ -139,6 +147,21 @@ func _ready() -> void:
 	_far = _layer(_paint_far, _far_mat)
 	_near = _layer(_paint_near, _near_mat)
 	_over = _layer(_paint_over, null)
+	traffic = IsoTraffic.new(city, m, projection(), MOVERS)
+	_dyn_vp = SubViewport.new()
+	_dyn_vp.transparent_bg = true
+	_dyn_vp.disable_3d = true
+	_dyn_vp.size = Vector2i(8, 8)
+	_dyn_vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	_dyn_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_dyn_vp)
+	_dyn = Layer.new()
+	_dyn.paint = func(ci: CanvasItem) -> void: traffic.draw(ci, Rect2(-_dyn.position, Vector2(_dyn_vp.size)), clock, level, has_car)
+	var movers := ShaderMaterial.new()
+	movers.shader = MOVER_SHADER
+	_dyn.material = movers
+	_dyn_vp.add_child(_dyn)
+	_near_mat.set_shader_parameter("dyn_tex", _dyn_vp.get_texture())
 	# The quarter-size overview is small enough to keep: it is always there to fall back on.
 	for cell: Vector2i in _have[2]:
 		_tex[2][cell] = load(_path(2, cell))
@@ -228,6 +251,25 @@ func _process(delta: float) -> void:
 		if _lamp > 0.05 and not manifest().beacons.is_empty():
 			_over.queue_redraw()
 	_stream()
+	_move()
+
+
+## Draws the cars and boats over the part of the city on screen.
+func _move() -> void:
+	var on := lod == 0 and camera != null
+	_near_mat.set_shader_parameter("dyn_on", on)
+	_dyn_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
+	if not on:
+		return
+	var rect := _visible().grow(4.0)
+	var origin := Vector2i(rect.position.floor())
+	var size := Vector2i(rect.size.ceil()) + Vector2i(2, 2)
+	if _dyn_vp.size != size:
+		_dyn_vp.size = size
+	_dyn.position = -Vector2(origin)
+	_near_mat.set_shader_parameter("dyn_origin", origin)
+	_near_mat.set_shader_parameter("dyn_size", size)
+	_dyn.queue_redraw()
 
 
 ## Asks for the chunks on screen (and a margin around it), collects the ones

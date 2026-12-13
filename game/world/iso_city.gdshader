@@ -25,8 +25,16 @@ uniform float shop = 0.35;
 uniform float clouds = 0.0;
 // Seconds, for flicker, blinking lights, drifting clouds and the water.
 uniform float clock = 0.0;
+// Towards the sun, for things that move.
+uniform vec3 sun_dir = vec3(0.48, 0.26, 0.84);
 // The place index to outline (0 for none).
 uniform int focus = 0;
+// Cars, boats and wakes drawn this frame in view pixels from dyn_origin (IsoTraffic): colour,
+// and in alpha (face << 6) | (1 + (height + 2) * 2), where face is top, +X, +Y or a light.
+uniform sampler2D dyn_tex : filter_nearest, repeat_disable;
+uniform ivec2 dyn_origin = ivec2(0);
+uniform ivec2 dyn_size = ivec2(0);
+uniform bool dyn_on = false;
 uniform vec3 rim = vec3(1.0, 0.925, 0.588);
 
 const vec3 NORMALS[9] = vec3[9](vec3(0.0, 0.0, 1.0), vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0),
@@ -132,12 +140,42 @@ void fragment() {
 	float z = float(byte(d.g)) * 0.5 - 2.0;
 	vec2 world = world_at(view_px, z);
 
+	int ls_lamp = ls >> 3;
+	int ls_shop = ls & 7;
+	// a car or boat, where nothing nearer stands in front of it, lit like everything else
+	bool mover = false;
+	vec3 mover_col = vec3(0.0);
+	if (dyn_on) {
+		ivec2 dp = ivec2(floor(view_px)) - dyn_origin;
+		if (dp.x >= 0 && dp.y >= 0 && dp.x < dyn_size.x && dp.y < dyn_size.y) {
+			vec4 m = texelFetch(dyn_tex, dp, 0);
+			int mb = byte(m.a);
+			float mz = float((mb & 63) - 1) * 0.5 - 2.0;
+			if (mb > 0 && mz > z - 0.25) {
+				int face = mb >> 6;
+				vec3 mn = face == 1 ? vec3(1.0, 0.0, 0.0) : (face == 2 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+				vec2 mw = world_at(view_px, mz);
+				// in shade when what lies behind it is (the baked sun there is well under its share)
+				float behind = dot(sun_w, c.rgb) >= 0.4 * max(0.05, dot(n, sun_dir)) ? 1.0 : 0.15;
+				float msun = max(0.0, dot(mn, sun_dir)) * sun_i * behind;
+				if (clouds > 0.0 && msun > 0.0) {
+					msun *= mix(1.0, cloud(mw), clouds);
+				}
+				vec3 ml = amb * amb_i * (0.7 + 0.3 * mn.z) + MOON_C * moon * max(0.0, dot(mn, MOON_D))
+					+ LAMP_C * lamp * float(ls_lamp) / 7.0 + SHOP_C * shop * float(ls_shop) / 7.0 + sun_c * msun;
+				vec3 mc = face == 3 ? m.rgb * 0.35 * ml + m.rgb * (lamp > 0.1 ? 1.0 : 0.0) : m.rgb * ml;
+				mover = true;
+				mover_col = min(veil(mc, mw), vec3(1.0));
+			}
+		}
+	}
+
 	float sun = dot(sun_w, c.rgb) * sun_i;
 	if (clouds > 0.0 && sun > 0.0) {
 		sun *= mix(1.0, cloud(world), clouds);
 	}
 	vec3 light = amb * amb_i * (0.7 + 0.3 * n.z) + MOON_C * moon * max(0.0, dot(n, MOON_D))
-		+ LAMP_C * lamp * float(ls >> 3) / 7.0 + SHOP_C * shop * float(ls & 7) / 7.0 + sun_c * sun;
+		+ LAMP_C * lamp * float(ls_lamp) / 7.0 + SHOP_C * shop * float(ls_shop) / 7.0 + sun_c * sun;
 	vec3 glow = b.rgb;
 	vec3 col = a.rgb * light;
 	if (kind == 14) {
@@ -170,5 +208,5 @@ void fragment() {
 			col = rim;
 		}
 	}
-	COLOR = vec4(min(veil(col, world), vec3(1.0)), 1.0);
+	COLOR = vec4(mover ? mover_col : min(veil(col, world), vec3(1.0)), 1.0);
 }

@@ -130,7 +130,7 @@ function bake(opt) {
       }
     }
     // encode the inner region
-    const layer = [0, 1, 2, 3].map(() => new Uint8Array(4)), lit = new Uint8ClampedArray(3);
+    const layer = [0, 1, 2, 3].map(() => new Uint8ClampedArray(4)), lit = new Uint8ClampedArray(3);
     const rcols = REGION / CS;
     for (let cy = 0; cy < rcols; cy++) for (let cx = 0; cx < rcols; cx++) {
       const gx = rx / CS + cx, gy = ry / CS + cy; if (gx >= cols || gy >= rows) continue;
@@ -195,13 +195,61 @@ function bake(opt) {
   for (let y = 0; y < DH; y++) for (let x = 0; x < DW; x++) { const wx = Math.min(sc.W - 1, x * DC + 2), wy = Math.min(sc.H - 1, y * DC + 2), d = sc.dmap[wy * sc.W + wx]; dpx[y * DW + x] = d === 255 ? 0 : d + 1; }
   savePicture(path.join(outDir, 'districts.png'), DW, DH, 1, dpx);
   const beacons = (sc.beacons || []).map(b => sc.screen(b[0], b[1], b[2]).map(Math.round));
+  const movers = bakeMovers(outDir);
   const manifest = { version: 1, S: M.S, T: M.T, W: sc.W, H: sc.H, OX: sc.OX, OY: sc.OY, SW: sc.SW, SH: sc.SH, chunk: CS, keys: KEYS, suns: SUNS.map(h => Math.round(M.lightAt(h).el)),
-    water: Array.from(water), water_lit: Lw, sun_z: SUNS.map(h => Math.round(M.lightAt(h).S[2] * 255)), places: places, beacons: beacons, districts: { cell: DC, size: [DW, DH] }, lod0: lists.l0, lod1: lists.l1, lod2: lists.l2, normals: NORMALS, LK: M.LK };
+    water: Array.from(water), water_lit: Lw, sun_z: SUNS.map(h => Math.round(M.lightAt(h).S[2] * 255)), places: places, beacons: beacons, movers: movers, districts: { cell: DC, size: [DW, DH] }, lod0: lists.l0, lod1: lists.l1, lod2: lists.l2, normals: NORMALS, LK: M.LK };
   fs.writeFileSync(path.join(outDir, 'iso.json'), JSON.stringify(manifest));
   const stale = removeStale(outDir); if (stale) console.log(`removed ${stale} pictures from an earlier bake`);
   console.log(`baked ${lists.l0.length} chunks, ${lists.l1.length} half, ${lists.l2.length} quarter in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   if (sc.warnings) console.log('warnings:', sc.warnings.join('; '));
 }
+// ---- things that move: cars, vans and boats, drawn by the game over the chunks ----
+// One sprite per kind, colour and heading (E, W, S, N on the map), cell by cell in one picture.
+// Each pixel holds its colour and, in alpha, (face << 6) | (1 + height code), where face is
+// 0 top, 1 facing +X, 2 facing +Y, 3 a light, and the height code is (Z + 2) * 2 as in the
+// chunks, so the game can hide them behind whatever stands nearer and light them the same way.
+const MOVER_CELL = [24, 20], MOVER_ANCHOR = [12, 13];
+const CAR_COLS = ['#c94d4d', '#e8e1d2', '#4d78c9', '#3f9c7a', '#f2c14e', '#2f2c3a', '#ff8fb3', '#5fc2c9'], VAN_COLS = ['#f2f0ea', '#e8574a'];
+const HEADINGS = [['E', 'X', 1], ['W', 'X', -1], ['S', 'Y', 1], ['N', 'Y', -1]];
+function boatParts(X, Y, axis, dir, yacht) {
+  const L = yacht ? 20 : 14, Wd = yacht ? 7 : 6, along = axis === 'X', out = [];
+  const box = (a0, a1, b0, b1, z0, z1, mat) => out.push(along ? M.boxP(X + a0, Y + b0, z0, X + a1, Y + b1, z1, mat) : M.boxP(X + b0, Y + a0, z0, X + b1, Y + a1, z1, mat));
+  const hull = (o, fc, u, v) => { M.setA(o, fc && fc.f === 'T' ? M.C('#d9d2c4') : M.C(yacht ? '#f6f3ec' : '#f2f0ea')); if (fc && fc.f !== 'T' && Math.floor(v) === 0) M.setA(o, M.C(yacht ? '#1d3f6e' : '#2b4a7a')); };
+  box(-L / 2, L / 2, -Wd / 2, Wd / 2, -M.WD, 0.5, hull);
+  const c0 = dir > 0 ? -L / 2 + 2 : 0, c1 = dir > 0 ? 0 : L / 2 - 2;
+  box(c0, c1, -Wd / 2 + 1, Wd / 2 - 1, 0.5, yacht ? 3 : 2.5, M.cabinMat(M.C('#f6f1e6')));
+  if (yacht) box(c0 + 2 * dir, c1 - 1 * dir, -Wd / 2 + 2, Wd / 2 - 2, 3, 5, M.cabinMat(M.C('#f6f1e6')));
+  const lt = dir > 0 ? -L / 2 : L / 2 - 1;
+  box(lt, lt + 1, -0.5, 0.5, 0.5, 1.5, M.flat(M.C('#f6f1e6'), 6, M.C('#ffeccc'), 0));
+  return out;
+}
+function bakeMovers(outDir) {
+  const sc = new M.Scene(4, 4, 'movers'), X = 32, Y = 32, sprites = [];
+  for (const [h, axis, dir] of HEADINGS) {
+    CAR_COLS.forEach((c, i) => sprites.push([`car${i}_${h}`, M.carParts(X, Y, axis, dir, M.C(c))]));
+    VAN_COLS.forEach((c, i) => sprites.push([`van${i}_${h}`, M.carParts(X, Y, axis, dir, M.C(c), { van: true })]));
+    sprites.push([`boat_${h}`, boatParts(X, Y, axis, dir, false)]);
+    sprites.push([`yacht_${h}`, boatParts(X, Y, axis, dir, true)]);
+  }
+  const cols = 8, rows = Math.ceil(sprites.length / cols), [cw, ch] = MOVER_CELL, W = cols * cw, H = rows * ch, png = Buffer.alloc(W * H * 4), names = {};
+  const ax = X - Y + sc.OX, ay = (X + Y) / 2 + sc.OY;
+  sprites.forEach(([name, parts], k) => {
+    const vx = ax - MOVER_ANCHOR[0], vy = ay - MOVER_ANCHOR[1], R = new M.Raster(sc, vx, vy, cw, ch);
+    for (const p of parts) R.part(p);
+    const ox = (k % cols) * cw, oy = Math.floor(k / cols) * ch;
+    for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+      const i = y * cw + x; if (R.s[i] < -1e8) continue;
+      const light = R.ek[i] === 6, face = light ? 3 : R.nz[i] > 0.5 ? 0 : R.nx[i] > 0.5 ? 1 : R.ny[i] > 0.5 ? 2 : 0;
+      const zc = Math.max(1, Math.min(63, 1 + Math.round((R.wz[i] + 2) * 2))), o = ((oy + y) * W + ox + x) * 4;
+      for (let k = 0; k < 3; k++) png[o + k] = Math.max(0, Math.min(255, Math.round(light ? R.emi[i * 3 + k] : R.alb[i * 3 + k])));
+      png[o + 3] = (face << 6) | zc;
+    }
+    names[name] = [ox, oy];
+  });
+  savePicture(path.join(outDir, 'movers.png'), W, H, 4, png);
+  return { cell: MOVER_CELL, anchor: MOVER_ANCHOR, sprites: names, cars: CAR_COLS.length, vans: VAN_COLS.length };
+}
+
 // Height of the shadow over each world cell for one sun: a running maximum swept along
 // the sun's direction, so every pixel needs one lookup instead of a ray march.
 function shadowHeights(sc, S) {

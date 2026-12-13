@@ -186,6 +186,17 @@ func check_map() -> void:
 				root.push_input(event, true)
 			check(tapped == id, "tapping %s at %s opened %s" % [id, zoom, tapped])
 	check(board.view._tex[0].size() <= IsoCityView.KEEP[0], "close-up chunks stay within their budget")
+	# Cars and boats are drawn from 1/2x in, into a picture that follows the view.
+	check(board.view.traffic.lanes.size() > 40 and board.view.traffic.boats.size() >= 4, "the roads have traffic and the bay has boats")
+	board.camera.zoom_level = 1.0
+	board.view._process(0.0)
+	check(board.view._dyn_vp.render_target_update_mode == SubViewport.UPDATE_ALWAYS
+		and board.view._near_mat.get_shader_parameter("dyn_on")
+		and Vector2(board.view._dyn_vp.size) >= board.camera.view_size, "cars and boats are drawn close up")
+	board.camera.zoom_level = 0.25
+	board.view._process(0.0)
+	check(board.view._dyn_vp.render_target_update_mode == SubViewport.UPDATE_DISABLED
+		and not board.view._near_mat.get_shader_parameter("dyn_on"), "and not at the overview")
 	# Neighbourhoods above the player's level are veiled; the first ones are not.
 	board.show_state(states, {}, "", 1)
 	var locked: int = board.view._near_mat.get_shader_parameter("locked")

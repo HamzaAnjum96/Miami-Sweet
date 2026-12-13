@@ -42,9 +42,16 @@ func params(hour: float) -> Dictionary:
 	var l := at(hour)
 	return {
 		"amb": _rgb(l.amb), "amb_i": l.ambI, "sun_c": _rgb(l.sun), "sun_i": l.sunI, "sun_w": sun_weights(l.el),
+		"sun_dir": sun_direction(l.el),
 		"moon": l.moon, "lamp": l.lamp, "neon": l.neon, "win": l.win, "win_i": l.winI, "shop": l.shop,
 		"clouds": clampf((float(l.sunI) - 0.5) * 4.0, 0.0, 1.0),
 	}
+
+
+## Towards the sun, as the baker places it (from the south-east, at least 2 degrees up).
+static func sun_direction(el: float) -> Vector3:
+	var e := deg_to_rad(maxf(2.0, el))
+	return Vector3(0.88 * cos(e), 0.47 * cos(e), sin(e)).normalized()
 
 
 ## How much of each baked sun height (day, golden hour, dusk) applies at a
