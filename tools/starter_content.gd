@@ -349,6 +349,8 @@ func _item(id: String, title: String, plural: String, icon: String, stack: int) 
 	item.title = title
 	item.plural = plural
 	item.icon = icon
+	item.sprite = load("res://assets/pixel/products/%s.png" % id)
+	item.small_sprite = load("res://assets/pixel/products/%s_small.png" % id)
 	item.stack = stack
 	_save(item, ITEMS.path_join(id + ".tres"))
 

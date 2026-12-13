@@ -462,6 +462,7 @@ func _run() -> void:
 	ui.state.rep = 3600
 	ui.state.cash = 25000
 	ui.state.flags["met_marco"] = true
+	ui.state.stock["taffy"] = 3
 	ui.refresh()
 	for large in [false, true]:
 		ui.set_setting("large_text", large)

@@ -245,12 +245,27 @@ static func outlined(l: Label) -> Label:
 
 ## A small pixel icon at a whole-number scale, centred in a square.
 static func icon(key: String, extent: int, tint: Color = PAPER, scale := 0) -> Control:
-	var tex: Texture2D = ICONS[key]
-	var times := scale if scale > 0 else maxi(1, floori(extent / tex.get_size().x))
-	var pic := Painted.new(func(ci: Control) -> void:
+	return _texture_icon(ICONS[key], extent, tint, scale)
+
+
+static func product_texture(item: String, extent: float) -> Texture2D:
+	var def: ItemDef = Inventory.shared().items.get(item)
+	if def:
+		for tex: Texture2D in [def.sprite, def.small_sprite]:
+			if tex and maxf(tex.get_width(), tex.get_height()) <= extent:
+				return tex
+	return ICONS.get(def.icon if def else "bag", ICONS["bag"])
+
+
+static func product_icon(item: String, extent: int) -> Control:
+	return _texture_icon(product_texture(item, extent), extent, Color.WHITE, 0)
+
+
+static func _texture_icon(tex: Texture2D, extent: int, tint: Color, scale: int) -> Control:
+	var times := scale if scale > 0 else maxi(1, floori(extent / maxf(tex.get_width(), tex.get_height())))
+	return Painted.new(func(ci: Control) -> void:
 		var drawn := tex.get_size() * times
 		ci.draw_texture_rect(tex, Rect2(((ci.size - drawn) * 0.5).floor(), drawn), false, tint), Vector2(extent, extent))
-	return pic
 
 
 static func emblem(key: String, extent: int, tint: Color) -> Control:

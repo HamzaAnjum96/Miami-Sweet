@@ -11,7 +11,6 @@ const TUTORIAL := ["tut_meet", "tut_pickup", "tut_sale"]
 const KINDS := {"MEETING": "MEET", "PICKUP": "PICKUP", "SALE": "SALE", "DROP": "DROP", "STEAL": "STEAL",
 	"ATTACK": "STREET", "DEN": "DEN", "BUY": "BUY"}
 const STARTER_STOPS: Array[String] = ["tide_pier", "palm_arcade", "night_window"]
-const BAGGIE := preload("res://assets/pixel/map_ui/baggie.png")
 const DRAWER := Color("#21182f")
 const TRIM := Color("#aa82d6")
 const QUIET_TRIM := Color("#695285")
@@ -688,10 +687,10 @@ func _option_card(copy: Job, option: JobOption, terms: Dictionary, why: String, 
 	deal_line.add_theme_constant_override("h_separation", 12)
 	deal_line.add_theme_constant_override("v_separation", 0)
 	var timer_icon := "car" if StreetStyle.ICONS.has(copy.vehicle) else "clock"
-	for part in [["bag", need, StreetStyle.VIOLET], [timer_icon, takes, StreetStyle.GOLD]]:
+	for part in [["bag", need, StreetStyle.VIOLET, terms.cost], [timer_icon, takes, StreetStyle.GOLD, {}]]:
 		var group := StreetStyle.row(4)
 		group.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var glyph := StreetStyle.icon(part[0], 12, part[2], 1)
+		var glyph := _bundle_icon(part[3], part[0], part[2])
 		glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		group.add_child(glyph)
 		group.add_child(StreetStyle.label(part[1], 13, StreetStyle.PAPER, StreetStyle.BODY_MEDIUM))
@@ -861,10 +860,11 @@ func _offer_summary(job: Job, deal: Dictionary, width: float) -> Button:
 	if paid.is_empty() or received.is_empty() or deal.cost.get("items", {}).size() > 1:
 		return null
 	var takes := Ledger.duration(int(deal.seconds)) if int(deal.seconds) > 0 else "Now"
-	var line := StreetStyle.row(9)
+	const GAP := 9
+	const PAD := 8
+	const TERM_GAP := 6
+	var line := StreetStyle.row(GAP)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_child(_pixel_picture(BAGGIE, 25) if deal.cost.get("items", {}).has("baggie") else
-		StreetStyle.icon("pickup" if job is PickupJob else "sale", 24, StreetStyle.VIOLET, 2))
 	var words := StreetStyle.column(3)
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -873,29 +873,41 @@ func _offer_summary(job: Job, deal: Dictionary, width: float) -> Button:
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	words.add_child(title)
 	line.add_child(words)
-	var terms := StreetStyle.row(6)
+	var terms := StreetStyle.row(TERM_GAP)
 	terms.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var face := StreetStyle.face(StreetStyle.BODY_MEDIUM, 13)
+	var font: Font = face[0]
+	var terms_width := 0.0
 	for term in [[paid, StreetStyle.MUTED], ["·", StreetStyle.DIM], [received, StreetStyle.MINT],
 			["·", StreetStyle.DIM], [takes, StreetStyle.MUTED]]:
 		var label := StreetStyle.label(term[0], 13, term[1], StreetStyle.BODY_MEDIUM)
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		terms.add_child(label)
+		terms_width += ceilf(font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, face[1]).x)
 	words.add_child(terms)
-	if line.get_combined_minimum_size().x + 38.0 > width:
-		line.free()
-		return null
 	var caret := Painted.new(func(ci: Control) -> void:
 		var y := floorf(ci.size.y * 0.5)
 		var direction := -1 if _offer_details else 1
 		for k in 3:
 			ci.draw_rect(Rect2(1 + k, y + k * direction - 1, 7 - k * 2, 1), StreetStyle.VIOLET), Vector2(9, 9))
 	line.add_child(caret)
+	var gutter := sheet_scroll.get_v_scroll_bar().get_combined_minimum_size().x
+	terms_width += (terms.get_child_count() - 1) * TERM_GAP
+	var art_room := width - gutter - PAD * 2 - GAP * 2 - caret.custom_minimum_size.x - terms_width
+	if art_room < 16.0:
+		line.free()
+		return null
+	var pickup := job is PickupJob
+	var art := _bundle_icon(deal.reward if pickup else deal.cost, "pickup" if pickup else "sale",
+		StreetStyle.VIOLET, 32 if art_room >= 32.0 else 16)
+	line.add_child(art)
+	line.move_child(art, 0)
 	var key := Button.new()
 	StreetStyle.style_row(key, DRAWER.lightened(0.025))
 	key.custom_minimum_size.y = 54
 	key.accessibility_name = "%s. Pay %s, get %s, takes %s. %s details." % [job.title, paid, received, takes,
 		"Hide" if _offer_details else "Show"]
-	StreetStyle.button_content(key, line, 8, 3, 8, 3)
+	StreetStyle.button_content(key, line, PAD, 3, PAD, 3)
 	key.pressed.connect(_toggle_offer_details)
 	return key
 
@@ -909,6 +921,16 @@ func _toggle_offer_details() -> void:
 			sheet_scroll.ensure_control_visible.call_deferred(quote)
 	else:
 		sheet_scroll.set_deferred("scroll_vertical", 0)
+
+
+## A single stock type gets its own art. Mixed bundles keep their category glyph.
+func _bundle_icon(bundle: Dictionary, fallback: String, tint: Color, extent := 16) -> Control:
+	var items: Dictionary = bundle.get("items", {})
+	if items.size() == 1 and int(bundle.get("cash", 0)) == 0 and not bundle.has("asset"):
+		var item: String = items.keys()[0]
+		if int(items[item]) != 0:
+			return StreetStyle.product_icon(item, extent)
+	return StreetStyle.icon(fallback, extent, tint)
 
 
 ## You pay / You get / Takes, always in that order.
@@ -940,9 +962,9 @@ func _facts(deal: Dictionary, width: float) -> Control:
 			takes_note = "usually " + Ledger.duration(int(usual.seconds))
 	var pay_icon := "banknote" if deal.cost.has("cash") else "bag"
 	var get_icon := "banknote" if deal.reward.has("cash") else ("house" if deal.reward.has("asset") else "pickup")
-	for fact in [["PAY", pay_icon, pay if not pay.is_empty() else "Nothing", "", StreetStyle.VIOLET, StreetStyle.PAPER],
-			["GET", get_icon, got if not got.is_empty() else "—", got_note, StreetStyle.MINT, StreetStyle.MINT],
-			["TIME", "clock", takes, takes_note, StreetStyle.GOLD, StreetStyle.PAPER]]:
+	for fact in [["PAY", pay_icon, pay if not pay.is_empty() else "Nothing", "", StreetStyle.VIOLET, StreetStyle.PAPER, deal.cost],
+			["GET", get_icon, got if not got.is_empty() else "—", got_note, StreetStyle.MINT, StreetStyle.MINT, deal.reward],
+			["TIME", "clock", takes, takes_note, StreetStyle.GOLD, StreetStyle.PAPER, {}]]:
 		if facts.get_child_count() > 0:
 			var divider := ColorRect.new()
 			divider.color = StreetStyle.LINE
@@ -951,7 +973,7 @@ func _facts(deal: Dictionary, width: float) -> Control:
 			facts.add_child(divider)
 		var cell: BoxContainer = StreetStyle.row(8) if stacked else StreetStyle.column(2)
 		var label_row := StreetStyle.row(4)
-		label_row.add_child(StreetStyle.icon(fact[1], 12, fact[4], 1))
+		label_row.add_child(_bundle_icon(fact[6], fact[1], fact[4]))
 		label_row.add_child(StreetStyle.kicker(fact[0], StreetStyle.MUTED))
 		if stacked:
 			label_row.custom_minimum_size.x = 52

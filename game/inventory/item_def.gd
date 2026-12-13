@@ -6,7 +6,10 @@ extends Resource
 @export var id := ""
 @export var title := ""
 @export var plural := ""
-## Icon key in skin.gd's ICONS.
+## Fallback glyph for items without a sprite.
 @export var icon := "bag"
+@export var sprite: Texture2D
+## Separately drawn for quote rows and other small spaces.
+@export var small_sprite: Texture2D
 ## How many share one block. Perks and dens can raise it.
 @export var stack := 1
