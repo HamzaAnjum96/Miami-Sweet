@@ -389,9 +389,9 @@ func _process(_delta: float) -> void:
 	state.clock = t
 	_status_time.text = _clock_text(t)
 	_update_map_light(t)
-	# Debug builds on Android log the frame rate while Maps is open, for the emulator run.
-	if OS.is_debug_build() and OS.get_name() == "Android" and current == "maps" and t % 5 == 0:
-		print("map fps %d" % Engine.get_frames_per_second())
+	# Debug builds on Android log the frame rate and the open screen, for the emulator run.
+	if OS.is_debug_build() and OS.get_name() == "Android" and t % 5 == 0:
+		print("fps %s %d" % [current, Engine.get_frames_per_second()])
 	var newly_ready := false
 	var just_finished := false
 	for deal in state.contracts:
