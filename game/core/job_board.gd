@@ -33,6 +33,9 @@ static func at(place: String, state: GameState, catalog: Dictionary, now: int) -
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if a.status != b.status:
 			return a.status < b.status
+		# A choice between offers leads, so the pin opens the comparison.
+		if a.job.choosable() != b.job.choosable():
+			return a.job.choosable()
 		# Keep starter offers easy to find among equally available jobs.
 		return a.job.id.begins_with("tut_") and not b.job.id.begins_with("tut_"))
 	return rows

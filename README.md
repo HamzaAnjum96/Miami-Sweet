@@ -94,7 +94,7 @@ godot --headless --script res://tests/mission_loop.gd
 godot --headless --script res://tests/live_ops.gd
 ```
 
-Seven concurrent targets open from levels 1 through 10. They track stock, sales and production across the city. The mission suite checks open trading from a new save, simultaneous target progress, bonuses, migration and opening an offer at a moved pin. It plays both Hotel Round choices with stale offers, double taps, failed saves, restarts, a moved pin and saves from before the choice existed. [Mission targets](docs/mission-targets.md) · [Offer placement](docs/mission-placement.md)
+Seven concurrent targets open from levels 1 through 10. They track stock, sales and production across the city. The mission suite checks open trading from a new save, simultaneous target progress, bonuses, migration and opening an offer at a moved pin. It plays both Hotel Round choices with stale offers, double taps, failed saves, restarts, a moved pin and saves from before the choice existed, and compares the two offer cards on a 320 × 568 phone. [Mission targets](docs/mission-targets.md) · [Offer placement](docs/mission-placement.md)
 
 The Hotel Round offers the first delivery choice. Inventory-based setup and decisions during a running job come next. [Interaction plan](docs/mission-interactions.md)
 

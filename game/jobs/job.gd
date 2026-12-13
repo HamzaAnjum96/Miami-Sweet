@@ -110,6 +110,16 @@ func lock(state: GameState) -> Dictionary:
 
 ## Can it start right now? "" means go.
 func blocked_reason(state: GameState) -> String:
+	if choosable():
+		# A choice is open if any option can start. Otherwise the first says what it needs.
+		var first := ""
+		for option in options:
+			var why := variant(option.id).blocked_reason(state)
+			if why.is_empty():
+				return ""
+			if first.is_empty():
+				first = why
+		return first
 	if once and state.contracts.any(func(deal: Dictionary) -> bool: return deal.job == id):
 		return "This job is already running"
 	var site := work_site(state)

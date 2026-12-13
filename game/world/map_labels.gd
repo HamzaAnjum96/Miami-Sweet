@@ -69,6 +69,9 @@ func _draw() -> void:
 		_taken.append(r.grow(3.0))
 	var z := camera.zoom_level * 2.0
 	var view := Rect2(Vector2(4, 4), camera.view_size - Vector2(8, 8 + inset_bottom))
+	# Before layout, or under a sheet taller than the map, there's no room for names.
+	if view.size.x <= 0.0 or view.size.y <= 0.0:
+		return
 	var low := z < 0.75
 	# Neighbourhoods that matter now, then the water, then the rest.
 	for pass_related in [true, false]:

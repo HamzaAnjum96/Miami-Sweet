@@ -23,6 +23,8 @@ const QUIET_TRIM := Color("#695285")
 const KEY_EDGE := Color("#ffcfb5")
 ## The sheet never covers more than this share of the map.
 const SHEET_SHARE := 0.5
+## A choice between offers may cover a little more, so both cards show at once.
+const CHOICE_SHARE := 0.66
 const OFFER_SHARE := 0.36
 const SHEET_INSET := 6.0
 const SHEET_BOTTOM := 6.0
@@ -55,6 +57,12 @@ var _ticket_uid := ""
 var _expanded_ticket_uid := ""
 var _offer_details := false
 var _place_status: Dictionary = {}
+## Job id -> the option the player last tapped on its cards.
+var _choices := {}
+## Where a link from the sheet came from, so Back can return to it.
+var _trail: Array[Dictionary] = []
+var _last_start := {}
+var _choice_open := false
 ## Folded down to its title and button, to give the map more room.
 var collapsed := false
 var _stage := Control.new()
@@ -144,6 +152,12 @@ func build() -> void:
 		func() -> void: _locate(), "Show the next stop")
 	locate.anchor_left = 1.0
 	locate.anchor_right = 1.0
+	# A deep link builds the sheet while the app is still hidden behind the
+	# screen transition, before its controls have widths. Fit it again once
+	# it shows and has been laid out.
+	visibility_changed.connect(func() -> void:
+		if is_visible_in_tree() and not selected.is_empty():
+			_fit_when_laid_out())
 	# Sizes are only known once the app has been laid out on screen.
 	_stage.resized.connect(func() -> void:
 		if not selected.is_empty() or is_visible_in_tree():
@@ -152,6 +166,12 @@ func build() -> void:
 			# A deep link can arrive before the hidden board has a size.
 			# Wait for its camera and the sheet to finish the new layout.
 			call_deferred("_focus_after_resize"))
+
+
+func _fit_when_laid_out() -> void:
+	await get_tree().process_frame
+	if is_visible_in_tree():
+		_fit_sheet()
 
 
 func _focus_after_resize() -> void:
@@ -183,6 +203,7 @@ func _floating_button(id: String, at: Vector2, glyph: Callable, action: Callable
 
 
 func opened(payload: Dictionary) -> void:
+	_trail.clear()
 	var place: String = payload.get("place", "")
 	var job: String = payload.get("job", "")
 	if place.is_empty() and selected.is_empty():
@@ -201,11 +222,30 @@ func reset() -> void:
 	_ticket_uid = ""
 	_expanded_ticket_uid = ""
 	_offer_details = false
+	_choices.clear()
+	_trail.clear()
+	_last_start = {}
+
+
+## Back returns to the offer a supplier or vehicle link was followed from,
+## until the player picks a place by hand.
+func handle_back() -> bool:
+	if _trail.is_empty():
+		return false
+	var last: Dictionary = _trail.pop_back()
+	_show_place(last.place, last.job)
+	return true
 
 
 ## Selects a place: the map glides so its pin sits in the open part of the
 ## map, and the sheet shows its jobs.
 func select(id: String, job := "", instant := false) -> void:
+	# Choosing a place by hand starts a new path for Back.
+	_trail.clear()
+	_show_place(id, job, instant)
+
+
+func _show_place(id: String, job := "", instant := false) -> void:
 	selected = id
 	focus_job = job
 	notice = ""
@@ -286,6 +326,7 @@ func _build_sheet(now: int) -> void:
 	StreetStyle.clear(action_box)
 	StreetStyle.clear(_ticket_title)
 	_ticket_uid = ""
+	_choice_open = false
 	clock_labels.clear()
 	_running_button = null
 	_progress.clear()
@@ -324,6 +365,14 @@ func _build_sheet(now: int) -> void:
 		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		caption.add_child(title)
 		caption.add_child(StreetStyle.kicker("Ready · Details", StreetStyle.MINT))
+	if _shows_choice(row):
+		_choice(row, place, width)
+		for k in rows.size():
+			if k != lead:
+				_compact(rows[k])
+		if not phone.store.error.is_empty():
+			sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(phone.store.error, 12, StreetStyle.GOLD), width))
+		return
 	var deal: Dictionary = row.get("contract", {})
 	if deal.is_empty() and int(row.status) != JobBoard.Status.LOCKED:
 		deal = row.job.quote(phone.state)
@@ -347,6 +396,177 @@ func _build_sheet(now: int) -> void:
 	_actions(row, now, deal)
 	if not phone.store.error.is_empty():
 		sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(phone.store.error, 12, StreetStyle.GOLD), width))
+
+
+# ------------------------------------------------------------------ choices
+
+## A job that offers options shows them as stacked cards until one runs.
+## A missing car still shows them once the level is reached, so the player
+## can compare before buying one.
+func _shows_choice(row: Dictionary) -> bool:
+	var job: Job = row.job
+	if not job.choosable():
+		return false
+	var status := int(row.status)
+	return status in [JobBoard.Status.AVAILABLE, JobBoard.Status.BLOCKED] \
+		or (status == JobBoard.Status.LOCKED and phone.state.level() >= job.min_level)
+
+
+## The option selected on a job's cards: the player's last tap, else the
+## first that can start, else the first.
+func _picked(job: Job) -> String:
+	var tapped: String = _choices.get(job.id, "")
+	if job.find_option(tapped):
+		return tapped
+	for option in job.options:
+		if job.variant(option.id).blocked_reason(phone.state).is_empty():
+			return option.id
+	return job.options[0].id
+
+
+## The job whose terms follow this job's choice, e.g. the refill after a delivery.
+func _follower(job: Job) -> Job:
+	for other: Job in phone.catalog.values():
+		if other.follows == job.id:
+			return other
+	return null
+
+
+## Stacked cards, one per option: what it needs and what you hold, the
+## payout, the time and the regular order it leads to. Tapping a card selects
+## it. The action at the bottom starts the selected option on the terms shown.
+func _choice(row: Dictionary, place: PlaceDef, width: float) -> void:
+	var job: Job = row.job
+	var state: GameState = phone.state
+	var locked := str(row.reason) if int(row.status) == JobBoard.Status.LOCKED else ""
+	var picked := _picked(job)
+	_choice_open = true
+	# The pin and the place shortcuts below name the place, so the offers get the room.
+	sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(job.title, 20, StreetStyle.PAPER, StreetStyle.DISPLAY), width))
+	var follower := _follower(job)
+	var chosen: Job = null
+	var chosen_option: JobOption = null
+	var chosen_terms := {}
+	var chosen_why := ""
+	for option in job.options:
+		var copy := job.variant(option.id)
+		var terms := copy.quote(state)
+		var why := locked if not locked.is_empty() else copy.blocked_reason(state)
+		var next: Dictionary = follower.variant(option.id).quote(state) if follower and follower.find_option(option.id) else {}
+		sheet_content.add_child(_option_card(copy, option, terms, why, option.id == picked, next, width))
+		if option.id == picked:
+			chosen = copy
+			chosen_option = option
+			chosen_terms = terms
+			chosen_why = why
+	if chosen_terms.has("events"):
+		sheet_content.add_child(_event_chip(chosen_terms))
+	if not chosen.blurb.is_empty():
+		var brief := StreetStyle.wrap(StreetStyle.label(chosen.blurb, 13, StreetStyle.MUTED), width)
+		brief.name = "JobBrief"
+		sheet_content.add_child(brief)
+	# The offers come first. The place shortcuts follow them.
+	sheet_content.add_child(_place_rail(place, width))
+	if chosen_why.is_empty():
+		var verb := job.verb if not job.verb.is_empty() else job.action()
+		_primary("%s · %s" % [verb, chosen_option.label], StreetStyle.CORAL,
+			func() -> void: _start(job.id, chosen_terms))
+		return
+	var route := _route(chosen, chosen_why)
+	if not route.is_empty():
+		route_button = _button(route.label, StreetStyle.SURFACE, StreetStyle.PAPER)
+		route_button.name = "Route"
+		var link: String = route.link
+		route_button.pressed.connect(func() -> void: _follow(link))
+	else:
+		var b := _button(_why(chosen_why), StreetStyle.SURFACE, StreetStyle.MUTED)
+		b.disabled = true
+
+
+func _option_card(copy: Job, option: JobOption, terms: Dictionary, why: String, chosen: bool,
+		next: Dictionary, width: float) -> Control:
+	var state: GameState = phone.state
+	var card := PanelContainer.new()
+	card.name = "JobQuote" if chosen else "Option_" + option.id
+	card.set_meta("option", option.id)
+	card.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.INK if chosen else DRAWER.lightened(0.04), 10,
+		StreetStyle.CORAL if chosen else QUIET_TRIM, 2, 3, StreetStyle.INK))
+	var inner := width - 22.0
+	var column := StreetStyle.column(1)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Name, state and payout on one line.
+	var top := StreetStyle.row(6)
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(StreetStyle.label(option.label, 17, StreetStyle.PAPER, StreetStyle.DISPLAY))
+	var mark_text := "Selected" if chosen else ("Ready" if why.is_empty() else _short(why))
+	var mark := StreetStyle.kicker(mark_text, StreetStyle.CORAL if chosen or not why.is_empty() else StreetStyle.MINT)
+	mark.name = "Mark"
+	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mark.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(mark)
+	var pay := Ledger.describe(terms.reward, "")
+	var cash := StreetStyle.label(pay, 17, StreetStyle.MINT, StreetStyle.DISPLAY)
+	cash.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	top.add_child(cash)
+	column.add_child(top)
+	# What it takes: the goods, and how long the car is out.
+	var need := Ledger.describe(terms.cost, "", ", ")
+	var duration := Ledger.duration(int(terms.seconds))
+	var takes := duration + (" by " + copy.vehicle if not copy.vehicle.is_empty() else "")
+	var deal_line := HFlowContainer.new()
+	deal_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	deal_line.add_theme_constant_override("h_separation", 12)
+	deal_line.add_theme_constant_override("v_separation", 0)
+	var timer_icon := "car" if StreetStyle.ICONS.has(copy.vehicle) else "clock"
+	for part in [["bag", need, StreetStyle.VIOLET], [timer_icon, takes, StreetStyle.GOLD]]:
+		var group := StreetStyle.row(4)
+		group.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var glyph := StreetStyle.icon(part[0], 12, part[2], 1)
+		glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		group.add_child(glyph)
+		group.add_child(StreetStyle.label(part[1], 13, StreetStyle.PAPER, StreetStyle.BODY_MEDIUM))
+		deal_line.add_child(group)
+	column.add_child(deal_line)
+	var held := PackedStringArray()
+	for item: String in terms.cost.get("items", {}):
+		held.append(Ledger.label(item, state.count(item)))
+	var have := "You have " + ", ".join(held)
+	column.add_child(StreetStyle.wrap(StreetStyle.label(have, 12, StreetStyle.MUTED), inner))
+	var regular := ""
+	if not next.is_empty():
+		regular = "Refill: %s for %s" % [Ledger.describe(next.cost, "", ", "), Ledger.describe(next.reward, "")]
+		column.add_child(StreetStyle.wrap(StreetStyle.label(regular, 12, StreetStyle.MUTED), inner))
+	if chosen and not why.is_empty():
+		var missing := StreetStyle.wrap(StreetStyle.label(_why(why), 12, StreetStyle.CORAL, StreetStyle.BODY_MEDIUM), inner)
+		missing.name = "Missing"
+		column.add_child(missing)
+	var pad := StreetStyle.margin(column, 9, 2, 9, 5)
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(pad)
+	var hit := Button.new()
+	hit.name = "Pick"
+	hit.flat = true
+	hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for look in ["normal", "hover", "pressed", "disabled"]:
+		hit.add_theme_stylebox_override(look, StyleBoxEmpty.new())
+	var focus := StreetStyle.box(Color.TRANSPARENT, 10, StreetStyle.PAPER, 1)
+	focus.draw_center = false
+	hit.add_theme_stylebox_override("focus", focus)
+	hit.accessibility_name = "%s%s. Hand over %s for %s, %s. %s.%s%s" % ["Selected: " if chosen else "", option.label, need,
+		pay, takes, have, (" Then the regular order: " + regular.trim_prefix("Refill: ") + ".") if not regular.is_empty() else "",
+		(" " + why + ".") if not why.is_empty() else ""]
+	var job_id := copy.id
+	hit.pressed.connect(func() -> void:
+		if chosen:
+			return
+		_choices[job_id] = option.id
+		phone.buzz(6)
+		refresh(phone.now())
+		var shown := sheet_content.get_node_or_null("JobQuote")
+		if shown:
+			sheet_scroll.ensure_control_visible.call_deferred(shown))
+	card.add_child(hit)
+	return card
 
 
 ## Stable shortcuts for the three first stops. Elsewhere use the nearest places with offers.
@@ -678,7 +898,7 @@ func _actions(row: Dictionary, now: int, offer: Dictionary = {}) -> void:
 				route_button = _button(route.label, StreetStyle.SURFACE, StreetStyle.PAPER)
 				route_button.name = "Route"
 				var link: String = route.link
-				route_button.pressed.connect(func() -> void: phone.follow(link))
+				route_button.pressed.connect(func() -> void: _follow(link))
 			else:
 				var b := _button(_why(str(row.reason)), StreetStyle.SURFACE, StreetStyle.MUTED)
 				b.disabled = true
@@ -779,7 +999,7 @@ func fold(down: bool) -> void:
 func _fit_sheet() -> void:
 	if not is_instance_valid(sheet) or _stage.size.y <= 0.0:
 		return
-	var limit := _stage.size.y * SHEET_SHARE - SHEET_BOTTOM
+	var limit := _stage.size.y * (CHOICE_SHARE if _choice_open else SHEET_SHARE) - SHEET_BOTTOM
 	var wanted := sheet_content.get_combined_minimum_size().y
 	var ticket := not _ticket_uid.is_empty() and _ticket_uid != _expanded_ticket_uid
 	var details := not collapsed and not ticket
@@ -793,7 +1013,7 @@ func _fit_sheet() -> void:
 	# Everything but the scrolling part: handle, button, margins and gaps.
 	var fixed := sheet.get_combined_minimum_size().y + (6.0 if details else 0.0)
 	var quote := sheet_content.get_node_or_null("JobQuote")
-	if details and quote and _ticket_uid.is_empty() and not _offer_details:
+	if details and quote and _ticket_uid.is_empty() and not _offer_details and not _choice_open:
 		# Keep the whole quote in view on short phones. The rest of the offer
 		# and other jobs can scroll below it.
 		var core_height := fixed
@@ -897,14 +1117,22 @@ func _route(job: Job, reason: String) -> Dictionary:
 # ------------------------------------------------------------------ playing
 
 func _start(id: String, offer: Dictionary) -> void:
+	# A second tap that lands before the sheet rebuilds starts nothing more.
+	var tapped := Time.get_ticks_msec()
+	if _last_start.get("job", "") == id and tapped - int(_last_start.get("at", 0)) < 800:
+		return
+	if is_instance_valid(action_button):
+		action_button.disabled = true
 	var level_before: int = phone.state.level()
 	var suggested: int = phone.tutorial_step()
 	notice = ""
 	var why: String = phone.start_job(id, offer)
 	if not why.is_empty():
+		_last_start = {}
 		notice = why
 		refresh(phone.now())
 		return
+	_last_start = {"job": id, "at": tapped}
 	if suggested >= 0 and id == TUTORIAL[suggested]:
 		var step: int = phone.tutorial_step()
 		var next_job: String = TUTORIAL[step] if step >= 0 else "pier_pickup"
@@ -914,6 +1142,16 @@ func _start(id: String, offer: Dictionary) -> void:
 		refresh(phone.now())
 	if phone.state.level() > level_before:
 		notice = "Level %d! A perk point is waiting in Stash." % phone.state.level()
+
+
+## Follows a link from the sheet. Back from a place it opens in Maps returns here.
+func _follow(link: String) -> void:
+	var here := {"place": selected, "job": focus_job}
+	phone.follow(link)
+	if link.begins_with("maps:") and not here.place.is_empty():
+		_trail.append(here)
+		if _trail.size() > 8:
+			_trail.pop_front()
 
 
 func _collect(uid: String) -> void:

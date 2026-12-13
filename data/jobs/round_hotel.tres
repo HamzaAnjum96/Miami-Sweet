@@ -26,7 +26,7 @@ order_price = 112
 [resource]
 script = ExtResource("1")
 id = "round_hotel"
-title = "Make the hotel delivery"
+title = "Choose the hotel delivery"
 blurb = "The hotel takes one delivery from you: the welcome desk or the pool cart. The one you pick sets the regular order that follows."
 place = "hotel_mirage"
 min_level = 7
@@ -34,6 +34,7 @@ seconds = 135
 rep = 22
 once = true
 vehicle = "car"
+verb = "Deliver"
 order_price = 146
 contact = "nico"
 pitch = "{place} takes one delivery from us, and you pick where it lands. {options}. Whichever you choose becomes their regular order."

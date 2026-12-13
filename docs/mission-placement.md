@@ -51,7 +51,7 @@ The free sample box is a one-time pickup. Trade what is in Stash at any buyer th
 | --- | --- | --- |
 | [Take the two-stop order](../data/jobs/round_brief.tres) | `club_azul` | The same recognisable beach-club complex used by Across the Bay. Set this at its public-facing entrance so it contrasts with the delivery bay. |
 | [Deliver the club taffy](../data/jobs/round_club.tres) | `club_azul` | Service entrance at the same venue as the briefing. Use a short road approach on the beach side of a car crossing. |
-| [Make the hotel delivery](../data/jobs/round_hotel.tres) | `hotel_mirage` | A Mid-Beach or comparable large hotel on a distinct northern beach block, reached from the club by a drivable coastal route. One pin serves both receiving spots. The welcome desk is the public lobby under the entry canopy. The pool cart is at the service edge of the pool deck, down a side lane past the cabanas. |
+| [Choose the hotel delivery](../data/jobs/round_hotel.tres) | `hotel_mirage` | A Mid-Beach or comparable large hotel on a distinct northern beach block, reached from the club by a drivable coastal route. One pin serves both receiving spots. The welcome desk is the public lobby under the entry canopy. The pool cart is at the service edge of the pool deck, down a side lane past the cabanas. |
 | [Refill the welcome trays or restock the pool cart](../data/jobs/hotel_refill.tres) | `hotel_mirage` | The same pin. The recurring order uses the spot chosen for the first delivery. |
 
 ### Port Contract · Level 8
