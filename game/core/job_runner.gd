@@ -15,6 +15,8 @@ var store: Callable
 var dice := RandomNumberGenerator.new()
 var messenger := Messenger.shared()
 
+const OFFER_CHANGED := "Offer changed. Check the new terms and tap again."
+
 
 func _init(p_state: GameState, p_catalog: Dictionary, p_events: GameEvents, p_store: Callable,
 		p_targets: Array[MissionDef] = []) -> void:
@@ -35,19 +37,26 @@ func _init(p_state: GameState, p_catalog: Dictionary, p_events: GameEvents, p_st
 
 
 ## Starts a job. Returns "" on success or the reason it can't start.
-func start(job_id: String, now: int) -> String:
-	var job: Job = catalog.get(job_id)
-	if job == null:
+## A job with options runs on the one asked for, or its first. With the
+## offer the player saw, the start goes ahead only on those exact terms.
+func start(job_id: String, now: int, option := "", offer: Dictionary = {}) -> String:
+	var listed: Job = catalog.get(job_id)
+	if listed == null:
 		return "Unknown job"
 	state.clock = now
+	var job := listed.pick(state, option)
+	if job == null:
+		return OFFER_CHANGED if not offer.is_empty() else "That order isn't on offer"
 	var locked := job.lock(state)
 	if not locked.is_empty():
 		return locked.reason
+	var deal := job.quote(state)
+	if not offer.is_empty() and not Job.same_terms(offer, deal):
+		return OFFER_CHANGED
 	var why := job.blocked_reason(state)
 	if not why.is_empty():
 		return why
 	var before := state.to_dict()
-	var deal := job.quote(state)
 	deal["uid"] = state.take_uid()
 	deal["started"] = now
 	deal["due"] = now + int(deal.seconds)
@@ -76,7 +85,7 @@ func settle(uid: String, now: int) -> Dictionary:
 	var deal: Dictionary = state.contracts[index]
 	if now < int(deal.due):
 		return {}
-	var job: Job = catalog.get(deal.job)
+	var job := Job.of(catalog, deal)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(deal.seed)
 	# A job removed from the data since it started still pays what it promised.
@@ -90,6 +99,11 @@ func settle(uid: String, now: int) -> Dictionary:
 	if job:
 		if job.once:
 			state.flags["done:" + job.id] = true
+		if not job.option_id.is_empty() and job.follows.is_empty():
+			# The player's choice is story: later offers and texts follow it.
+			for option in job.options:
+				state.flags.erase(Job.choice_flag(job.id, option.id))
+			state.flags[Job.choice_flag(job.id, job.option_id)] = true
 		job.after_settle(state, deal, outcome)
 	state.receipt = Ledger.receipt(job, outcome) if job else Ledger.describe(outcome.gain)
 	var sold: Dictionary = {}

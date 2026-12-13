@@ -31,6 +31,20 @@ enum Slot { STREET, DEN, BACKGROUND }
 @export_multiline var pitch := ""
 ## Level design handoff for offers whose pins can be moved.
 @export_multiline var placement_notes := ""
+## Alternative terms for the same job, e.g. two receiving spots at one hotel.
+## The player picks one when starting. The first is the default, also for
+## contracts saved before the job had options, so the job's own terms
+## should match it.
+@export var options: Array[JobOption] = []
+## A job whose saved choice picks this job's option instead of the player,
+## e.g. a refill that follows the receiving spot of the first delivery.
+## Options are matched by id.
+@export var follows := ""
+
+## The option this copy runs on. Only copies made by variant() have one.
+var option_id := ""
+
+const TERMS := ["cost", "reward", "seconds", "odds"]
 
 
 ## Card kicker: "PICKUP", "SALE", "STEAL"...
@@ -122,6 +136,8 @@ func blocked_reason(state: GameState) -> String:
 func quote(state: GameState) -> Dictionary:
 	var deal := {"job": id, "place": place, "slot": slot, "seconds": seconds, "rep": rep,
 		"cost": cost(state), "reward": reward(state), "odds": odds(state)}
+	if not option_id.is_empty():
+		deal["option"] = option_id
 	var boost := EventCalendar.shared().boost(self, state)
 	if boost.is_empty():
 		return deal
@@ -134,3 +150,91 @@ func quote(state: GameState) -> Dictionary:
 	deal["events"] = boost.events
 	deal["usual"] = {"seconds": seconds, "cash": usual_cash}
 	return deal
+
+
+# ------------------------------------------------------------------ options
+
+## The story flag that records which option a job settled on.
+static func choice_flag(job_id: String, option: String) -> String:
+	return "option:%s:%s" % [job_id, option]
+
+
+## The copy of a catalog job that a contract runs on, or null if the job has
+## left the data.
+static func of(catalog: Dictionary, deal: Dictionary) -> Job:
+	var job: Job = catalog.get(deal.job)
+	return job.for_deal(deal) if job else null
+
+
+## True if an offer the player saw still has the live terms.
+static func same_terms(offer: Dictionary, deal: Dictionary) -> bool:
+	if str(offer.get("option", deal.get("option", ""))) != str(deal.get("option", "")):
+		return false
+	for field: String in TERMS:
+		if offer.get(field) != deal.get(field):
+			return false
+	return true
+
+
+## True for a job whose terms the player picks from its options.
+func choosable() -> bool:
+	return not options.is_empty() and follows.is_empty() and option_id.is_empty()
+
+
+func find_option(wanted: String) -> JobOption:
+	for option in options:
+		if option.id == wanted:
+			return option
+	return null
+
+
+## This job on one option's terms, or null if it has no such option.
+func variant(wanted: String) -> Job:
+	var option := find_option(wanted)
+	if option == null:
+		return null
+	var copy: Job = duplicate()
+	copy.option_id = option.id
+	copy.apply_option(option)
+	return copy
+
+
+## Copies an option's terms onto this job. Kinds with terms of their own add them.
+func apply_option(option: JobOption) -> void:
+	if not option.title.is_empty():
+		title = option.title
+	if not option.blurb.is_empty():
+		blurb = option.blurb
+	if option.seconds > 0:
+		seconds = option.seconds
+
+
+## The job as this save offers it. One that follows another job's choice
+## takes the matching option, or its first until that choice is made.
+func current(state: GameState) -> Job:
+	if follows.is_empty() or options.is_empty() or not option_id.is_empty():
+		return self
+	for option in options:
+		if state.flags.get(choice_flag(follows, option.id), false):
+			return variant(option.id)
+	return variant(options[0].id)
+
+
+## The copy that starts for a requested option ("" asks for the default), or
+## null if that option isn't on offer.
+func pick(state: GameState, wanted := "") -> Job:
+	if options.is_empty() or not option_id.is_empty():
+		return self if wanted.is_empty() or wanted == option_id else null
+	if not follows.is_empty():
+		var offered := current(state)
+		return offered if wanted.is_empty() or wanted == offered.option_id else null
+	return variant(options[0].id if wanted.is_empty() else wanted)
+
+
+## The copy a contract runs on. Contracts from before the job had options
+## ran on its first.
+func for_deal(deal: Dictionary) -> Job:
+	if options.is_empty() or not option_id.is_empty():
+		return self
+	var copy := variant(str(deal.get("option", options[0].id)))
+	return copy if copy else self

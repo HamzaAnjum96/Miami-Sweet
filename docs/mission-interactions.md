@@ -32,6 +32,8 @@ The initial hotel POI supports both receiving spots. The map pass can identify t
 | `game/core/game_state.gd` | Use an optional contract option ID and a saved story flag for the pool-cart outcome. Welcome desk is the default for completed Hotel Round saves and for outstanding contracts created before the option existed. Pending, unstarted Hotel Round jobs can offer both options. |
 | `game/messages/` and `game/phone/` | Reuse the current job link and phone job sheet for selection. Replace the ordinary hotel recommendation with the comparison prompt. Render one completion message with the selected refill. Missing items and gear link to the same supply and vehicle screens used by current jobs. |
 
+The jobs carry the choice as `JobOption` resources. `round_hotel` and `hotel_refill` each list `welcome_desk` and `pool_cart`. Collecting the delivery saves `option:round_hotel:<id>` beside `done:round_hotel`, and the refill `follows` that flag. Each reply is keyed to one of the flags.
+
 The selected option's live quote is authoritative at dispatch. If an event changes an amount or duration while open, refresh the card and require the player to confirm the new terms. An active order settles its saved terms and its option outcome even after the resource changes. A failed save restores stock, car and progress together.
 
 On a 320 × 568 phone, stack the two offers with readable quantities, time, and the refill consequence. Give the active choice a text label and keep its confirmation in reach. Pending selection can be reached from Messages or Maps after Back, app close, or a move of the provisional pin.

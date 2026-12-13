@@ -1,12 +1,33 @@
 [gd_resource type="Resource" script_class="SaleJob" format=3]
 
 [ext_resource type="Script" path="res://game/jobs/sale_job.gd" id="1"]
+[ext_resource type="Script" path="res://game/jobs/job_option.gd" id="2"]
+
+[sub_resource type="Resource" id="welcome_desk"]
+script = ExtResource("2")
+id = "welcome_desk"
+label = "Welcome desk"
+title = "Fill the welcome trays"
+blurb = "Four sugar baggies and two taffy packs for the lobby's welcome trays. Pull in under the entry canopy and the desk signs for it."
+seconds = 135
+order_items = Dictionary[String, int]({"baggie":4,"taffy":2})
+order_price = 146
+
+[sub_resource type="Resource" id="pool_cart"]
+script = ExtResource("2")
+id = "pool_cart"
+label = "Pool cart"
+title = "Stock the pool cart"
+blurb = "Six sugar baggies for the cart on the pool deck. The service edge is quick in and out, and your taffy stays free for other buyers."
+seconds = 75
+order_items = Dictionary[String, int]({"baggie":6})
+order_price = 112
 
 [resource]
 script = ExtResource("1")
 id = "round_hotel"
-title = "Fill the hotel welcome trays"
-blurb = "The hotel needs four sugar baggies and two taffy packs for its welcome trays. Bring both sweets in one delivery."
+title = "Make the hotel delivery"
+blurb = "The hotel takes one delivery from you: the welcome desk or the pool cart. The one you pick sets the regular order that follows."
 place = "hotel_mirage"
 min_level = 7
 seconds = 135
@@ -18,3 +39,4 @@ contact = "lio"
 pitch = "The desk at {place} needs {need} in one order and pays {get}."
 placement_notes = "A Mid-Beach or comparable large hotel on a distinct northern beach block. Mark its porte-cochère or loading entrance. Connect it to the club by a drivable coastal route."
 order_items = Dictionary[String, int]({"baggie":4,"taffy":2})
+options = Array[ExtResource("2")]([SubResource("welcome_desk"), SubResource("pool_cart")])

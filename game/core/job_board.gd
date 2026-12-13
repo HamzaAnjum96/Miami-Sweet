@@ -11,12 +11,14 @@ static func at(place: String, state: GameState, catalog: Dictionary, now: int) -
 	for contract in state.contracts:
 		if contract.place == place and catalog.has(contract.job):
 			var ready := now >= int(contract.due)
-			rows.append({"job": catalog[contract.job], "contract": contract,
+			rows.append({"job": Job.of(catalog, contract), "contract": contract,
 				"status": Status.READY if ready else Status.RUNNING})
 			running[contract.job] = true
-	for job: Job in catalog.values():
-		if job.place != place:
+	for listed: Job in catalog.values():
+		if listed.place != place:
 			continue
+		# A job that follows an earlier choice shows the terms that choice set.
+		var job := listed.current(state)
 		var locked := job.lock(state)
 		if not locked.is_empty():
 			if locked.tease:

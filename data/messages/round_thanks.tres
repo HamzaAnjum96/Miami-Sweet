@@ -8,6 +8,6 @@ id = "round_thanks"
 contact = "lio"
 text = "The hotel wants to keep the welcome trays stocked. Bring three baggies and two taffy packs next time. The desk is expecting you."
 trigger = 1
-flag = "done:round_hotel"
+flag = "option:round_hotel:welcome_desk"
 link = "maps:hotel_mirage:hotel_refill"
 link_label = "Open hotel refill"

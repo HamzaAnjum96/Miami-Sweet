@@ -70,7 +70,7 @@ With a display, run `godot --rendering-driver opengl3 --script res://tools/map_p
 | `game/phone/` | The home screen and the apps: Maps (and its job sheet), Messages, Real Estate, Stash, Calendar and Settings. |
 | `game/map_board.gd` | The map in Maps: the drawing, the camera, names, a pin button for each place and edge arrows. |
 | `game/skin.gd`, `assets/` | Shared controls, icons and the two OFL font families. |
-| `game/jobs/` | The job system: an abstract `Job` with one subclass per kind (meeting, pickup, sale, steal, attack, den work, buy), plus `Requirement` gates and `AssetDef` tools. |
+| `game/jobs/` | The job system: an abstract `Job` with one subclass per kind (meeting, pickup, sale, steal, attack, den work, buy), `JobOption` terms for jobs that offer a choice, `Requirement` gates and `AssetDef` tools. |
 | `game/inventory/` | `ItemDef` and `PerkDef` data types, `Inventory` (blocks, stack limits, reservations, perk and den bonuses) and `InventoryGrid`, which draws the grid. |
 | `game/core/` | `GameState` (save version 3 with earlier save migrations), `SaveStore` (two checksummed slots), `JobRunner`, `JobBoard`, `Catalog`, `Ledger` and the `GameEvents` signals. |
 | `game/world/` | `IsoCityView` streams the baked chunks, lights them by the clock (`iso_city.gdshader`, with `IsoLight`) and veils locked neighbourhoods. `MapCamera` zooms smoothly (pinch and wheel), projects city data into the picture and keeps pins and labels on whole pixels. `CityGenerator` clips district outlines to land. |
@@ -79,6 +79,8 @@ With a display, run `godot --rendering-driver opengl3 --script res://tools/map_p
 | `tools/` | `starter_content.gd` and `miami_city.gd` rewrite the data files; `iso/` bakes the map; `map_preview.gd` and `phone_preview.gd` render previews to `build/previews/`. |
 
 Every job pays rep, and the level comes from rep (`GameState.LEVELS`). Starting a job pays its cost and saves a contract with an absolute due time and the deal as quoted, so later balance changes never alter it. Street jobs also save the seed that decides their outcome. Collecting pays the contract and removes it in a single saved revision, so it pays exactly once. Changing the device clock can change when a local timer becomes ready.
+
+A job can offer options: alternative terms with stable IDs, such as the welcome desk and the pool cart for the same hotel delivery. Starting checks the chosen option's live quote, stock and vehicle in the same save, and the contract keeps the option ID. Collecting it saves an `option:<job>:<option>` story flag next to the job's usual `done:` flag. A job that `follows` it, like the hotel refill, offers the matching terms. Contracts and saves from before a job had options use its first option.
 
 Each confirmed action writes a checksummed snapshot into the older slot. The previous slot stays available for recovery after a damaged write. A failed save rolls the action back, so only a successful save changes the visible balance. Competing button events carry the expected revision. The app reads the newest valid snapshot on restart, and saves from the first playable open with their running job intact.
 
@@ -92,9 +94,9 @@ godot --headless --script res://tests/mission_loop.gd
 godot --headless --script res://tests/live_ops.gd
 ```
 
-Seven concurrent targets open from levels 1 through 10. They track stock, sales and production across the city. The mission suite checks open trading from a new save, simultaneous target progress, bonuses, migration and opening an offer at a moved pin. [Mission targets](docs/mission-targets.md) · [Offer placement](docs/mission-placement.md)
+Seven concurrent targets open from levels 1 through 10. They track stock, sales and production across the city. The mission suite checks open trading from a new save, simultaneous target progress, bonuses, migration and opening an offer at a moved pin. It plays both Hotel Round choices with stale offers, double taps, failed saves, restarts, a moved pin and saves from before the choice existed. [Mission targets](docs/mission-targets.md) · [Offer placement](docs/mission-placement.md)
 
-The next mission design adds delivery choices, inventory-based setup and decisions during a running job. [Interaction plan](docs/mission-interactions.md)
+The Hotel Round offers the first delivery choice. Inventory-based setup and decisions during a running job come next. [Interaction plan](docs/mission-interactions.md)
 
 `job_system.gd` plays every kind of job headless: the tutorial, pickups that cost cash, sales, street jobs with frozen odds, den work, garages and vehicles, saving, and opening a version 1 save mid-pickup. It also checks the block inventory: stacking, a full grid, space held for running jobs, perk points, perks and den bonuses. `live_ops.gd` checks events and texts on fixed clocks: when each event runs, what it boosts, that a started job keeps its deal, and that each text arrives once. `street_loop.gd` plays the phone with its real buttons and pins: the tutorial, Messages links, Maps to Real Estate and back, Stash, Calendar and Settings, and a progressed save's job sheet at 320 × 568, 360 × 640 and 390 × 780. It also checks restarts, damaged-save recovery, opening a first-playable save and unreadable saves. The Android smoke test requires an installed debug APK, adb and Pillow.
 

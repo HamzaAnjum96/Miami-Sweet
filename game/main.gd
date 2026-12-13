@@ -308,7 +308,7 @@ func _update_chrome() -> void:
 func next_step(t: int) -> Dictionary:
 	for deal in state.contracts:
 		if t >= int(deal.due):
-			var job: Job = catalog.get(deal.job)
+			var job := Job.of(catalog, deal)
 			return {"text": "Collect %s" % (job.title if job else "your job"), "link": "maps:%s:%s" % [deal.place, deal.job],
 				"place": str(deal.place)}
 	var step := tutorial_step()
@@ -320,7 +320,7 @@ func next_step(t: int) -> Dictionary:
 		return {"text": "Spend your perk point in Stash", "link": "stash", "place": ""}
 	if not state.contracts.is_empty():
 		var deal: Dictionary = state.contracts[0]
-		var job: Job = catalog.get(deal.job)
+		var job := Job.of(catalog, deal)
 		return {"text": "%s · ready in %s" % [job.title if job else "Job", Ledger.duration(maxi(0, int(deal.due) - t))],
 			"link": "maps:%s:%s" % [deal.place, deal.job], "place": str(deal.place)}
 	var best_sale := ""
@@ -343,28 +343,20 @@ func next_step(t: int) -> Dictionary:
 
 # ------------------------------------------------------------------ playing
 
-## Starts a job from any app. Returns "" or why not.
+## Starts a job from any app. Returns "" or why not. With the offer the
+## player saw, it starts only if those terms still hold. A tap can beat the
+## next process frame when an event ends or the app resumes, so the runner
+## checks them in the same save as the start.
 func start_job(id: String, offer: Dictionary = {}) -> String:
 	var t := now()
-	# A tap can beat the next process frame when an event ends or the app resumes.
-	if not offer.is_empty():
-		state.clock = t
-		var job: Job = catalog[id]
-		var current_offer := job.quote(state)
-		for field in ["cost", "reward", "seconds", "odds"]:
-			if offer[field] != current_offer[field]:
-				return "Offer changed. Check the new terms and tap again."
-	var why := runner.start(id, t)
+	var why := runner.start(id, t, str(offer.get("option", "")), offer)
 	if not why.is_empty():
 		return why
 	buzz(18)
-	var job: Job = catalog[id]
-	if job.seconds == 0:
+	var deal: Dictionary = state.contracts.back()
+	if deal.job == id and int(deal.seconds) == 0:
 		# Instant jobs, like the tutorial's, collect straight away.
-		for deal in state.contracts:
-			if deal.job == id:
-				runner.settle(deal.uid, t)
-				break
+		runner.settle(deal.uid, t)
 	refresh()
 	return ""
 
@@ -412,7 +404,7 @@ func _process(_delta: float) -> void:
 			newly_ready = true
 			events.job_ready.emit(deal)
 			just_finished = just_finished or int(deal.due) > t - 3
-			var job: Job = catalog.get(deal.job)
+			var job := Job.of(catalog, deal)
 			var maps = apps["maps"]
 			var place: PlaceDef = maps.board.city.place(deal.place)
 			var in_view: bool = current == "maps" and maps.selected == deal.place \
@@ -676,7 +668,7 @@ func _on_cash(from: int, to: int) -> void:
 
 
 func _on_settled(contract: Dictionary, outcome: Dictionary) -> void:
-	var job: Job = catalog.get(contract.job)
+	var job := Job.of(catalog, contract)
 	var title := "JOB DONE"
 	match str(outcome.get("result", "clean")):
 		"messy":

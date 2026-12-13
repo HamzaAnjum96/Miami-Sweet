@@ -1,6 +1,27 @@
 [gd_resource type="Resource" script_class="SaleJob" format=3]
 
 [ext_resource type="Script" path="res://game/jobs/sale_job.gd" id="1"]
+[ext_resource type="Script" path="res://game/jobs/job_option.gd" id="2"]
+
+[sub_resource type="Resource" id="welcome_desk"]
+script = ExtResource("2")
+id = "welcome_desk"
+label = "Welcome desk"
+title = "Refill the welcome trays"
+blurb = "The concierge takes three sugar baggies and two taffy packs each time you restock."
+seconds = 140
+order_items = Dictionary[String, int]({"baggie":3,"taffy":2})
+order_price = 115
+
+[sub_resource type="Resource" id="pool_cart"]
+script = ExtResource("2")
+id = "pool_cart"
+label = "Pool cart"
+title = "Restock the pool cart"
+blurb = "The pool attendant takes four sugar baggies each time you restock."
+seconds = 80
+order_items = Dictionary[String, int]({"baggie":4})
+order_price = 76
 
 [resource]
 script = ExtResource("1")
@@ -13,5 +34,7 @@ seconds = 140
 rep = 11
 vehicle = "car"
 order_price = 115
-placement_notes = "Use the same hotel receiving desk and vehicle access as the original welcome tray delivery."
+placement_notes = "Use the same hotel receiving desk and vehicle access as the original welcome tray delivery. The pool cart restock uses the pool's service edge."
 order_items = Dictionary[String, int]({"baggie":3,"taffy":2})
+options = Array[ExtResource("2")]([SubResource("welcome_desk"), SubResource("pool_cart")])
+follows = "round_hotel"

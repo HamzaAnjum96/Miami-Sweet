@@ -14,6 +14,7 @@ var stock: Dictionary[String, int] = {}
 var assets: Array[Dictionary] = []
 ## Running jobs: a frozen quote plus uid, started, due, vehicle and seed.
 var contracts: Array[Dictionary] = []
+## Story flags: "done:<job>", "option:<job>:<option>", "target:<id>", "msg:<text>"...
 var flags: Dictionary[String, bool] = {}
 ## Target id -> collected quantities by item. Held targets use live stock.
 var target_progress: Dictionary = {}

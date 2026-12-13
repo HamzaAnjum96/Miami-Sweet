@@ -27,15 +27,19 @@ func _run() -> void:
 	catalog = Catalog.load_jobs()
 	targets = Catalog.load_targets()
 	var folder := "user://targets-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
-	for name in ["trade", "legacy", "phone", "den"]:
+	var folders := ["trade", "legacy", "phone", "den", "pool_cart", "welcome_desk", "old_hotel"]
+	for name in folders:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder.path_join(name)))
 	_catalogue()
 	_stock_before_selling()
 	_concurrent_targets(folder.path_join("trade"))
 	_den_pin(folder.path_join("den"))
 	_legacy_save(folder.path_join("legacy"))
+	_pool_cart(folder.path_join("pool_cart"))
+	_welcome_desk(folder.path_join("welcome_desk"))
+	_old_hotel_saves(folder.path_join("old_hotel"))
 	await _phone(folder.path_join("phone"))
-	for name in ["trade", "legacy", "phone", "den"]:
+	for name in folders:
 		_clear(folder.path_join(name))
 	_clear(folder)
 	events.free()
@@ -54,6 +58,41 @@ func _catalogue() -> void:
 	for job: Job in catalog.values():
 		if not job.placement_notes.is_empty():
 			check(city.place(job.place) != null, job.id + " has a valid provisional pin")
+		if job.options.is_empty():
+			continue
+		var ids := {}
+		for option in job.options:
+			ids[option.id] = true
+		check(ids.size() == job.options.size() and not ids.has(""), job.id + " has unique option IDs")
+		# Screens and saves from before options read the job's own terms.
+		var plain := GameState.new()
+		check(Job.same_terms(job.quote(plain), job.variant(job.options[0].id).quote(plain)),
+			job.id + " keeps its own terms equal to its first option")
+		if not job.follows.is_empty():
+			var leader: Job = catalog.get(job.follows)
+			check(leader != null and ids.keys().all(func(id: String) -> bool: return leader.find_option(id) != null),
+				job.id + " follows options that " + job.follows + " offers")
+	var hotel: Job = catalog["round_hotel"]
+	var desk := hotel.variant("welcome_desk")
+	var cart := hotel.variant("pool_cart")
+	check(hotel.choosable() and desk != null and cart != null and hotel.variant("valet") == null,
+		"the hotel delivery offers its two named receiving spots")
+	if desk == null or cart == null:
+		return
+	var plain := GameState.new()
+	var at_desk := desk.quote(plain)
+	var at_cart := cart.quote(plain)
+	check(at_desk.option == "welcome_desk" and _goods(at_desk) == "4 baggies, 2 taffy packs" and int(at_desk.reward.cash) == 146
+		and int(at_desk.seconds) == 135, "the welcome desk takes 4 baggies and 2 taffy for $146 in 2 min 15 sec")
+	check(at_cart.option == "pool_cart" and _goods(at_cart) == "6 baggies" and int(at_cart.reward.cash) == 112
+		and int(at_cart.seconds) == 75, "the pool cart takes 6 baggies for $112 in 1 min 15 sec")
+	check(desk.vehicle == "car" and cart.vehicle == "car" and desk.once and cart.once and desk.id == cart.id,
+		"both receiving spots need the car and share one job and one-time guard")
+	var refill: Job = catalog["hotel_refill"]
+	check(_goods(refill.variant("welcome_desk").quote(plain)) == "3 baggies, 2 taffy packs"
+		and int(refill.variant("welcome_desk").quote(plain).reward.cash) == 115
+		and _goods(refill.variant("pool_cart").quote(plain)) == "4 baggies" and int(refill.variant("pool_cart").quote(plain).reward.cash) == 76
+		and int(refill.variant("pool_cart").quote(plain).seconds) == 80, "each spot has its own recurring order")
 
 
 func _stock_before_selling() -> void:
@@ -205,6 +244,210 @@ func _legacy_save(folder: String) -> void:
 	check(loaded.cash == 60 and _count(loaded, "hotel_round", "baggie") == 1,
 		"an old paid sale collects at its frozen price and contributes once")
 	check(store.load_state().to_dict().version == GameState.VERSION, "a legacy save writes back in the current format")
+
+
+## The plan's first check: 6 baggies and no taffy. The pool cart is the order
+## within reach, and it survives a failed save, a restart and a moved pin.
+func _pool_cart(folder: String) -> void:
+	var store := SaveStore.new(folder)
+	var runner := _hotel_runner(store.save)
+	var state := runner.state
+	state.stock = {"baggie": 6}
+	var balance := state.cash
+	var hotel: Job = catalog["round_hotel"]
+	var desk_offer := hotel.variant("welcome_desk").quote(state)
+	var offer := hotel.variant("pool_cart").quote(state)
+	check(runner.start("round_hotel", clock, "welcome_desk", desk_offer) == "Needs 2 taffy packs" and _untouched(state, balance, 6),
+		"without taffy the welcome desk can't start and nothing is spent")
+	check(runner.start("round_hotel", clock, "pool_cart", desk_offer) == JobRunner.OFFER_CHANGED and _untouched(state, balance, 6),
+		"another spot's offer can't dispatch the pool cart")
+	var changed := offer.duplicate(true)
+	changed.reward = {"cash": 120}
+	check(runner.start("round_hotel", clock, "pool_cart", changed) == JobRunner.OFFER_CHANGED and _untouched(state, balance, 6),
+		"an offer that no longer matches the live terms is refused")
+	check(runner.start("round_hotel", clock, "valet", offer) == JobRunner.OFFER_CHANGED and _untouched(state, balance, 6),
+		"an option the hotel doesn't offer is refused")
+	runner.store = func(_state: GameState) -> bool: return false
+	check(runner.start("round_hotel", clock, "pool_cart", offer) == "Couldn't save. Nothing was spent." and _untouched(state, balance, 6),
+		"a failed save leaves the order, the stock and the car available")
+	runner.store = store.save
+	check(runner.start("round_hotel", clock, "pool_cart", offer).is_empty(), "the pool cart dispatches on the terms shown")
+	check(not runner.start("round_hotel", clock, "pool_cart", offer).is_empty() and state.contracts.size() == 1
+		and state.count("baggie") == 0, "a second fast tap starts nothing and spends nothing more")
+	if state.contracts.is_empty():
+		return
+	var deal: Dictionary = state.contracts[0]
+	check(deal.option == "pool_cart" and int(deal.due) == clock + 75 and int(deal.reward.cash) == 112
+		and not str(deal.vehicle).is_empty() and state.free_vehicle("car").is_empty(),
+		"the dispatch spends six baggies, reserves the car and freezes its option and timer")
+
+	# Restart with the pin moved and the pool cart repriced in the data.
+	var moved_catalog := catalog.duplicate()
+	var moved: Job = hotel.duplicate()
+	moved.place = "night_window"
+	var repriced: JobOption = moved.options[1].duplicate()
+	repriced.order_price = 90
+	var options: Array[JobOption] = [moved.options[0], repriced]
+	moved.options = options
+	moved_catalog[moved.id] = moved
+	state = store.load_state()
+	runner = JobRunner.new(state, moved_catalog, events, store.save, targets)
+	var resumed: Dictionary = state.contracts[0] if state.contracts.size() == 1 else {}
+	check(resumed.get("option") == "pool_cart" and resumed.get("place") == "night_window" and int(resumed.get("due", 0)) == int(deal.due),
+		"after a restart the order keeps its spot and timer at the moved pin")
+	if resumed.is_empty():
+		return
+	var rows := JobBoard.at("night_window", state, moved_catalog, clock)
+	check(not rows.is_empty() and rows[0].job.title == "Stock the pool cart" and rows[0].job.option_id == "pool_cart",
+		"the moved pin shows the running pool cart order")
+	clock = int(resumed.due)
+	runner.store = func(_state: GameState) -> bool: return false
+	check(runner.settle(resumed.uid, clock).is_empty() and state.contracts.size() == 1 and state.cash == balance
+		and not state.flags.has("done:round_hotel") and not state.flags.has(Job.choice_flag("round_hotel", "pool_cart")),
+		"a failed save at collection keeps the order unpaid and the choice unrecorded")
+	runner.store = store.save
+	var outcome := runner.settle(resumed.uid, clock)
+	check(int(outcome.get("gain", {}).get("cash", 0)) == 112 and state.cash == balance + 112,
+		"the pool cart pays its frozen $112 after the data changed")
+	check(runner.settle(resumed.uid, clock + 5).is_empty() and state.cash == balance + 112, "and pays only once")
+	check(state.flags.get("done:round_hotel", false) and state.flags.get(Job.choice_flag("round_hotel", "pool_cart"), false)
+		and not state.flags.has(Job.choice_flag("round_hotel", "welcome_desk")), "collection records the shared completion flag and the pool cart outcome")
+	check(state.receipt.begins_with("Stock the pool cart") and not state.free_vehicle("car").is_empty(),
+		"the receipt names the receiving spot and the car comes back")
+	check(_count(state, "hotel_round", "baggie") == 6 and _count(state, "across_bay", "baggie") == 6
+		and _count(state, "hotel_round", "taffy") == 0, "the six baggies count towards every matching target")
+	var replies := state.inbox.filter(func(m: Dictionary) -> bool: return m.link == "maps:hotel_mirage:hotel_refill")
+	check(replies.size() == 1 and state.flags.get("msg:pool_thanks", false) and not state.flags.get("msg:round_thanks", false),
+		"one reply links the pool cart restock and the welcome desk reply stays unsent")
+
+	# The refill follows the choice, and the player can't swap it.
+	state = store.load_state()
+	runner = JobRunner.new(state, catalog, events, store.save, targets)
+	var refill: Job = catalog["hotel_refill"].current(state)
+	var terms := refill.quote(state)
+	check(refill.option_id == "pool_cart" and refill.title == "Restock the pool cart" and _goods(terms) == "4 baggies"
+		and int(terms.reward.cash) == 76 and int(terms.seconds) == 80, "after a restart the refill is the pool cart's: 4 baggies for $76")
+	rows = JobBoard.at("hotel_mirage", state, catalog, clock)
+	check(rows.any(func(r: Dictionary) -> bool: return r.job.id == "hotel_refill" and r.job.title == "Restock the pool cart")
+		and not rows.any(func(r: Dictionary) -> bool: return r.job.id == "round_hotel"), "the hotel pin lists the restock and no longer offers the first delivery")
+	state.stock["baggie"] = 4
+	check(runner.start("hotel_refill", clock, "welcome_desk") == "That order isn't on offer" and state.contracts.is_empty(),
+		"the welcome desk refill isn't on offer after the pool cart")
+	check(runner.start("hotel_refill", clock, "", terms).is_empty() and state.count("baggie") == 0
+		and state.contracts.size() == 1 and state.contracts[0].option == "pool_cart", "the restock starts on the pool cart's terms")
+
+
+## The welcome desk takes both sweets and sets the mixed refill.
+func _welcome_desk(folder: String) -> void:
+	var store := SaveStore.new(folder)
+	var runner := _hotel_runner(store.save)
+	var state := runner.state
+	state.stock = {"baggie": 7, "taffy": 4}
+	var balance := state.cash
+	var offer: Dictionary = catalog["round_hotel"].variant("welcome_desk").quote(state)
+	check(runner.start("round_hotel", clock, "welcome_desk", offer).is_empty() and state.count("baggie") == 3
+		and state.count("taffy") == 2, "the welcome desk takes four baggies and two taffy packs")
+	check(runner.start("round_hotel", clock, "pool_cart", catalog["round_hotel"].variant("pool_cart").quote(state)) == "This job is already running"
+		and state.contracts.size() == 1, "the other spot can't run alongside it")
+	if state.contracts.is_empty():
+		return
+	_collect(runner, state.contracts[0])
+	check(state.cash == balance + 146 and state.flags.get("done:round_hotel", false)
+		and state.flags.get(Job.choice_flag("round_hotel", "welcome_desk"), false) and not state.flags.has(Job.choice_flag("round_hotel", "pool_cart")),
+		"it pays $146 and records the shared completion flag with the welcome desk outcome")
+	check(_count(state, "hotel_round", "baggie") == 4 and _count(state, "hotel_round", "taffy") == 2
+		and _count(state, "lobby_account", "taffy") == 2 and _count(state, "across_bay", "baggie") == 4,
+		"both sweets count towards every matching target")
+	check(state.flags.get("msg:round_thanks", false) and not state.flags.get("msg:pool_thanks", false),
+		"the welcome desk reply links its refill")
+	var refill: Job = catalog["hotel_refill"].current(store.load_state())
+	var terms := refill.quote(state)
+	check(refill.option_id == "welcome_desk" and _goods(terms) == "3 baggies, 2 taffy packs" and int(terms.reward.cash) == 115
+		and int(terms.seconds) == 140, "the saved refill is the welcome desk's mixed order")
+
+	# An event that starts between preview and dispatch changes the refill's terms.
+	var calendar := EventCalendar.shared()
+	var halloween := Time.get_unix_time_from_datetime_string("2026-10-30T12:00:00")
+	state.clock = halloween
+	var before := refill.quote(state)
+	calendar.enabled = true
+	balance = state.cash
+	check(runner.start("hotel_refill", halloween, "", before) == JobRunner.OFFER_CHANGED and state.count("baggie") == 3
+		and state.contracts.is_empty() and state.cash == balance, "a refill card from before the event needs the new terms confirmed")
+	var boosted := refill.quote(state)
+	check(runner.start("hotel_refill", halloween, "", boosted).is_empty() and state.count("baggie") == 0,
+		"confirming the new terms dispatches the refill")
+	calendar.enabled = false
+	if state.contracts.is_empty():
+		return
+	var deal: Dictionary = state.contracts[0]
+	check(deal.option == "welcome_desk" and int(deal.reward.cash) > 115 and runner.settle(deal.uid, int(deal.due)).gain.cash == deal.reward.cash
+		and state.cash == balance + int(deal.reward.cash), "the refill pays its event price after the event ends")
+
+
+## Saves from before the hotel had options: a running delivery and a finished one.
+func _old_hotel_saves(folder: String) -> void:
+	var store := SaveStore.new(folder)
+	var runner := _hotel_runner(store.save)
+	var old := runner.state
+	old.stock = {"baggie": 4, "taffy": 2}
+	# The contract a build without options froze: no option field.
+	var deal: Dictionary = catalog["round_hotel"].quote(old)
+	check(not deal.has("option"), "the job's own quote carries no option, like an old contract")
+	deal.merge({"uid": old.take_uid(), "started": clock, "due": clock + 135, "seed": 1, "sale": true,
+		"vehicle": old.free_vehicle("car")})
+	old.pay(deal.cost)
+	old.contracts.append(deal)
+	old.revision += 1
+	check(store.save(old), "an old hotel contract saves")
+	var balance := old.cash
+	var state := store.load_state()
+	runner = JobRunner.new(state, catalog, events, store.save, targets)
+	check(state.contracts.size() == 1 and Job.of(catalog, state.contracts[0]).option_id == "welcome_desk",
+		"an old running delivery reads as the welcome desk")
+	if state.contracts.is_empty():
+		return
+	_collect(runner, state.contracts[0])
+	check(state.cash == balance + 146 and state.flags.get("done:round_hotel", false)
+		and state.flags.get(Job.choice_flag("round_hotel", "welcome_desk"), false) and state.flags.get("msg:round_thanks", false),
+		"it pays its saved deal once and yields the welcome desk reply")
+	check(catalog["hotel_refill"].current(state).option_id == "welcome_desk", "and the welcome desk refill")
+
+	# Finished before options existed: only the completion flag.
+	var finished := GameState.new()
+	finished.rep = GameState.LEVELS[6]
+	finished.flags["done:round_hotel"] = true
+	finished.flags["msg:round_thanks"] = true
+	var refill: Job = catalog["hotel_refill"].current(finished)
+	check(refill.option_id == "welcome_desk" and refill.title == "Refill the welcome trays", "a finished old save keeps the welcome desk refill")
+	# A refill running from before options.
+	var old_refill: Dictionary = catalog["hotel_refill"].quote(finished)
+	old_refill.merge({"uid": "u900", "started": clock, "due": clock + 140, "seed": 2, "vehicle": ""})
+	check(not old_refill.has("option") and Job.of(catalog, old_refill).title == "Refill the welcome trays",
+		"an old running refill shows the welcome desk's name")
+
+
+func _hotel_runner(save: Callable) -> JobRunner:
+	var state := GameState.new()
+	state.rep = GameState.LEVELS[6]
+	state.cash = 20000
+	state.flags["target:sample_run"] = true
+	var runner := JobRunner.new(state, catalog, events, save, targets)
+	runner.tick(clock)
+	_finish(runner, "buy_lockup")
+	_finish(runner, "buy_car")
+	check(state.owns_vehicle("car") and state.contracts.is_empty() and state.level() == 7, "a level 7 save with a car")
+	return runner
+
+
+func _untouched(state: GameState, cash: int, baggies: int) -> bool:
+	return state.cash == cash and state.count("baggie") == baggies and state.contracts.is_empty() \
+		and not state.free_vehicle("car").is_empty() and not state.flags.has("done:round_hotel")
+
+
+## "4 baggies, 2 taffy packs"
+func _goods(deal: Dictionary) -> String:
+	return Ledger.describe({"items": deal.cost.get("items", {})}, "", ", ")
 
 
 func _phone(folder: String) -> void:

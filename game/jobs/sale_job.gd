@@ -14,6 +14,13 @@ extends Job
 @export var turf_bonus := 0.25
 
 
+func apply_option(option: JobOption) -> void:
+	super.apply_option(option)
+	if not option.order_items.is_empty():
+		order_items = option.order_items.duplicate()
+		order_price = option.order_price
+
+
 func kind() -> String:
 	return "DROP" if order_items.is_empty() and item == "brick" else "SALE"
 

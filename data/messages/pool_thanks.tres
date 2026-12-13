@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MessageDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/message_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "pool_thanks"
+contact = "lio"
+text = "The pool cart sold out before lunch. They'll take four baggies whenever you're passing. The attendant knows your car."
+trigger = 1
+flag = "option:round_hotel:pool_cart"
+link = "maps:hotel_mirage:hotel_refill"
+link_label = "Open pool cart restock"
