@@ -1,6 +1,6 @@
 # Miami Sweet phone icons
 
-Original standalone SVG assets. Open `preview.html` from this folder to compare full size, 24 px, and grayscale against a dark interface. No game screens or routes import this pack yet.
+Original standalone SVG assets. Open `preview.html` from this folder to compare full size, 24 px, and grayscale against a dark interface. No game screens or routes import this pack yet, so the folder has a `.gdignore` and Godot leaves it out of the build. Delete that file when a screen starts using the icons.
 
 | Use | Files | Native size |
 | --- | --- | --- |
