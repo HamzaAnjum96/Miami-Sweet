@@ -8,6 +8,9 @@ extends Control
 
 const StreetStyle = preload("res://game/skin.gd")
 const TUTORIAL := ["tut_meet", "tut_pickup", "tut_sale"]
+## What the testing jump to the endgame leaves in the wallet and Stash.
+const ENDGAME_CASH := 50000
+const ENDGAME_STOCK := {"baggie": 18, "taffy": 8, "brick": 2}
 const APP_SCRIPTS := {
 	"maps": preload("res://game/phone/maps_app.gd"),
 	"messages": preload("res://game/phone/messages_app.gd"),
@@ -789,6 +792,49 @@ func _apply_settings() -> void:
 
 
 ## Deletes both save slots and starts a new game. Settings are kept.
+## For testing: moves this save to the endgame. Level 10, with the earlier
+## missions, choices and targets done, every den, garage and vehicle from
+## before level 10, $50,000 and stock that fits. Level 10's own work and the
+## Port Warehouse are left to play. Settings offers it in debug builds only.
+func jump_to_endgame() -> void:
+	var top := GameState.LEVELS.size()
+	state.rep = maxi(state.rep, GameState.LEVELS[top - 1])
+	state.cash = maxi(state.cash, ENDGAME_CASH)
+	for job: Job in catalog.values():
+		if job.min_level >= top:
+			continue
+		if job is AcquireJob:
+			var asset := (job as AcquireJob).asset
+			if not state.owns_def(asset.id):
+				state.add_asset(asset, job.place)
+			continue
+		if job.once:
+			state.flags["done:" + job.id] = true
+			if not job.options.is_empty() and job.follows.is_empty():
+				state.flags[Job.choice_flag(job.id, job.options[0].id)] = true
+		if job is ContactJob and not (job as ContactJob).sets_flag.is_empty():
+			state.flags[(job as ContactJob).sets_flag] = true
+	for target: MissionDef in Catalog.load_targets():
+		if target.min_level < top:
+			state.flags[target.completion_flag()] = true
+	for item: String in ENDGAME_STOCK:
+		state.stock[item] = maxi(state.count(item), int(ENDGAME_STOCK[item]))
+	var inventory := Inventory.shared()
+	while inventory.blocks(state, state.stock) > inventory.capacity(state) and state.count("baggie") > 0:
+		state.stock["baggie"] -= 1
+	Messenger.shared().catch_up(state, catalog)
+	# Lio's lead for the endgame arrives, and the save is written either way.
+	runner.tick(now())
+	state.revision += 1
+	store.save(state)
+	_shown_cash = state.cash
+	for app: PhoneApp in apps.values():
+		app.reset()
+	stack.clear()
+	_show("home")
+	refresh()
+
+
 func reset_progress() -> void:
 	for k in 2:
 		var path := save_dir.path_join("street-%d.save" % k)

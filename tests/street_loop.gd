@@ -496,6 +496,27 @@ func _run() -> void:
 	ui.reset_progress()
 	await frames()
 	check(ui.current == "home" and ui.state.cash == 0 and ui.state.inbox.size() == 1, "reset starts a new game with Lio's first text")
+
+	# Testing: the jump to the endgame, from that new game.
+	ui.open_app("settings")
+	await frames()
+	var jump := ui.apps["settings"].find_child("JumpToEndgame", true, false) as Button
+	check(jump != null and jump.is_visible_in_tree(), "debug builds show the jump to the endgame in Settings")
+	ui.jump_to_endgame()
+	await frames()
+	var late: GameState = ui.state
+	check(ui.current == "home" and late.level() == GameState.LEVELS.size() and late.cash >= 50000,
+		"the jump lands on the home screen at level 10 with money to spend")
+	check(["stash_flat", "lockup", "safe_house", "body_shop", "car", "van"].all(func(a: String) -> bool: return late.owns_def(a))
+		and not late.owns_def("warehouse"), "with the property and vehicles from before level 10, and the warehouse still for sale")
+	check(late.flags.get("done:round_hotel", false) and late.flags.get("target:hotel_round", false)
+		and not late.flags.get("done:table_brief", false), "earlier missions and targets are done, and level 10's work is open")
+	check(Inventory.shared().blocks(late, late.stock) <= Inventory.shared().capacity(late) and late.count("taffy") > 0,
+		"the stock fits in Stash")
+	var lio_texts := late.inbox.filter(func(m: Dictionary) -> bool: return m.contact == "lio")
+	check(lio_texts.size() == 2 and lio_texts[-1].link == "maps:starling_estate:table_brief",
+		"Lio texts only her endgame lead, Rosa's Big Table, without a flood of old news")
+	check(SaveStore.new(ui.save_dir).load_state().level() == GameState.LEVELS.size(), "and the jump is saved")
 	ui.queue_free()
 	events.free()
 	await frames()

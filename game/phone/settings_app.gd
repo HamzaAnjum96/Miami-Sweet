@@ -1,5 +1,6 @@
 extends PhoneApp
-## Settings: motion, haptics, notifications, text size, credits and starting over.
+## Settings: motion, haptics, notifications, text size, credits and starting
+## over. Debug builds add a jump to the endgame for testing.
 
 ## Setting key -> its CheckButton.
 var toggles: Dictionary = {}
@@ -7,6 +8,8 @@ var _readouts: Dictionary = {}
 var credits: AcceptDialog
 var confirm: ConfirmationDialog
 var reset_button: Button
+var endgame_confirm: ConfirmationDialog
+var endgame_button: Button
 
 
 func build() -> void:
@@ -32,9 +35,38 @@ func build() -> void:
 	reset_button.pressed.connect(_ask_reset)
 	actions.add_child(reset_button)
 	content.add_child(panel(actions))
+	if OS.is_debug_build():
+		_testing(content)
 	var version := StreetStyle.kicker("Miami Sweet  " + str(ProjectSettings.get_setting("application/config/version", "")), StreetStyle.MUTED)
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(version)
+
+
+## Debug builds only: a jump to the endgame for testing.
+func _testing(content: VBoxContainer) -> void:
+	content.add_child(section("Testing"))
+	var cheats := StreetStyle.column(6)
+	endgame_button = StreetStyle.pill("Jump to the endgame", StreetStyle.GOLD, StreetStyle.GOLD, 15, true)
+	endgame_button.name = "JumpToEndgame"
+	endgame_button.custom_minimum_size.y = 44
+	endgame_button.pressed.connect(_ask_endgame)
+	cheats.add_child(endgame_button)
+	cheats.add_child(StreetStyle.wrap(StreetStyle.label(
+		"Level 10 with the earlier work done, every den, garage and vehicle, and $50,000. Test builds only.",
+		13, StreetStyle.MUTED), text_width() - 24.0))
+	content.add_child(panel(cheats))
+
+
+func _ask_endgame() -> void:
+	if not is_instance_valid(endgame_confirm):
+		endgame_confirm = ConfirmationDialog.new()
+		endgame_confirm.title = "Jump to the endgame?"
+		endgame_confirm.dialog_text = "This moves your save to level 10: earlier missions and targets done, the property and vehicles that come before it, $50,000 and stock. It can't be undone."
+		endgame_confirm.ok_button_text = "Jump"
+		endgame_confirm.dialog_autowrap = true
+		endgame_confirm.confirmed.connect(func() -> void: phone.jump_to_endgame())
+		add_child(endgame_confirm)
+	endgame_confirm.popup_centered(Vector2i(mini(int(size.x) - 16, 320), 220))
 
 
 func _settings_group(content: VBoxContainer, options: Array) -> void:
@@ -117,7 +149,7 @@ static func _pixel_switch(toggle: CheckButton) -> void:
 
 
 func close_dialogs() -> bool:
-	for dialog in [credits, confirm]:
+	for dialog in [credits, confirm, endgame_confirm]:
 		if is_instance_valid(dialog) and dialog.visible:
 			dialog.hide()
 			return true

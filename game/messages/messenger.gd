@@ -165,6 +165,18 @@ func _seed(state: GameState, catalog: Dictionary, now: int, fresh: Array[Diction
 		"", "", now, fresh)
 
 
+## Counts every text that is due as already sent, without sending it, so a
+## save that jumps ahead isn't flooded. Lio's current lead still arrives.
+func catch_up(state: GameState, catalog: Dictionary) -> void:
+	state.flags["msg:seeded"] = true
+	for m in messages:
+		if _due(m, state):
+			state.flags["msg:" + m.id] = true
+	for job in _recommendable(catalog):
+		if _can_recommend(job, state):
+			state.flags["msg:job:" + job.id] = true
+
+
 ## Lio texts her current lead once, when it becomes the lead. Her own pitch
 ## for the same job would say it twice, so the lead stands in for it.
 func _lead(state: GameState, catalog: Dictionary, now: int, fresh: Array[Dictionary]) -> void:
