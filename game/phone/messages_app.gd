@@ -138,6 +138,7 @@ func _chat(now: int) -> void:
 	subtitle_label.add_theme_color_override("font_color", tint)
 	var width := text_width() - 48.0
 	var previous := -1
+	var newest: Control
 	for text in state.inbox:
 		if text.contact != thread:
 			continue
@@ -174,10 +175,19 @@ func _chat(now: int) -> void:
 		bubble.add_child(StreetStyle.margin(card, 11, 9, 11, 11))
 		line.add_child(bubble)
 		_content.add_child(line)
+		newest = line
 	if Messenger.unread(state, thread) > 0:
 		phone.runner.mark_read(thread)
 		phone.home.refresh(now)
-	_scroll.call_deferred("set_v_scroll", 1 << 20)
+	if newest:
+		_reveal_latest(newest)
+
+
+func _reveal_latest(message: Control) -> void:
+	# A newly wrapped bubble only has its final bounds on the next frame.
+	await get_tree().process_frame
+	if is_instance_valid(message) and _scroll.is_ancestor_of(message):
+		_scroll.ensure_control_visible(message)
 
 
 ## "21:33" today, "Sat 10:00" this week, "12 Dec" before that.

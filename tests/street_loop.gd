@@ -468,6 +468,11 @@ func _check_widths(ui: Control, large: bool) -> void:
 			await frames(3)
 			var over := overflow(ui, float(dimensions.x))
 			check(over.is_empty(), "%s fits the width at %s%s %s" % [screen, dimensions, " with Large text" if large else "", over])
+			if screen == "thread":
+				var chat = ui.apps["messages"]
+				var latest: Control = chat._content.get_child(-1)
+				check(latest.get_global_rect().end.y <= chat._scroll.get_global_rect().end.y + 1.0,
+					"the thread opens to its latest message after wrapping at %s" % dimensions)
 
 
 ## Visible controls that poke past either side of a screen this wide. The
