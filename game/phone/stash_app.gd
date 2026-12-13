@@ -148,7 +148,7 @@ func refresh(now: int) -> void:
 		for deal in state.contracts:
 			var b := StreetStyle.button("", StreetStyle.SURFACE, StreetStyle.PAPER)
 			StreetStyle.set_type(b, StreetStyle.BODY_MEDIUM, 14)
-			var link := "maps:%s:%s" % [deal.place, deal.job]
+			var link: String = phone.contract_link(deal)
 			b.pressed.connect(func() -> void: phone.follow(link))
 			job_buttons[deal.uid] = b
 			_content.add_child(b)

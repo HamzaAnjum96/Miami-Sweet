@@ -170,9 +170,10 @@ func _run() -> void:
 	maps.fold(true)
 	ui.now_override = friday + 1
 	await frames()
-	var timer: Button = maps.action_box.get_child(0)
-	check(timer.disabled and timer.text.ends_with("19 sec") and maps.clock_labels.values()[0].text.ends_with("19 sec"),
-		"the visible folded action and the hidden detail count down together")
+	var timer := maps.action_box.get_child(0) as PanelContainer
+	check(timer != null and timer.name == "RunningJobStatus" and timer.is_visible_in_tree() and maps.action_button == null
+		and maps.clock_labels.values()[0].text.ends_with("19 sec"),
+		"the running status counts down while the drawer is folded")
 	ui.go_home()
 	ui.now_override = friday + 2
 	await frames()
@@ -477,6 +478,7 @@ func _run() -> void:
 	check(ui.current == "messages" and latest_text.get_global_rect().end.y <= notified_chat._scroll.get_global_rect().end.y + 1.0,
 		"a notification deep link reveals the latest message after the transition")
 	ui.set_setting("reduce_motion", true)
+	await _check_active_jobs(ui, friday)
 	root.size = Vector2i(360, 800)
 	ui.size = Vector2(360, 800)
 
@@ -630,6 +632,75 @@ func _check_ticket(ui: Control, now: int) -> void:
 		"the compact launcher shows both the short and full late-game balance")
 	check(wallet != null and wallet.text == "$12.3B" and wallet.accessibility_name.ends_with(full_balance),
 		"the status bar shows the compact balance with the full amount for assistive technology")
+	ui.set_setting("large_text", false)
+
+
+func _check_active_jobs(ui: Control, now: int) -> void:
+	root.size = Vector2i(320, 568)
+	ui.size = Vector2(320, 568)
+	ui.set_setting("large_text", true)
+	ui.now_override = now
+	ui.state.add_asset((ui.catalog["buy_safe_house"] as AcquireJob).asset, "safe_house")
+	ui.state.stock["brick"] = 2
+	ui.state.stock["baggie"] = 1
+	var deals: Array[Dictionary] = []
+	for id in ["arcade_sale", "split_safe", "split_safe"]:
+		var why: String = ui.start_job(id)
+		check(why.is_empty(), "start an active jobs fixture: %s %s" % [id, why])
+		if not why.is_empty():
+			return
+		deals.append(ui.state.contracts.back())
+		ui.now_override += 4
+	var sale := deals[0]
+	var earlier := deals[1]
+	var later := deals[2]
+	ui.now_override = int(sale.due)
+	ui.follow("maps:palm_arcade:arcade_sale")
+	await frames(3)
+	var maps = ui.apps["maps"]
+	var jobs := maps.find_child("ActiveJobs", true, false) as Button
+	check(jobs != null and jobs.is_visible_in_tree(), "Maps shows the active jobs control")
+	if jobs == null:
+		return
+	jobs.pressed.emit()
+	await frames(3)
+	var rows: VBoxContainer = maps.sheet_content
+	check(rows.get_child_count() == 4 and rows.get_child(1).name == "ActiveJob_" + str(sale.uid)
+		and rows.get_child(2).name == "ActiveJob_" + str(earlier.uid) and overflow(ui, 320.0).is_empty(),
+		"the jobs drawer fits compact Large Text and lists ready and soonest jobs first")
+	var countdown: Label = maps.clock_labels.get(later.uid)
+	check(countdown != null, "the second den job has its own countdown")
+	if countdown != null:
+		var previous := countdown.text
+		maps.tick(ui.now() + 1)
+		check(countdown.text != previous and maps.clock_labels.get(later.uid) == countdown,
+			"the jobs countdown updates in place")
+	check(ui.back() and ui.current == "maps" and maps.action_button != null and maps.showing_contract(str(sale.uid)),
+		"Back closes the jobs drawer and returns to the previous ticket")
+	jobs.pressed.emit()
+	ui.now_override = int(earlier.due)
+	ui.refresh()
+	await frames(3)
+	var second_row := maps.find_child("ActiveJob_" + str(later.uid), true, false) as Button
+	check(second_row != null, "both copies of a job at one place appear in the drawer")
+	if second_row != null:
+		second_row.pressed.emit()
+		await frames(3)
+		var running_status := maps.find_child("RunningJobStatus", true, false) as Control
+		check(maps.selected == "safe_house" and maps.showing_contract(str(later.uid)) and maps.action_button == null
+			and running_status != null and running_status.is_visible_in_tree() and ui.state.contracts.size() == 3,
+			"the later row opens its running status without starting or collecting a job")
+		check(ui.back() and ui.current == "maps" and maps.sheet_content.has_node("ActiveJobsTitle"),
+			"Back from an active job returns to the jobs drawer")
+	ui.follow("maps:%s:%s:%s" % [earlier.place, earlier.job, earlier.uid])
+	await frames(3)
+	check(maps.showing_contract(str(earlier.uid)) and maps.action_button != null and maps.action_button.text == "Collect",
+		"a saved job deep link opens the earlier copy's collection ticket")
+	if maps.action_button != null:
+		maps.action_button.pressed.emit()
+		await frames(3)
+		check(ui.state.contracts.size() == 2 and ui.state.contracts.any(func(deal: Dictionary) -> bool: return deal.uid == later.uid),
+			"collecting the first den job leaves the second one running")
 	ui.set_setting("large_text", false)
 
 
