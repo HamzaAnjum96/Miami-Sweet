@@ -668,6 +668,9 @@ func _on_cash(from: int, to: int) -> void:
 
 
 func _on_settled(contract: Dictionary, outcome: Dictionary) -> void:
+	# Maps puts the receipt in its drawer, clear of the landmark and pin.
+	if current == "maps":
+		return
 	var job := Job.of(catalog, contract)
 	var title := "JOB DONE"
 	match str(outcome.get("result", "clean")):

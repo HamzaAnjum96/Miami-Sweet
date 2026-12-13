@@ -162,6 +162,10 @@ static func steps_for(radius: int) -> Array[int]:
 		return [2, 1]
 	if radius <= 10:
 		return [3, 2, 1]
+	if radius >= 18:
+		return [12, 10, 9, 8, 6, 5, 4, 3, 1]
+	if radius >= 14:
+		return [7, 6, 4, 3, 2, 1]
 	return [4, 2, 1, 1]
 
 

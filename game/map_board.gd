@@ -39,7 +39,7 @@ var suggested := ""
 var area_name := ""
 
 var _states: Dictionary = {}
-var _callout: VBoxContainer
+var _callout: CenterContainer
 var _callout_title: Label
 var _callout_sub: Label
 var _callout_fade: Tween
@@ -132,8 +132,8 @@ func _fit() -> void:
 	if size.x <= 0.0 or size.y <= 0.0:
 		return
 	camera.view_size = size
-	_callout.position = Vector2(0, 58)
-	_callout.size.x = size.x
+	_callout.position = Vector2(62, 12)
+	_callout.size.x = maxf(size.x - 124.0, 0.0)
 
 
 func _place_pins() -> void:
@@ -172,7 +172,7 @@ func _place_pins() -> void:
 		var side := 0
 		var ready := pin.chosen and pin.status == JobBoard.Status.READY
 		for direction in [-1, 1] if ready else [1, -1]:
-			var tag := PinLayer.tag_rect(pin.place.title, direction, ready)
+			var tag := PinLayer.tag_rect(pin.place.title, direction, ready, pin.chosen)
 			tag.position += pin.position + PinButton.ANCHOR
 			if visible_rect.encloses(tag) and not _overlaps(tag, obstacles, _mark(pin.position + PinButton.ANCHOR)):
 				side = direction
@@ -227,17 +227,25 @@ static func _edge_point(from: Vector2, to: Vector2, r: Rect2) -> Vector2:
 
 
 func _build_callout() -> void:
-	_callout = VBoxContainer.new()
+	_callout = CenterContainer.new()
 	_callout.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_callout.add_theme_constant_override("separation", -2)
 	_callout.modulate.a = 0.0
 	add_child(_callout)
-	_callout_title = StreetStyle.outlined(StreetStyle.label("", 20, StreetStyle.PAPER, StreetStyle.DISPLAY))
+	var plate := PanelContainer.new()
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.add_theme_stylebox_override("panel", StreetStyle.box(StreetStyle.NIGHT, 4, StreetStyle.FRAME, 1, 2, StreetStyle.INK))
+	_callout.add_child(plate)
+	var text := StreetStyle.column(0)
+	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pad := StreetStyle.margin(text, 8, 4, 8, 6)
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.add_child(pad)
+	_callout_title = StreetStyle.label("", 8, StreetStyle.PAPER, StreetStyle.SMALL)
 	_callout_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_callout.add_child(_callout_title)
-	_callout_sub = StreetStyle.outlined(StreetStyle.label("", 8, StreetStyle.CORAL, StreetStyle.SMALL))
+	text.add_child(_callout_title)
+	_callout_sub = StreetStyle.label("", 8, StreetStyle.CORAL, StreetStyle.SMALL)
 	_callout_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_callout.add_child(_callout_sub)
+	text.add_child(_callout_sub)
 
 
 ## Names the neighbourhood or water under the middle of the visible map,

@@ -100,6 +100,25 @@ func _run() -> void:
 		"Maps opens on the first job at the Night Window")
 	check(maps.board.markers["night_window"].visible and maps.board.markers["tide_pier"].visible,
 		"the map offers the suggested stop and independent trades together")
+	await create_timer(0.4).timeout
+	var rail := maps.sheet_content.get_node_or_null("PlaceRail") as HBoxContainer
+	check(rail != null and rail.get_child_count() == 3, "the first three stops have map shortcuts")
+	if rail and rail.has_node("Place_tide_pier"):
+		var balance: int = ui.state.cash
+		var point := (rail.get_node("Place_tide_pier") as Button).get_global_rect().get_center()
+		for down in [true, false]:
+			var tap := InputEventMouseButton.new()
+			tap.button_index = MOUSE_BUTTON_LEFT
+			tap.position = point
+			tap.pressed = down
+			root.push_input(tap, true)
+		await frames()
+		check(maps.selected == "tide_pier" and ui.state.cash == balance and ui.state.contracts.is_empty(),
+			"switching spots from the drawer browses the jobs without accepting a trade")
+		var night := maps.find_child("Place_night_window", true, false) as Button
+		night.pressed.emit()
+		await frames()
+		check(maps.selected == "night_window" and maps.action_button.text == "Meet Lio", "a shortcut restores the first offer")
 	for k in 3:
 		maps.action_button.pressed.emit()
 		await frames(1)
@@ -478,6 +497,18 @@ func _check_ticket(ui: Control, now: int) -> void:
 	ui.follow("maps:palm_arcade:arcade_sale")
 	await frames(3)
 	var maps = ui.apps["maps"]
+	var quote := maps.sheet_content.get_node_or_null("JobQuote") as Button
+	check(quote != null and maps.sheet_scroll.get_global_rect().encloses(quote.get_global_rect()),
+		"the short sale quote is fully visible with Large text on a compact phone")
+	if quote:
+		quote.pressed.emit()
+		await frames(3)
+		check(maps.sheet_content.get_node_or_null("JobQuote") is PanelContainer and ui.state.contracts.is_empty(),
+			"opening the detailed quote reveals the full terms without starting the sale")
+		var summary := maps.sheet_content.get_node_or_null("OfferSummary") as Button
+		if summary:
+			summary.pressed.emit()
+			await frames(3)
 	var expanded_height: float = maps.sheet.size.y
 	check(maps.action_button != null and maps.action_button.text == "Start sale", "the compact offer has a visible sale action")
 	if maps.action_button == null:

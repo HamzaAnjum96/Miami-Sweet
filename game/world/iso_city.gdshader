@@ -200,11 +200,13 @@ void fragment() {
 		if (((255 - byte(b2.a)) >> 4) == 14) {
 			glow = b2.rgb;
 		}
-		glow *= (row + int(floor(clock * 1.5))) % 3 == 0 ? 0.35 : 1.0;
-		int wx = int(floor(world.x)) + 8192;
-		int wy = int(floor(world.y)) + 8192;
-		if (hh(wx >> 1, wy, int(floor(clock * 0.7 + hh(wx, wy, 1) * 8.0))) > 0.99) {
-			col += vec3(sun_i > 0.5 ? 70.0 : 28.0 * lamp) / 255.0;
+		glow *= (row + int(floor(clock * 1.5))) % 3 == 0 ? 0.28 : 1.7;
+		// Short horizontal ripples stay cool offshore and catch the warm light at the seawall.
+		int column = (int(floor(view_px.x)) + 4096) / 3;
+		if (hh(column, row, int(floor(clock * 0.7 + hh(column, row, 1) * 8.0))) > 0.988) {
+			float shore = min(1.0, float(ls_lamp + ls_shop) / 3.0);
+			vec3 shimmer = mix(vec3(0.055, 0.082, 0.12), vec3(0.23, 0.16, 0.085), shore);
+			col += mix(shimmer * lamp, vec3(0.24, 0.27, 0.28), sun_i);
 		}
 	}
 	col += glow * emission(kind, key);

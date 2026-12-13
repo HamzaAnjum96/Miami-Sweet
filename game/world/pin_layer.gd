@@ -80,26 +80,30 @@ static func paint(ci: CanvasItem, p: PlaceDef, status: int, done: float, chosen:
 	var font: Font = StreetStyle.SMALL
 	var text := p.title.to_upper()
 	var ready := chosen and status == JobBoard.Status.READY
-	var tag := tag_rect(p.title, tag_side, ready)
-	if ready:
-		ci.draw_rect(Rect2(tag.position + Vector2(1, 2), tag.size), Color(0, 0, 0, 0.5))
-	ci.draw_rect(tag, SURFACE if ready else NIGHT)
+	var tag := tag_rect(p.title, tag_side, ready, chosen)
 	var accent := MINT if ready else (CORAL if chosen else Color(PAPER, 0.25))
-	ci.draw_rect(Rect2(tag.position, Vector2(tag.size.x, 1)), accent)
-	ci.draw_string(font, Vector2(tag.position.x + 3, tag.position.y + 9), text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+	var padding := 5 if chosen else 3
+	var baseline := 11 if chosen else 9
+	if chosen:
+		ci.draw_style_box(StreetStyle.box(INK, 4, accent, 1, 2, NIGHT), tag)
+	else:
+		ci.draw_rect(tag, NIGHT)
+		ci.draw_rect(Rect2(tag.position, Vector2(tag.size.x, 1)), accent)
+	ci.draw_string(font, tag.position + Vector2(padding, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1,
 		StreetStyle.SMALL_SIZE, PAPER if status != JobBoard.Status.LOCKED else MUTED)
 	if ready:
-		ci.draw_string(font, Vector2(tag.position.x + 3, tag.position.y + 19), READY_TEXT,
+		ci.draw_string(font, tag.position + Vector2(padding, baseline + 10), READY_TEXT,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, StreetStyle.SMALL_SIZE, MINT)
 
 
 ## Where a place's name sits, relative to the marker: under it, or over it
 ## when side is -1. The map reserves these boxes so names never overlap.
-static func tag_rect(title: String, side: int, ready := false) -> Rect2:
+static func tag_rect(title: String, side: int, ready := false, chosen := false) -> Rect2:
 	var font: Font = StreetStyle.SMALL
 	var width := font.get_string_size(title.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, StreetStyle.SMALL_SIZE).x
 	if ready:
 		width = maxf(width, font.get_string_size(READY_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, StreetStyle.SMALL_SIZE).x)
-	var height := 22.0 if ready else 11.0
+	var padding := 5.0 if chosen else 3.0
+	var height := (26.0 if ready else 16.0) if chosen else 11.0
 	var top := RADIUS + 3.0 if side > 0 else -(RADIUS + 3.0) - height
-	return Rect2(Vector2(floorf(-width * 0.5) - 3.0, top), Vector2(ceilf(width) + 6.0, height))
+	return Rect2(Vector2(floorf(-width * 0.5) - padding, top), Vector2(ceilf(width) + padding * 2.0, height))
