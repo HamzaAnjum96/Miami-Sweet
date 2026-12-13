@@ -1,16 +1,27 @@
 class_name MapCamera
 extends Node2D
-## The city is drawn beneath this node. Keep the translation pixel-aligned and
-## project pins through that same transform, even during an inertial drag.
+## The city is drawn beneath this node in view pixels: the isometric picture at
+## 1x. City data in map units is projected into view pixels at ground level.
+## Keep the translation pixel-aligned and place pins through that same
+## transform, even during an inertial drag.
 
 signal moved
 
-const STEPS := [0.5, 1.0, 2.0, 3.0]
+const STEPS := [0.25, 0.5, 1.0, 2.0]
 const PINCH_STEP := 1.3
+## How far past the city's edge, in map units, the middle of the view may go.
+const MARGIN := 60.0
 
-@export var min_zoom := 0.5
-@export var max_zoom := 3.0
+@export var min_zoom := 0.25
+@export var max_zoom := 2.0
+## The city in map units. The middle of the view stays over it.
 @export var bounds := Rect2(0, 0, 1000, 2000)
+## Map units to view pixels at ground level.
+var projection := Transform2D(Vector2(2, 1), Vector2(-2, 1), Vector2(4000, 210)):
+	set(value):
+		projection = value
+		_unproject = value.affine_inverse()
+		center = center
 
 var view_size := Vector2(360, 400):
 	set(value):
@@ -22,11 +33,12 @@ var inset_bottom := 0.0:
 		if value != inset_bottom:
 			inset_bottom = value
 			center = center
-var center := Vector2(500, 1000):
+## The view pixel in the middle of the screen.
+var center := Vector2(3000, 1710):
 	set(value):
 		center = _clamped(value)
 		_apply()
-var _zoom := 1.0
+var _zoom := 0.5
 var zoom_level: float:
 	get:
 		return _zoom
@@ -41,6 +53,7 @@ var reduce_motion := false:
 				snap_to(_destination)
 			_velocity = Vector2.ZERO
 
+var _unproject := projection.affine_inverse()
 var _velocity := Vector2.ZERO
 var _touches: Dictionary = {}
 var _glide: Tween
@@ -52,12 +65,24 @@ func _init() -> void:
 	_apply()
 
 
-func to_screen(point: Vector2) -> Vector2:
-	return transform * point
+## View pixels to the screen.
+func to_screen(view_point: Vector2) -> Vector2:
+	return transform * view_point
 
 
-func to_world(screen_point: Vector2) -> Vector2:
+## The screen to view pixels.
+func to_view(screen_point: Vector2) -> Vector2:
 	return (screen_point - transform.origin) / zoom_level
+
+
+## A point of the city, in map units, on the screen at ground level.
+func map_to_screen(point: Vector2) -> Vector2:
+	return transform * (projection * point)
+
+
+## The point of the city, in map units, on the ground under a screen point.
+func screen_to_map(screen_point: Vector2) -> Vector2:
+	return _unproject * to_view(screen_point)
 
 
 ## Android sends incremental scale factors. Only commit whole steps, so
@@ -109,7 +134,7 @@ func zoom_at(factor: float, screen_point: Vector2) -> void:
 		_pinch = 1.0
 
 
-## Keep the world point under the cursor or pinch centre, subject to bounds.
+## Keep the view point under the cursor or pinch centre, subject to bounds.
 func step(direction: int, screen_point := Vector2(-1, -1)) -> void:
 	_stop()
 	var index := clampi(STEPS.find(zoom_level) + direction, 0, STEPS.size() - 1)
@@ -117,11 +142,12 @@ func step(direction: int, screen_point := Vector2(-1, -1)) -> void:
 	if target == zoom_level:
 		return
 	var anchor := screen_point if screen_point.x >= 0.0 else (view_size - Vector2(0, inset_bottom)) * 0.5
-	var point := to_world(anchor)
+	var point := to_view(anchor)
 	_zoom = target
 	center = point - (anchor - view_size * 0.5) / zoom_level
 
 
+## Glides to a view point.
 func focus(point: Vector2, to_zoom := -1.0, seconds := 0.45) -> void:
 	_stop()
 	if to_zoom > 0.0:
@@ -161,15 +187,16 @@ func _nearest_step(value: float) -> float:
 	return best
 
 
+## Keeps the ground under the middle of the view over the city. Moving the
+## view down by d pixels moves the ground point d / 2 map units along both
+## axes, so the part of the screen behind the job sheet buys that much more.
 func _clamped(point: Vector2) -> Vector2:
-	var half := view_size / zoom_level * 0.5
-	# Outer pin centres can lie just 30 canvas pixels inland at overview.
-	var margin := Vector2(16.0 / zoom_level, 0) if zoom_level == 0.5 else Vector2.ZERO
-	var covered := clampf(inset_bottom, 0.0, view_size.y) / zoom_level
-	var lo := bounds.position + half - margin
-	var hi := bounds.end - half + margin + Vector2(0, covered)
-	return Vector2(clampf(point.x, lo.x, hi.x) if lo.x <= hi.x else bounds.get_center().x,
-		clampf(point.y, lo.y, hi.y) if lo.y <= hi.y else bounds.get_center().y + covered * 0.5)
+	var covered := clampf(inset_bottom, 0.0, view_size.y) / zoom_level * 0.5
+	var area := bounds.grow(MARGIN)
+	area.end += Vector2(covered, covered)
+	var ground := _unproject * point
+	var kept := ground.clamp(area.position, area.end)
+	return point if kept == ground else projection * kept
 
 
 func _apply() -> void:

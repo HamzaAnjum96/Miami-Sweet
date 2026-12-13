@@ -2,10 +2,12 @@ class_name MapLabels
 extends Node2D
 ## Names on the map in the pixel font, a constant size on screen over the
 ## moving city. What shows depends on the zoom step: water and neighbourhoods
-## always, then causeways, shields and street names from 1x, then parks and
+## always, then causeways, shields and street names from 1/2x, then parks and
 ## islands as they come into range. Text is only ever level or turned a
 ## quarter, so its pixels stay square. Labels never overlap each other or a
 ## pin, and a label that would be cut off at the edge waits until it fits.
+## Thresholds are on the flat map's scale, where 1x showed a map unit as a
+## pixel; the isometric view shows it about twice as large.
 
 const StreetStyle = preload("res://game/skin.gd")
 const PAPER := Color("#fff2e0")
@@ -65,7 +67,7 @@ func _draw() -> void:
 	_taken.clear()
 	for r in obstacles:
 		_taken.append(r.grow(3.0))
-	var z := camera.zoom_level
+	var z := camera.zoom_level * 2.0
 	var view := Rect2(Vector2(4, 4), camera.view_size - Vector2(8, 8 + inset_bottom))
 	var low := z < 0.75
 	# Neighbourhoods that matter now, then the water, then the rest.
@@ -82,19 +84,21 @@ func _draw() -> void:
 		if pass_related:
 			for m in city.landmarks:
 				if m.kind == LandmarkDef.Kind.WATER and z >= _step_for(m.min_zoom):
-					_place_text(m.title, m.position, m.angle, SIZE, Color(MINT, 0.75), _wide, view)
+					_place_text(m.title, m.position, _on_screen(m.angle), SIZE, Color(MINT, 0.75), _wide, view)
 	if z >= 0.95:
 		for bridge in city.causeways:
 			if bridge.path.size() > 1 and bridge.title != "Tide Pier":
 				var seg := _longest(bridge.path)
-				var angle := _upright((seg[1] - seg[0]).angle())
-				var normal := Vector2.from_angle(angle - PI / 2) * (9.0 / z)
-				_place_text(bridge.title.to_upper(), (seg[0] + seg[1]) * 0.5 + normal, rad_to_deg(angle), SIZE,
+				var a := camera.map_to_screen(seg[0])
+				var b := camera.map_to_screen(seg[1])
+				var angle := _upright((b - a).angle())
+				var normal := Vector2.from_angle(_quarter(angle) - PI / 2) * 9.0
+				_place_text(bridge.title.to_upper(), camera.screen_to_map((a + b) * 0.5 + normal), rad_to_deg(angle), SIZE,
 					Color(MUTED, 0.9 if bridge.unlock_level <= level else 0.55), _body, view)
 	for m in city.landmarks:
 		if m.kind != LandmarkDef.Kind.WATER and z >= _step_for(m.min_zoom):
 			var tint := LEAF if m.kind == LandmarkDef.Kind.PARK else PAPER
-			_place_text(m.title.to_upper(), m.position, m.angle, SIZE, tint, _body, view)
+			_place_text(m.title.to_upper(), m.position, _on_screen(m.angle), SIZE, tint, _body, view)
 	if z >= 0.95:
 		for road in city.roads:
 			if not road.shield.is_empty():
@@ -105,12 +109,13 @@ func _draw() -> void:
 				_street(road, view)
 
 
-## Places one label centred on a city point. Returns false if it didn't fit.
+## Places one label centred on a city point, turned by an angle on screen.
+## Returns false if it didn't fit.
 func _place_text(text: String, at: Vector2, degrees: float, size: int, color: Color, font: Font,
 		view: Rect2, sub := "") -> bool:
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var height := size + 2.0 + (10.0 if not sub.is_empty() else 0.0)
-	var centre := camera.to_screen(at).round()
+	var centre := camera.map_to_screen(at).round()
 	var angle := _quarter(deg_to_rad(degrees))
 	var box := _box(centre, Vector2(width + 6, height + 4), angle)
 	if not _free(box, view):
@@ -130,6 +135,12 @@ func _place_text(text: String, at: Vector2, degrees: float, size: int, color: Co
 	return true
 
 
+## An angle on the flat map (degrees) as an upright angle on screen (degrees).
+func _on_screen(degrees: float) -> float:
+	var d := camera.projection.basis_xform(Vector2.from_angle(deg_to_rad(degrees)))
+	return rad_to_deg(_upright(d.angle()))
+
+
 ## Pixel text is only drawn level or turned a quarter.
 static func _quarter(angle: float) -> float:
 	var a := wrapf(angle, -PI, PI)
@@ -143,8 +154,8 @@ func _shields(road: RoadDef, view: Rect2) -> void:
 	var gap := 260.0
 	var carry := 90.0
 	for k in range(1, road.path.size()):
-		var a := camera.to_screen(road.path[k - 1])
-		var b := camera.to_screen(road.path[k])
+		var a := camera.map_to_screen(road.path[k - 1])
+		var b := camera.map_to_screen(road.path[k])
 		var length := a.distance_to(b)
 		var t := carry
 		while t < length:
@@ -167,7 +178,7 @@ func _street(road: RoadDef, view: Rect2) -> void:
 	var best_a := Vector2.ZERO
 	var best_b := Vector2.ZERO
 	for k in range(1, road.path.size()):
-		var cut := _clip_segment(camera.to_screen(road.path[k - 1]), camera.to_screen(road.path[k]), view)
+		var cut := _clip_segment(camera.map_to_screen(road.path[k - 1]), camera.map_to_screen(road.path[k]), view)
 		if cut.size() == 2 and cut[0].distance_to(cut[1]) > best_a.distance_to(best_b):
 			best_a = cut[0]
 			best_b = cut[1]
@@ -175,7 +186,7 @@ func _street(road: RoadDef, view: Rect2) -> void:
 	if best_a.distance_to(best_b) < width + 24.0:
 		return
 	var angle := _upright((best_b - best_a).angle())
-	_place_text(road.title.to_upper(), camera.to_world((best_a + best_b) * 0.5), rad_to_deg(angle), SIZE, Color(PAPER, 0.85), _body, view)
+	_place_text(road.title.to_upper(), camera.screen_to_map((best_a + best_b) * 0.5), rad_to_deg(angle), SIZE, Color(PAPER, 0.85), _body, view)
 
 
 func _free(box: Rect2, view: Rect2) -> bool:

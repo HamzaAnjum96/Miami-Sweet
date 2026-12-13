@@ -1,0 +1,382 @@
+class_name IsoCityView
+extends Node2D
+## Draws the isometric city in view pixels (the baked picture at 1x), as a
+## child of the MapCamera. From 1/2x in, 256 px chunks record what each pixel
+## is (colour, lights, sun, height) and a shader lights them by the clock, so
+## the city flickers, glints and drifts under clouds. At 1/4x, a picture at a
+## quarter of the size that the baker lit at four times of day is blended
+## instead; it is always loaded, so there is never a hole. Chunks load in the
+## background as the camera moves (half-size pictures stand in meanwhile), the
+## least recently seen are let go over a budget, and open water with no chunk
+## is drawn by the same shaders from tiny made-up chunks. Over the top: gates
+## on causeways that are closed and the lighthouse beam.
+
+const DIR := "res://assets/iso/"
+const CHUNK := 256
+const NEAR := preload("res://game/world/iso_city.gdshader")
+const FAR := preload("res://game/world/iso_far.gdshader")
+const DISTRICTS := preload("res://assets/iso/districts.png")
+## Chunks kept in memory close up and at half size; each is about a megabyte.
+const KEEP := [40, 16]
+## How high over the ground, at most, pins float at the overview.
+const LOW_PIN := 24.0
+const GOLD := Color("#ffd59d")
+const CORAL := Color("#ff9f89")
+const WHITE := Color("#f4efe8")
+const POST := Color("#2b2733")
+
+@export var city: CityData
+## The player's level: neighbourhoods above it are veiled.
+var level := 1:
+	set(value):
+		level = value
+		_apply_locks()
+var has_car := false:
+	set(value):
+		if value != has_car:
+			has_car = value
+			if is_instance_valid(_over):
+				_over.queue_redraw()
+## Local time as hours (fractions allowed); the light follows it.
+var local_hour := 12.0:
+	set(value):
+		if not is_equal_approx(value, local_hour):
+			local_hour = value
+			_apply_light()
+## Stills the flicker, clouds, water and beam (Settings > Reduce motion).
+var reduce_motion := false
+## The place whose building is outlined, or "".
+var focus_place := "":
+	set(value):
+		if value != focus_place:
+			focus_place = value
+			if _near_mat:
+				_near_mat.set_shader_parameter("focus", place_index(value))
+## Load chunks as they're needed rather than in the background (tests).
+var sync_loading := false
+## The camera this view is drawn under, for what's on screen.
+var camera: MapCamera
+## The city's neighbourhood outlines on land, for the veil and area names.
+var areas: Array
+## 0 for the lit chunks, 2 for the quarter-size overview.
+var lod := 0
+var light: IsoLight
+## The animation clock in seconds.
+var clock := 0.0
+
+var _near: Layer
+var _far: Layer
+var _over: Layer
+var _near_mat: ShaderMaterial
+var _far_mat: ShaderMaterial
+## Per level of detail: the cells that have a picture, the loaded ones, when each was last wanted.
+var _have: Array[Dictionary] = [{}, {}, {}]
+var _tex: Array[Dictionary] = [{}, {}, {}]
+var _seen: Array[Dictionary] = [{}, {}, {}]
+var _loading: Dictionary = {}
+var _frame := 0
+var _sea_near: ImageTexture
+var _sea_far: ImageTexture
+## How brightly the street lights burn now (the lighthouse turns with them).
+var _lamp := 0.0
+
+static var _manifest: Dictionary = {}
+static var _districts: Dictionary = {}
+
+
+## A canvas that hands its drawing to a callable.
+class Layer extends Node2D:
+	var paint: Callable
+
+	func _draw() -> void:
+		paint.call(self)
+
+
+## The baker's description of the city: sizes, places, chunk lists and light.
+static func manifest() -> Dictionary:
+	if _manifest.is_empty():
+		_manifest = JSON.parse_string(FileAccess.get_file_as_string(DIR + "iso.json"))
+	return _manifest
+
+
+## Map units to view pixels at ground level.
+static func projection() -> Transform2D:
+	var m := manifest()
+	var s := float(m.S)
+	return Transform2D(Vector2(s, s * 0.5), Vector2(-s, s * 0.5), Vector2(m.OX, m.OY))
+
+
+## A place's marker point in view pixels: the middle of its roof, or low over
+## its middle when zoomed right out, where tall roofs would crowd other places.
+static func anchor(p: PlaceDef, zoom := 1.0) -> Vector2:
+	var m := manifest()
+	var info: Dictionary = m.places.get(p.id, {})
+	if info.is_empty():
+		return projection() * p.position
+	var w: Array = info.world
+	var z := float(info.top) if zoom >= 0.5 else minf(float(info.top), LOW_PIN)
+	return Vector2(float(w[0]) - float(w[1]) + float(m.OX), (float(w[0]) + float(w[1])) * 0.5 - z + float(m.OY)).round()
+
+
+static func place_index(id: String) -> int:
+	return int(manifest().places.get(id, {}).get("index", 0))
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var m := manifest()
+	light = IsoLight.new(m.LK)
+	if not _districts.has(city):
+		_districts[city] = CityGenerator.district_areas(city)
+	areas = _districts[city]
+	for k in 3:
+		for cell: Array in m["lod%d" % k]:
+			_have[k][Vector2i(int(cell[0]), int(cell[1]))] = true
+	_sea_near = _sea_chunk(m)
+	_sea_far = _sea_overview(m)
+	_far_mat = _material(FAR)
+	_near_mat = _material(NEAR)
+	_far = _layer(_paint_far, _far_mat)
+	_near = _layer(_paint_near, _near_mat)
+	_over = _layer(_paint_over, null)
+	# The quarter-size overview is small enough to keep: it is always there to fall back on.
+	for cell: Vector2i in _have[2]:
+		_tex[2][cell] = load(_path(2, cell))
+	_apply_locks()
+	_apply_light()
+
+
+func _material(shader: Shader) -> ShaderMaterial:
+	var m := manifest()
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("origin", Vector2(m.OX, m.OY))
+	mat.set_shader_parameter("districts", DISTRICTS)
+	mat.set_shader_parameter("district_cell", int(m.districts.cell))
+	return mat
+
+
+func _layer(paint: Callable, mat: ShaderMaterial) -> Layer:
+	var layer := Layer.new()
+	layer.paint = paint
+	layer.material = mat
+	layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(layer)
+	return layer
+
+
+## A chunk of open water, one pixel per layer: the colour of the sea, no lights,
+## the sun on a level surface and the height of the water.
+static func _sea_chunk(m: Dictionary) -> ImageTexture:
+	var img := Image.create_empty(2, 2, false, Image.FORMAT_RGBA8)
+	var water: Array = m.water
+	var sun: Array = m.sun_z
+	img.set_pixel(0, 0, Color8(water[0], water[1], water[2], 255))
+	img.set_pixel(1, 0, Color8(0, 0, 0, 255 - (14 << 4)))
+	img.set_pixel(0, 1, Color8(sun[0], sun[1], sun[2], 255))
+	img.set_pixel(1, 1, Color8(0, 0, 0, 255))
+	return ImageTexture.create_from_image(img)
+
+
+## Open water in the overviews, lit at the four times of day.
+static func _sea_overview(m: Dictionary) -> ImageTexture:
+	var img := Image.create_empty(2, 2, false, Image.FORMAT_RGBA8)
+	var lit: Array = m.water_lit
+	for q in 4:
+		img.set_pixel(q & 1, q >> 1, Color8(lit[q][0], lit[q][1], lit[q][2], 255))
+	return ImageTexture.create_from_image(img)
+
+
+## Picks the pictures for a zoom: lit chunks from 1/2x, the overview below.
+func show_zoom(zoom: float) -> void:
+	lod = 0 if zoom >= 0.5 else 2
+	_stream()
+	_far.queue_redraw()
+	_near.queue_redraw()
+	_over.queue_redraw()
+
+
+func is_open(district_index: int) -> bool:
+	return city.districts[district_index].unlock_level <= level
+
+
+## Whether a chunk of this level is loaded (for tests).
+func has_chunk(k: int, cell: Vector2i) -> bool:
+	return _tex[k].has(cell)
+
+
+## Which chunk cells of a level cover a rect of view pixels.
+static func cells(k: int, rect: Rect2) -> Array[Vector2i]:
+	var size := float(CHUNK << k)
+	var out: Array[Vector2i] = []
+	for y in range(floori(rect.position.y / size), floori((rect.end.y - 0.001) / size) + 1):
+		for x in range(floori(rect.position.x / size), floori((rect.end.x - 0.001) / size) + 1):
+			out.append(Vector2i(x, y))
+	return out
+
+
+func _visible() -> Rect2:
+	if camera == null:
+		return Rect2()
+	return Rect2(camera.to_view(Vector2.ZERO), camera.view_size / camera.zoom_level)
+
+
+func _process(delta: float) -> void:
+	if not reduce_motion:
+		clock = fmod(clock + delta, 3600.0)
+		_near_mat.set_shader_parameter("clock", clock)
+		if _lamp > 0.05 and not manifest().beacons.is_empty():
+			_over.queue_redraw()
+	_stream()
+
+
+## Asks for the chunks on screen (and a margin around it), collects the ones
+## that have loaded and lets go of the least recently wanted over the budget.
+func _stream() -> void:
+	if camera == null:
+		return
+	_frame += 1
+	var rect := _visible()
+	if lod == 0:
+		if camera.zoom_level < 1.0:
+			for cell in cells(1, rect):
+				_want(1, cell)
+		for cell in cells(0, rect.grow(96.0)):
+			_want(0, cell)
+	for path: String in _loading.keys():
+		var status := ResourceLoader.load_threaded_get_status(path)
+		if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			continue
+		var entry: Array = _loading[path]
+		_loading.erase(path)
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			_store(entry[0], entry[1], ResourceLoader.load_threaded_get(path))
+		else:
+			_have[entry[0]].erase(entry[1])
+	for k in 2:
+		var held: Dictionary = _tex[k]
+		if held.size() <= KEEP[k]:
+			continue
+		var seen: Dictionary = _seen[k]
+		var order := held.keys()
+		order.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return seen.get(a, 0) < seen.get(b, 0))
+		for i in held.size() - KEEP[k]:
+			if seen.get(order[i], 0) >= _frame:
+				break
+			held.erase(order[i])
+
+
+func _want(k: int, cell: Vector2i) -> void:
+	if not _have[k].has(cell):
+		return
+	_seen[k][cell] = _frame
+	if _tex[k].has(cell):
+		return
+	var path := _path(k, cell)
+	if _loading.has(path):
+		if sync_loading:
+			_loading.erase(path)
+			_store(k, cell, ResourceLoader.load_threaded_get(path))
+		return
+	if sync_loading:
+		_store(k, cell, load(path))
+	elif ResourceLoader.load_threaded_request(path, "Texture2D") == OK:
+		_loading[path] = [k, cell]
+
+
+func _store(k: int, cell: Vector2i, tex: Texture2D) -> void:
+	if tex == null:
+		_have[k].erase(cell)
+		return
+	_tex[k][cell] = tex
+	(_near if k == 0 else _far).queue_redraw()
+
+
+static func _path(k: int, cell: Vector2i) -> String:
+	return "%sl%d/%d_%d.png" % [DIR, k, cell.x, cell.y]
+
+
+func _paint_far(ci: CanvasItem) -> void:
+	var rect := _visible()
+	var quarter := float(CHUNK << 2)
+	for cell in cells(2, rect):
+		var at := Rect2(Vector2(cell) * quarter, Vector2(quarter, quarter))
+		var tex: Texture2D = _tex[2].get(cell)
+		if tex:
+			ci.draw_texture_rect_region(tex, at, Rect2(0, 0, CHUNK, CHUNK))
+		else:
+			ci.draw_texture_rect_region(_sea_far, at, Rect2(0, 0, 1, 1))
+	if lod == 2:
+		return
+	var half := float(CHUNK << 1)
+	for cell in cells(1, rect):
+		var tex: Texture2D = _tex[1].get(cell)
+		if tex:
+			ci.draw_texture_rect_region(tex, Rect2(Vector2(cell) * half, Vector2(half, half)), Rect2(0, 0, CHUNK, CHUNK))
+
+
+func _paint_near(ci: CanvasItem) -> void:
+	if lod != 0:
+		return
+	for cell in cells(0, _visible()):
+		var at := Rect2(Vector2(cell * CHUNK), Vector2(CHUNK, CHUNK))
+		var tex: Texture2D = _tex[0].get(cell)
+		if tex:
+			ci.draw_texture_rect_region(tex, at, Rect2(0, 0, CHUNK, CHUNK))
+		elif not _have[0].has(cell):
+			ci.draw_texture_rect_region(_sea_near, at, Rect2(0, 0, 1, 1))
+
+
+func _paint_over(ci: CanvasItem) -> void:
+	var p := projection()
+	for bridge in city.causeways:
+		if not bridge.is_open(level, has_car) and bridge.path.size() > 1:
+			_gate(ci, p, bridge.path[0], bridge.path[1])
+	if reduce_motion or _lamp < 0.05:
+		return
+	for b: Array in manifest().beacons:
+		var at := Vector2(b[0], b[1])
+		var turn := clock * 0.9
+		var beam := PackedVector2Array([at])
+		for side: float in [-0.12, 0.12]:
+			var d := Vector2.from_angle(turn + side) * 150.0
+			beam.append(at + Vector2(d.x - d.y, (d.x + d.y) * 0.5))
+		ci.draw_colored_polygon(beam, Color(GOLD, 0.18 * _lamp))
+
+
+## A striped barrier across the near end of a closed causeway, on posts.
+func _gate(ci: CanvasItem, p: Transform2D, a: Vector2, toward: Vector2) -> void:
+	var along := (toward - a).normalized()
+	var across := along.orthogonal()
+	var at := a + along * 4.0
+	var lift := Vector2(0, -4)
+	for k in range(-4, 4):
+		var from := (p * (at + across * k)).round() + lift
+		var to := (p * (at + across * (k + 1))).round() + lift
+		ci.draw_line(from, to, CORAL if posmod(k, 2) == 0 else WHITE, 2.0)
+	for k: int in [-4, 4]:
+		var foot := (p * (at + across * k)).round()
+		ci.draw_rect(Rect2(foot + Vector2(-1, -5), Vector2(2, 6)), POST)
+
+
+func _apply_locks() -> void:
+	if not is_instance_valid(_over):
+		return
+	var bits := 0
+	for i in city.districts.size():
+		if not is_open(i):
+			bits |= 1 << i
+	for mat in [_near_mat, _far_mat]:
+		mat.set_shader_parameter("locked", bits)
+	_over.queue_redraw()
+
+
+func _apply_light() -> void:
+	if light == null:
+		return
+	var params := light.params(local_hour)
+	for k: String in params:
+		_near_mat.set_shader_parameter(k, params[k])
+	_lamp = params.lamp
+	_far_mat.set_shader_parameter("key_w", IsoLight.key_weights(local_hour))
+	_over.queue_redraw()

@@ -1,7 +1,8 @@
 extends SceneTree
 ## Renders previews of the map with the real job board, using the same
 ## MapBoard the Maps app uses: the whole city mid-game, and phone-sized views
-## at all four zoom levels. Needs a display (not --headless); on a server:
+## at all four zoom levels, by day and by night. Needs a display (not
+## --headless); on a server:
 ##   xvfb-run godot --rendering-driver opengl3 --script res://tools/map_preview.gd
 ## Writes build/previews/map-*.png.
 
@@ -33,7 +34,8 @@ func _run() -> void:
 	var run := JobRunner.new(mid, jobs, GameEvents.new(), func(_s: GameState) -> bool: return true)
 	run.start("split_flat", 1000)
 	run.start("club_supply", 1200)
-	await _shot(mid, 1500, Vector2(500, 1000), Vector2(500, 1000), 0.5, "", OUT + "/map-overview.png", 2)
+	await _shot(mid, 1500, Vector2(1500, 805), Vector2(500, 1000), 0.25, "", OUT + "/map-overview.png", 1, 12.5)
+	await _shot(mid, 1500, Vector2(1500, 805), Vector2(500, 1000), 0.25, "", OUT + "/map-overview-night.png", 1, 22.5)
 
 	# Tide Pier after the tutorial, and Club Azul in the progressed game.
 	var fresh := GameState.new()
@@ -41,18 +43,22 @@ func _run() -> void:
 	for id in ["tut_meet", "tut_pickup", "tut_sale"]:
 		run2.start(id, 10)
 		run2.settle(fresh.contracts[0].uid, 10)
-	await _shot(fresh, 20, Vector2(360, 800), Vector2(400, 1080), 1.0, "tide_pier", OUT + "/map-phone.png", 3)
-	await _shot(fresh, 20, Vector2(360, 800), Vector2(380, 1060), 2.0, "tide_pier", OUT + "/map-phone-close.png", 3)
-	await _shot(mid, 1500, Vector2(360, 800), Vector2(700, 1000), 0.5, "club_azul", OUT + "/map-phone-far.png", 3)
-	await _shot(mid, 1500, Vector2(360, 800), Vector2(830, 1060), 3.0, "club_azul", OUT + "/map-phone-beach.png", 3)
+	await _shot(fresh, 20, Vector2(360, 800), Vector2(400, 1080), 1.0, "tide_pier", OUT + "/map-phone.png", 2, 12.5)
+	await _shot(fresh, 20, Vector2(360, 800), Vector2(400, 1080), 1.0, "tide_pier", OUT + "/map-phone-dusk.png", 2, 19.2)
+	await _shot(fresh, 20, Vector2(360, 800), Vector2(400, 1080), 1.0, "tide_pier", OUT + "/map-phone-night.png", 2, 22.5)
+	await _shot(fresh, 20, Vector2(360, 800), Vector2(380, 1060), 2.0, "tide_pier", OUT + "/map-phone-close.png", 2, 21.0)
+	await _shot(mid, 1500, Vector2(360, 800), Vector2(700, 1000), 0.5, "club_azul", OUT + "/map-phone-far.png", 2, 18.0)
+	await _shot(mid, 1500, Vector2(360, 800), Vector2(400, 1100), 0.25, "club_azul", OUT + "/map-phone-overview.png", 2, 22.5)
+	await _shot(mid, 1500, Vector2(360, 800), Vector2(845, 1060), 2.0, "club_azul", OUT + "/map-phone-beach.png", 2, 22.5)
 	run.events.free()
 	run2.events.free()
 	await process_frame
 	quit()
 
 
+## A picture of the map centred on a point in map units, at an hour of the day.
 func _shot(state: GameState, now: int, extent: Vector2, center: Vector2, zoom: float, selected: String,
-		path: String, scale := 2) -> void:
+		path: String, scale := 2, hour := 12.0) -> void:
 	var vp := SubViewport.new()
 	vp.size = Vector2i(extent * scale)
 	vp.size_2d_override = Vector2i(extent)
@@ -62,9 +68,11 @@ func _shot(state: GameState, now: int, extent: Vector2, center: Vector2, zoom: f
 	var board: Control = Board.new()
 	board.size = extent
 	vp.add_child(board)
+	board.view.sync_loading = true
+	board.view.local_hour = hour
 	await process_frame
 	board.camera.zoom_level = zoom
-	board.camera.center = center
+	board.camera.center = board.camera.projection * center
 	var states := {}
 	var progress := {}
 	var related := {}
