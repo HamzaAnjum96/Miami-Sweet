@@ -10,6 +10,6 @@ title = "See the Port Warehouse listing"
 text = "Dina is selling the Port Warehouse on Dodge Island. That's the big league."
 link = "estate:buy_warehouse"
 link_label = "View listing"
-min_level = 10
+min_rep = 3600
 done_owns = "warehouse"
 quiet = true

@@ -9,4 +9,4 @@ order = 270
 title = "{job} at {place}"
 text = "Rosa got her market: the Big Table at Starling Estate. Meet her there."
 jobs = Array[String](["table_brief", "table_taffy", "table_showcase"])
-min_level = 10
+min_rep = 3600

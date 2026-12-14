@@ -30,10 +30,10 @@ static func current(state: GameState, catalog: Dictionary) -> Dictionary:
 
 
 static func is_open(lead: LeadDef, state: GameState) -> bool:
-	if state.level() < lead.min_level:
+	if state.rep < lead.min_rep:
 		return false
-	for flag in lead.needs:
-		if not state.flags.get(flag, false):
+	for need in lead.needs:
+		if not Array(need.split("|")).any(func(flag: String) -> bool: return state.flags.get(flag, false)):
 			return false
 	return true
 
@@ -46,9 +46,9 @@ static func is_done(lead: LeadDef, state: GameState) -> bool:
 		return true
 	if not lead.done_seen.is_empty() and state.flags.get(seen_flag(lead.done_seen), false):
 		return true
-	# A lead times out at its level, but a chain the player has started stays
-	# the lead until it's finished.
-	if lead.done_level > 0 and state.level() >= lead.done_level and not underway(lead, state):
+	# A lead times out at its reputation, but a chain the player has started
+	# stays the lead until it's finished.
+	if lead.done_rep > 0 and state.rep >= lead.done_rep and not underway(lead, state):
 		return true
 	return not lead.jobs.is_empty() and step(lead, state).is_empty()
 
@@ -62,7 +62,7 @@ static func underway(lead: LeadDef, state: GameState) -> bool:
 ## The first job in a lead's chain the player hasn't done, or "".
 static func step(lead: LeadDef, state: GameState) -> String:
 	for job_id in lead.jobs:
-		if not state.flags.get("done:" + job_id, false):
+		if not state.flags.get("done:" + job_id, false) and not state.flags.get("did:" + job_id, false):
 			return job_id
 	return ""
 

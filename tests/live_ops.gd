@@ -60,11 +60,9 @@ func _initialize() -> void:
 	var pickup: Dictionary = catalog["pier_pickup"].quote(state)
 	check(int(pickup.cost.cash) == 30 and int(pickup.seconds) == 15, "a pickup still costs $30 but is quicker")
 	check(int(catalog["buy_stash_flat"].quote(state).seconds) == catalog["buy_stash_flat"].seconds, "buying property is never boosted")
-	var newcomer := GameState.new()
-	newcomer.clock = state.clock
-	newcomer.flags["done:tut_pickup"] = true
-	newcomer.stock["baggie"] = 1
-	check(int(catalog["tut_sale"].quote(newcomer).reward.cash) == 45, "the tutorial sale is always $45")
+	var run_quote: Dictionary = catalog["lio_catch_up"].quote(state)
+	check(int(run_quote.reward.cash) == 30 and int(run_quote.seconds) == 60 and not run_quote.has("events"),
+		"recovery work is never boosted: Lio's sale stays $30 a minute")
 	state.clock = at("2026-11-10T12:00:00")
 	check(not catalog["arcade_sale"].quote(state).has("events"), "no event, no boost")
 
@@ -108,19 +106,23 @@ func _initialize() -> void:
 	check(first.size() == 1 and first[0].contact == "lio" and first[0].link == "maps:night_window:tut_meet",
 		"a new game starts with one text from Lio pointing at the Night Window")
 	check(phone.tick(friday + 60).is_empty(), "and it arrives once")
-	for id in ["tut_meet", "tut_pickup", "tut_sale"]:
-		phone.start(id, friday + 100)
-		phone.settle(fresh.contracts[0].uid, friday + 100)
+	var step_at := friday + 100
+	for id in ["tut_meet", "lio_catch_up", "pier_pickup", "arcade_sale"]:
+		phone.start(id, step_at)
+		step_at = int(fresh.contracts[0].due)
+		phone.settle(fresh.contracts[0].uid, step_at)
+		step_at += 1
 	var ids := fresh.flags.keys().filter(func(f: String) -> bool: return f.begins_with("msg:"))
-	check("msg:tut_pickup" in ids and "msg:tut_sale" in ids and "msg:tut_done" in ids and "msg:stash_tip" in ids,
-		"each tutorial step sends the next hint")
+	check("msg:lead:first_run" in ids and "msg:lead:own_stock" in ids and "msg:tut_sale" in ids and "msg:tut_done" in ids
+		and "msg:stash_tip" in ids, "each opening step sends the next hint")
 	check(fresh.inbox.any(func(m: Dictionary) -> bool: return m.link == "maps:tide_pier:pier_pickup"),
 		"after the first sale, Lio recommends the pier pickup")
 	check(fresh.inbox.any(func(m: Dictionary) -> bool: return m.contact == "rosa" and str(m.text).begins_with("Bake sale")),
 		"Tía Rosa texts about tomorrow's bake sale")
 	check(fresh.contracts.is_empty(), "texts never start a job")
 	fresh.rep = 30
-	phone.start("pier_pickup", friday + 200)
+	fresh.cash += 30
+	check(phone.start("pier_pickup", friday + 200) == "", "a second pickup starts")
 	check(fresh.inbox.any(func(m: Dictionary) -> bool: return m.link == "maps:tide_pier:pier_ten" and m.contact == "lio"),
 		"level 2 brings Lio's ten-pack recommendation")
 	check(fresh.flags.get("msg:perk_tip", false) and fresh.flags.get("msg:job:violet_counter", false), "and the perk tip and Nico's counter offer")

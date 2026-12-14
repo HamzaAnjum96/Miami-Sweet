@@ -9,5 +9,5 @@ order = 10
 title = "Meet Lio at the Night Window"
 text = "Lio here. Stop by the Night Window for leads or paid work. The city's open for business."
 jobs = Array[String](["tut_meet"])
-done_level = 2
+done_rep = 30
 replaces = "welcome"

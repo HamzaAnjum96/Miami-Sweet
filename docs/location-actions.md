@@ -12,12 +12,12 @@ An accepted contract also keeps its title, briefing and completion flags. Offer 
 
 ## Follow-on work
 
-- **Opening and recovery.** P03 can add `ContactJob` paid work with an empty cost. Existing repeatable work at Night Window remains available with an empty wallet.
+- **Opening and recovery.** The opening is meet Lio, run her sale, buy at Tide Pier, sell at Palm Arcade. Lio's sale (`lio_catch_up`) is an `ErrandJob`: a `ContactJob` kind of paid work with an empty cost, no vehicle and no property. It pays $30 a minute and stays open all game. Bigger runs at the same place (`lio_hotel_drop`, `lio_estate_run`) need only a `StreetRepRequirement`. They pay more per minute, but less than trading. Events never boost them. Every collected job sets `did:<id>`, so Lio's leads can follow repeatable work.
 - **Trade.** P04 can give a `SaleJob` a `selling_scope` and `selling_rep_gain`, then use `SellingRepRequirement` on offers that need standing with that business or network. The accepted scope and award are frozen in the contract. A clean, stock-consuming sale credits that scope when collected. Street reputation comes from `state.rep`. Individual loyalty and live thresholds belong to the trade work.
 - **Production.** P05 can extend `ProcessJob` with recipes and facility requirements. Define inputs and outputs in the quote and return the owned property's ID from `work_site`. Additional recipes at the same property share the same reservation.
 - **Fleet.** P06 can add vehicle compatibility and assignment through the current `vehicle` requirement and the saved vehicle UID. Release follows saved collection. Purchases carry an ownership snapshot so their accepted asset and garage reservation survive a reload.
 
-Legacy level bands still pace optional guidance and order existing listings. Trade and property eligibility use the activity's requirements. The guided opening, final reputation thresholds and rotating offers follow in their own slices.
+Lio's leads and texts open by street reputation and by what the player has done (`min_rep`, `done_rep` and `needs` in `data/leads`), not by level. Job level bands still order existing listings and Lio's recommendations. Trade and property eligibility use the activity's requirements. The guided opening, final reputation thresholds and rotating offers follow in their own slices.
 
 ## Existing saves
 

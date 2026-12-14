@@ -9,5 +9,5 @@ order = 90
 title = "Meet Marco at Marco's Wharf"
 text = "Someone you should meet: Marco, at Marco's Wharf on Dodge Island. He deals in bricks."
 jobs = Array[String](["meet_marco"])
-min_level = 4
-done_level = 5
+min_rep = 200
+done_rep = 400

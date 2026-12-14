@@ -10,5 +10,5 @@ title = "Rent the Lock-up for a garage"
 text = "Beach work needs a car, and a car needs a garage. Dina is renting a Lock-up in Wynwood."
 link = "estate:buy_lockup"
 link_label = "View listing"
-min_level = 5
+min_rep = 400
 done_owns = "lockup"

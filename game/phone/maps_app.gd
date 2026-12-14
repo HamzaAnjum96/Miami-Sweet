@@ -7,8 +7,7 @@ extends PhoneApp
 ## don't own opens its listing in Real Estate.
 
 const Board = preload("res://game/map_board.gd")
-const TUTORIAL := ["tut_meet", "tut_pickup", "tut_sale"]
-const KINDS := {"MEETING": "MEET", "PICKUP": "PICKUP", "SALE": "SALE", "DROP": "DROP", "DEN": "DEN", "BUY": "BUY"}
+const KINDS := {"MEETING": "MEET", "WORK": "WORK", "PICKUP": "PICKUP", "SALE": "SALE", "DROP": "DROP", "DEN": "DEN", "BUY": "BUY"}
 const STARTER_STOPS: Array[String] = ["tide_pier", "palm_arcade", "night_window"]
 const DRAWER := Color("#21182f")
 const TRIM := Color("#aa82d6")

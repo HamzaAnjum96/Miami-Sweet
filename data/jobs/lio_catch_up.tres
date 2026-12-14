@@ -1,12 +1,14 @@
-[gd_resource type="Resource" script_class="ContactJob" format=3]
+[gd_resource type="Resource" script_class="ErrandJob" format=3]
 
-[ext_resource type="Script" path="res://game/jobs/contact_job.gd" id="3_rjsld"]
+[ext_resource type="Script" path="res://game/jobs/errand_job.gd" id="1_errand"]
 
 [resource]
-script = ExtResource("3_rjsld")
-pay = 10
+script = ExtResource("1_errand")
+pay = 30
 id = "lio_catch_up"
-title = "Catch up with Lio"
+title = "Run Lio's sale"
+blurb = "Lio's buyer is waiting at Palm Arcade. Carry her bag over, bring back the money and keep $30. It costs you nothing, and she always has one going."
 place = "night_window"
-seconds = 30
-rep = 4
+seconds = 60
+rep = 8
+verb = "Run the sale"

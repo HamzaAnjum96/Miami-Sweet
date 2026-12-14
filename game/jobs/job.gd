@@ -58,7 +58,7 @@ const LOCATION_BUSY := "Work is already active here"
 func action() -> String:
 	if not verb.is_empty():
 		return verb
-	return {"MEETING": "Meet", "PICKUP": "Start pickup", "SALE": "Start sale", "DROP": "Start drop",
+	return {"MEETING": "Meet", "WORK": "Start work", "PICKUP": "Start pickup", "SALE": "Start sale", "DROP": "Start drop",
 		"DEN": "Start den work", "BUY": "Buy"}.get(kind(), "Start")
 
 
@@ -83,7 +83,7 @@ func resolve(contract: Dictionary, _rng: RandomNumberGenerator) -> Dictionary:
 
 ## Flags are frozen when an offer starts. A false value clears a prior choice.
 func completion_flags() -> Dictionary:
-	var changes := {}
+	var changes := {"did:" + id: true}
 	if once:
 		changes["done:" + id] = true
 	if not option_id.is_empty() and follows.is_empty():
