@@ -252,6 +252,7 @@ func _phone(folder: String) -> void:
 	await _static_offer_after_save(ui)
 	await _production_entry(ui)
 	await _nested_supplier_links(ui)
+	await _incoming_stock_link(ui)
 	_pin_status(ui.apps["maps"].board.markers["palm_arcade"])
 	ui.queue_free()
 	await process_frame
@@ -450,6 +451,57 @@ func _nested_supplier_links(ui) -> void:
 	check(maps.selected == "dairy_farm", "the ingredient shortcut opens the dairy")
 	check(ui.back() and maps.focus_job == "recipe~stash_flat~milkshake", "Back returns to the recipe")
 	check(ui.back() and maps.selected == "stack_calle_ocho", "a second Back returns to the original buyer")
+
+
+func _incoming_stock_link(ui) -> void:
+	ui.state.den_at("safe_house")["station"] = "drinks"
+	ui.state.stock["milk"] = 3
+	ui.state.stock["sugar_syrup"] = 3
+	var recipe := "recipe~stash_flat~milkshake"
+	var started: String = ui.start_job(recipe)
+	check(started.is_empty(), "a milkshake batch is underway with a second kitchen free")
+	if not started.is_empty():
+		return
+	var batch: Dictionary = ui.state.contracts[-1]
+	ui.state.trade_capacity["stack_calle_ocho"] = 2
+	ui.follow("maps:stack_calle_ocho")
+	await process_frame
+	var maps = ui.apps["maps"]
+	check(maps.route_button != null and maps.route_button.text == "Get milkshakes at Safe House",
+		"the buyer can still point to another producer if the incoming batch falls short")
+
+	ui.state.stock["milkshake"] = 1
+	maps.refresh(ui.now())
+	await process_frame
+	var incoming: bool = maps.route_button != null and maps.route_button.text == "View stock at Stash Flat"
+	check(incoming, "the buyer points to the running batch when it covers the rest of the order")
+	if not incoming:
+		return
+	maps.route_button.pressed.emit()
+	await process_frame
+	check(maps.selected == "stash_flat" and maps.showing_contract(batch.uid) and ui.state.count("milk") == 2,
+		"opening the batch selects its ticket without spending ingredients")
+	check(ui.back() and maps.selected == "stack_calle_ocho", "Back returns to the buyer while the batch runs")
+
+	ui.now_override = int(batch.due)
+	maps.refresh(ui.now())
+	await process_frame
+	var ready: bool = maps.route_button != null and maps.route_button.text == "Ready at Stash Flat"
+	check(ready, "the buyer indicates when the existing batch is ready to collect")
+	if not ready:
+		return
+	maps.route_button.pressed.emit()
+	await process_frame
+	var collectable: bool = (maps.showing_contract(batch.uid) and maps.action_button != null
+		and maps.action_button.text == "Collect")
+	check(collectable, "ready stock opens the collection ticket")
+	if not collectable:
+		return
+	maps.action_button.pressed.emit()
+	await process_frame
+	check(ui.back() and maps.selected == "stack_calle_ocho" and ui.state.count("milkshake") == 2
+		and maps.route_button == null and maps.action_button != null and maps.action_button.text == "Start sale",
+		"collecting fills the order and leaves the sale available")
 
 
 func _pin_status(pin: PinButton) -> void:

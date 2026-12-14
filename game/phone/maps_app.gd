@@ -1360,8 +1360,14 @@ func _route(job: Job, reason: String) -> Dictionary:
 		var items: Dictionary = job.cost(state).get("items", {})
 		var production_route := {}
 		for item: String in items:
-			if state.count(item) >= int(items[item]):
+			var shortage := int(items[item]) - state.count(item)
+			if shortage <= 0:
 				continue
+			var incoming := _incoming_stock(item, shortage)
+			if not incoming.is_empty():
+				var where := _display_place(str(incoming.place)).title
+				var text := "Ready at %s" if int(incoming.due) <= phone.now() else "View stock at %s"
+				return {"label": text % where, "link": phone.contract_link(incoming)}
 			var supplier := _stock_source(job, item)
 			if supplier:
 				return {"label": "Get %s at %s" % [Ledger.item_name(item, 2), city.place(supplier.place).title],
@@ -1370,6 +1376,21 @@ func _route(job: Job, reason: String) -> Dictionary:
 				production_route = _production_route(item)
 		return production_route
 	return {}
+
+
+## Open the first stock due when accepted jobs cover the remaining quantity.
+func _incoming_stock(item: String, shortage: int) -> Dictionary:
+	var next := {}
+	var quantity := 0
+	for deal: Dictionary in phone.state.contracts:
+		var items: Dictionary = ActionContract.payout(deal).get("items", {})
+		var amount := int(items.get(item, 0))
+		if amount <= 0:
+			continue
+		quantity += amount
+		if next.is_empty() or int(deal.due) < int(next.due):
+			next = deal
+	return next if quantity >= shortage else {}
 
 
 ## Preview a suitable station or den when no supplier can already provide the product.
