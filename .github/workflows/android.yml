@@ -91,11 +91,16 @@ jobs:
           badging=$("$tools/aapt2" dump badging build/Miami-Sweet.apk)
           echo "${badging%%$'\n'*}"
       - name: Upload installable APK
-        uses: actions/upload-artifact@v4
+        id: apk
+        uses: actions/upload-artifact@v7.0.2
         with:
-          name: Miami-Sweet-Android
           path: build/Miami-Sweet.apk
+          archive: false
           if-no-files-found: error
+      - name: Link the APK in the run summary
+        env:
+          APK_URL: ${{ steps.apk.outputs.artifact-url }}
+        run: printf '### Android debug build\n\n[Download Miami-Sweet.apk](%s)\n' "$APK_URL" >> "$GITHUB_STEP_SUMMARY"
       - name: Play the opening, phone apps and citywide targets on an Android emulator
         run: |
           set -euo pipefail
