@@ -8,6 +8,8 @@ Each activity is a `Job` with a stable ID, a display `place`, a physical `work_s
 
 `JobRunner.settle` removes the action and applies the frozen rewards, ownership, reputation and target progress in the same save. Failure restores the previous in-memory snapshot. Each action spends and settles once. The two checksummed save slots retain the previous valid revision and reject a stale writer. A stale quote prompts the player to confirm the current terms.
 
+An accepted contract also keeps its title, briefing and completion flags. Offer refreshes can change what a business offers next while active work stays visible and collectible. The Jobs drawer can open an accepted ticket whose original map pin was removed. Legacy property paperwork without an ownership record shows the original payment as a refund.
+
 ## Follow-on work
 
 - **Opening and recovery.** P03 can add `ContactJob` paid work with an empty cost. Existing repeatable work at Night Window remains available with an empty wallet.

@@ -19,6 +19,13 @@ static func site(contract: Dictionary) -> String:
 	return str(contract.get("site", contract.place))
 
 
+## Legacy purchases without an ownership record return the original cost.
+static func payout(contract: Dictionary) -> Dictionary:
+	if int(contract.get("action", -1)) == Kind.ACQUISITION and contract.get("purchase", {}).is_empty():
+		return contract.cost
+	return contract.reward
+
+
 ## V2 and V3 stored scheduling categories. Recover the behaviour from those
 ## categories and the paid bundle, including sales saved before the sale flag.
 static func upgrade(contract: Dictionary) -> Dictionary:

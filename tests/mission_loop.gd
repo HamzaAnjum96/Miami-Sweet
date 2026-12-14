@@ -27,7 +27,8 @@ func _run() -> void:
 	catalog = Catalog.load_jobs()
 	targets = Catalog.load_targets()
 	var folder := "user://targets-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
-	var folders := ["trade", "legacy", "pivot_save", "phone", "den", "pool_cart", "welcome_desk", "old_hotel", "hotel_phone", "hotel_animated"]
+	var folders := ["trade", "legacy", "pivot_save", "phone", "den", "pool_cart", "welcome_desk", "old_hotel",
+		"hotel_phone", "hotel_animated", "expired_offers"]
 	for name in folders:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder.path_join(name)))
 	_catalogue()
@@ -42,6 +43,7 @@ func _run() -> void:
 	await _phone(folder.path_join("phone"))
 	await _hotel_phone(folder.path_join("hotel_phone"))
 	await _hotel_phone_animated(folder.path_join("hotel_animated"))
+	await _expired_offer_phone(folder.path_join("expired_offers"))
 	for name in folders:
 		_clear(folder.path_join(name))
 	_clear(folder)
@@ -693,6 +695,94 @@ func _hotel_phone_animated(folder: String) -> void:
 	var picked: Control = maps.sheet_content.get_node_or_null("JobQuote")
 	check(desk != null and picked != null and view.encloses(desk.get_global_rect()) and view.encloses(picked.get_global_rect())
 		and maps.board.is_visible_on_map("hotel_mirage"), "after an animated deep link both offers and the pin are in view")
+	ui.queue_free()
+	await process_frame
+
+
+func _expired_offer_phone(folder: String) -> void:
+	var sale := (catalog["tut_sale"] as SaleJob).duplicate() as SaleJob
+	sale.id = "fixture_evening_sale"
+	sale.seconds = 20
+	sale.selling_scope = "arcade"
+	sale.selling_rep_gain = 2
+	var option := JobOption.new()
+	option.id = "side_counter"
+	option.title = "Evening counter sale"
+	option.order_items = {"baggie": 1}
+	option.order_price = 49
+	sale.options = [option]
+	var listing := (catalog["buy_stash_flat"] as AcquireJob).duplicate() as AcquireJob
+	listing.id = "fixture_old_listing"
+	listing.place = "former_leasing_office"
+	listing.price = 30
+	listing.seconds = 25
+
+	var state := GameState.new()
+	state.cash = 80
+	state.stock["baggie"] = 2
+	var offers := catalog.duplicate()
+	offers[sale.id] = sale
+	offers[listing.id] = listing
+	var store := SaveStore.new(folder)
+	var runner := JobRunner.new(state, offers, events, store.save)
+	check(runner.start(sale.id, clock, option.id).is_empty() and runner.start(listing.id, clock).is_empty(),
+		"two accepted offers save before the catalog changes")
+	if state.contracts.size() != 2:
+		return
+	var sale_deal := state.contracts[0]
+	var listing_deal := state.contracts[1]
+	for field in ["title", "blurb", "card_kind", "purchase", "completion_flags"]:
+		listing_deal.erase(field)
+	state.revision += 1
+	check(store.save(state), "a legacy closing can lack its ownership snapshot")
+
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	root.size = Vector2i(320, 568)
+	var ui = PHONE.instantiate()
+	ui.save_dir = folder
+	ui.now_override = clock + 10
+	ui.settings.reduce_motion = true
+	root.add_child(ui)
+	await process_frame
+	ui.follow(ui.contract_link(sale_deal))
+	await process_frame
+	var maps = ui.apps["maps"]
+	var jobs := maps.find_child("ActiveJobs", true, false) as Button
+	check(maps.showing_contract(str(sale_deal.uid)) and maps.action_button == null and jobs != null and jobs.is_visible_in_tree(),
+		"a removed running offer is still visible at its pin and in Jobs")
+	if jobs:
+		jobs.pressed.emit()
+		await process_frame
+		var saved_sale := maps.find_child("ActiveJob_" + str(sale_deal.uid), true, false) as Button
+		var saved_listing := maps.find_child("ActiveJob_" + str(listing_deal.uid), true, false) as Button
+		check(saved_sale != null and saved_sale.accessibility_name.contains(option.title) and saved_listing != null,
+			"Jobs retains the accepted choice title and shows the closing after its location was removed")
+
+	ui.now_override = clock + 25
+	ui.follow(ui.contract_link(sale_deal))
+	await process_frame
+	var payout := maps.find_child("TicketPayout", true, false) as Label
+	check(payout != null and payout.text == "$49" and maps.action_button != null and maps.action_button.text == "Collect",
+		"a retired offer shows its frozen payout and standard collection action")
+	if maps.action_button:
+		maps.action_button.pressed.emit()
+	await process_frame
+	check(ui.state.cash == 99 and ui.state.count("baggie") == 1 and ui.state.selling_rep("arcade") == 2
+		and ui.state.flags.get("done:" + sale.id, false) and ui.state.flags.get(Job.choice_flag(sale.id, option.id), false),
+		"collection applies the accepted cash, reputation and choice exactly once")
+	ui.catalog[sale.id] = sale
+	check(ui.start_job(sale.id) == "Done", "restoring a completed one-time offer keeps it closed")
+	ui.follow(ui.contract_link(listing_deal))
+	await process_frame
+	payout = maps.find_child("TicketPayout", true, false) as Label
+	check(payout != null and payout.text == "$30" and maps.action_button != null and maps.action_button.text == "Collect",
+		"a missing property and listing expose the original deposit refund")
+	if maps.action_button:
+		maps.action_button.pressed.emit()
+	await process_frame
+	var reopened := SaveStore.new(folder).load_state()
+	check(reopened.cash == 129 and reopened.assets.is_empty() and reopened.contracts.is_empty(),
+		"the refund frees the location and survives reload")
 	ui.queue_free()
 	await process_frame
 

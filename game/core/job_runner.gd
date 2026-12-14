@@ -58,6 +58,10 @@ func start(job_id: String, now: int, option := "", offer: Dictionary = {}) -> St
 	var before := state.to_dict()
 	var vehicle := state.free_vehicle(job.vehicle) if not job.vehicle.is_empty() else ""
 	var contract := ActionContract.start(deal, state.take_uid(), now, vehicle, dice.randi())
+	contract["title"] = job.title
+	contract["blurb"] = job.blurb
+	contract["card_kind"] = job.kind()
+	contract["completion_flags"] = job.completion_flags()
 	state.pay(contract.cost)
 	state.contracts.append(contract)
 	var texts := messenger.deliver(state, catalog, now)
@@ -95,16 +99,16 @@ func settle(uid: String, now: int) -> Dictionary:
 	state.rep += int(outcome.rep)
 	if action == ActionContract.Kind.ACQUISITION and outcome.result == "clean":
 		state.receive_asset(purchase)
-	if job:
-		if job.once:
-			state.flags["done:" + job.id] = true
-		if not job.option_id.is_empty() and job.follows.is_empty():
-			# The player's choice is story: later offers and texts follow it.
-			for option in job.options:
-				state.flags.erase(Job.choice_flag(job.id, option.id))
-			state.flags[Job.choice_flag(job.id, job.option_id)] = true
-		job.after_settle(state, deal, outcome)
-	state.receipt = Ledger.receipt(job, outcome) if job else Ledger.describe(outcome.gain)
+	if outcome.result != "refunded":
+		var flags: Dictionary = deal.get("completion_flags", {})
+		if not deal.has("completion_flags") and job:
+			flags = job.completion_flags()
+		for flag: String in flags:
+			if flags[flag]:
+				state.flags[flag] = true
+			else:
+				state.flags.erase(flag)
+	state.receipt = Ledger.receipt(SavedJob.for_display(catalog, deal), outcome)
 	var sold: Dictionary = {}
 	var produced: Dictionary = {}
 	if outcome.result == "clean":

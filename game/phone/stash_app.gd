@@ -162,9 +162,9 @@ func tick(now: int) -> void:
 	if _view_targets:
 		return
 	for deal in phone.state.contracts:
-		var job := Job.of(phone.catalog, deal)
+		var job := SavedJob.for_display(phone.catalog, deal)
 		var left := int(deal.due) - now
-		job_buttons[deal.uid].text = "%s  ·  %s" % [job.title if job else str(deal.job),
+		job_buttons[deal.uid].text = "%s  ·  %s" % [job.title,
 			"ready" if left <= 0 else Ledger.duration(left)]
 
 

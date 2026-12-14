@@ -150,6 +150,12 @@ static func _valid_state(r: Dictionary) -> bool:
 		for key in ["due", "seconds", "rep", "odds", "seed", "started"]:
 			if not _number(deal.get(key)):
 				return false
+		for key in ["title", "blurb", "card_kind"]:
+			if not deal.get(key, "") is String:
+				return false
+		var completion: Variant = deal.get("completion_flags", {})
+		if not completion is Dictionary or not completion.values().all(func(value: Variant) -> bool: return value is bool):
+			return false
 		if int(r.version) == GameState.VERSION:
 			if not _number(deal.get("action")) or not int(deal.action) in ActionContract.Kind.values() or not deal.get("site") is String:
 				return false

@@ -81,9 +81,16 @@ func resolve(contract: Dictionary, _rng: RandomNumberGenerator) -> Dictionary:
 	return {"result": "clean", "gain": contract.reward, "rep": int(contract.rep)}
 
 
-## Additional story effects on settlement.
-func after_settle(_state: GameState, _contract: Dictionary, _outcome: Dictionary) -> void:
-	pass
+## Flags are frozen when an offer starts. A false value clears a prior choice.
+func completion_flags() -> Dictionary:
+	var changes := {}
+	if once:
+		changes["done:" + id] = true
+	if not option_id.is_empty() and follows.is_empty():
+		for option in options:
+			changes[choice_flag(id, option.id)] = option.id == option_id
+		changes[choice_flag(id, option_id)] = true
+	return changes
 
 
 ## Den jobs may reserve a room at a different place from their public pin.

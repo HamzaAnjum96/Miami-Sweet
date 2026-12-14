@@ -18,6 +18,8 @@ func reward(_state: GameState) -> Dictionary:
 	return {"cash": pay} if pay > 0 else {}
 
 
-func after_settle(state: GameState, _contract: Dictionary, _outcome: Dictionary) -> void:
+func completion_flags() -> Dictionary:
+	var changes := super()
 	if not sets_flag.is_empty():
-		state.flags[sets_flag] = true
+		changes[sets_flag] = true
+	return changes
