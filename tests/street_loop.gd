@@ -292,14 +292,14 @@ func _run() -> void:
 	ui.follow("maps:stash_flat:split_flat")
 	await frames()
 	var slots = maps.sheet_content.get_node_or_null("DenSlots")
-	check(slots != null and slots.text == "Den slots  ·  0 busy  ·  1 free", "owned den shows its free slot")
+	check(slots != null and slots.text == "Production site  ·  Free", "owned production site shows availability")
 	ui.state.stock["brick"] = 1
 	check(ui.start_job("split_flat").is_empty(), "den work starts in the flat")
 	await frames()
 	slots = maps.sheet_content.get_node_or_null("DenSlots")
-	check(slots != null and slots.text == "Den slots  ·  1 busy  ·  0 free", "running job occupies the den slot")
+	check(slots != null and slots.text == "Production site  ·  1 active", "running job occupies the production site")
 	ui.now_override += int(ui.catalog["split_flat"].seconds)
-	check(not ui.collect(ui.state.contracts[0].uid).is_empty(), "collect the split to release the den slot")
+	check(not ui.collect(ui.state.contracts[0].uid).is_empty(), "collect the split to release the production site")
 	ui.state.stock["baggie"] = 0
 	ui.state.rep = GameState.LEVELS[4]
 	ui.follow("maps:sunset_motors:buy_car")
@@ -682,10 +682,12 @@ func _check_active_jobs(ui: Control, now: int) -> void:
 	ui.set_setting("large_text", true)
 	ui.now_override = now
 	ui.state.add_asset((ui.catalog["buy_safe_house"] as AcquireJob).asset, "safe_house")
+	if not ui.state.owns_def("stash_flat"):
+		ui.state.add_asset((ui.catalog["buy_stash_flat"] as AcquireJob).asset, "stash_flat")
 	ui.state.stock["brick"] = 2
 	ui.state.stock["baggie"] = 1
 	var deals: Array[Dictionary] = []
-	for id in ["arcade_sale", "split_safe", "split_safe"]:
+	for id in ["arcade_sale", "split_safe", "split_flat"]:
 		var why: String = ui.start_job(id)
 		check(why.is_empty(), "start an active jobs fixture: %s %s" % [id, why])
 		if not why.is_empty():
@@ -723,12 +725,12 @@ func _check_active_jobs(ui: Control, now: int) -> void:
 	ui.refresh()
 	await frames(3)
 	var second_row := maps.find_child("ActiveJob_" + str(later.uid), true, false) as Button
-	check(second_row != null, "both copies of a job at one place appear in the drawer")
+	check(second_row != null, "the drawer lists both production sites")
 	if second_row != null:
 		second_row.pressed.emit()
 		await frames(3)
 		var running_status := maps.find_child("RunningJobStatus", true, false) as Control
-		check(maps.selected == "safe_house" and maps.showing_contract(str(later.uid)) and maps.action_button == null
+		check(maps.selected == "stash_flat" and maps.showing_contract(str(later.uid)) and maps.action_button == null
 			and running_status != null and running_status.is_visible_in_tree() and ui.state.contracts.size() == 3,
 			"the later row opens its running status without starting or collecting a job")
 		check(ui.back() and ui.current == "maps" and maps.sheet_content.has_node("ActiveJobsTitle"),
@@ -736,7 +738,7 @@ func _check_active_jobs(ui: Control, now: int) -> void:
 	ui.follow("maps:%s:%s:%s" % [earlier.place, earlier.job, earlier.uid])
 	await frames(3)
 	check(maps.showing_contract(str(earlier.uid)) and maps.action_button != null and maps.action_button.text == "Collect",
-		"a saved job deep link opens the earlier copy's collection ticket")
+		"a saved job deep link opens the earlier action's collection ticket")
 	if maps.action_button != null:
 		maps.action_button.pressed.emit()
 		await frames(3)

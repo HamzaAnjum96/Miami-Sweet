@@ -46,7 +46,6 @@ func _cross_buyer(folder: String) -> void:
 		"big_table": {"baggie": 9, "taffy": 5},
 	}
 	# Set up two accepted orders so the test can restart between collections.
-	state.street_slots = 2
 	var store := _make_store(folder)
 	var runner := JobRunner.new(state, catalog, events, store.save, targets)
 	_start(runner, "arcade_sale")

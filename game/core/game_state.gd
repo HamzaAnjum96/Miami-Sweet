@@ -2,13 +2,16 @@ class_name GameState
 extends RefCounted
 ## Everything that is saved: plain data plus small helpers with no game rules.
 
-const VERSION := 3
+const VERSION := 4
 ## Rep needed for each level; index 0 is level 1. Prototype values.
 const LEVELS: Array[int] = [0, 30, 90, 200, 400, 700, 1100, 1700, 2500, 3600]
 
 var revision := 0
 var cash := 0
+## Street reputation. The older level display and guide pacing derive from it.
 var rep := 0
+## Network or independent business ID -> selling reputation.
+var selling_reputation: Dictionary[String, int] = {}
 var stock: Dictionary[String, int] = {}
 ## Owned dens, garages and vehicles: {uid, def, kind, capacity, vehicle_type, place}.
 var assets: Array[Dictionary] = []
@@ -18,9 +21,6 @@ var contracts: Array[Dictionary] = []
 var flags: Dictionary[String, bool] = {}
 ## Target id -> collected quantities by item. Held targets use live stock.
 var target_progress: Dictionary = {}
-## Rival crew -> unix time until which their turf stays rattled.
-var pressure: Dictionary[String, int] = {}
-var street_slots := 1
 ## Perk id -> rank learned.
 var perks: Dictionary[String, int] = {}
 var perk_points_spent := 0
@@ -44,6 +44,10 @@ func level() -> int:
 
 func count(item: String) -> int:
 	return stock.get(item, 0)
+
+
+func selling_rep(scope: String) -> int:
+	return selling_reputation.get(scope, 0)
 
 
 func events_available() -> bool:
@@ -79,24 +83,15 @@ func _apply(bundle: Dictionary, direction: int) -> void:
 		stock[item] = count(item) + direction * int(items[item])
 
 
-## How many jobs of this slot can run at once. Dens count per place.
-func capacity(slot: int, place: String) -> int:
-	match slot:
-		Job.Slot.STREET:
-			return street_slots
-		Job.Slot.DEN:
-			var total := 0
-			for a in assets:
-				if int(a.kind) == AssetDef.Kind.DEN and a.place == place:
-					total += int(a.capacity)
-			return total
-	return 1
+func owns_den_at(place: String) -> bool:
+	return assets.any(func(asset: Dictionary) -> bool: return int(asset.kind) == AssetDef.Kind.DEN and asset.place == place)
 
 
-func used(slot: int, place: String) -> int:
+## Ready actions still hold their location until collection is saved.
+func active_at(place: String) -> int:
 	var n := 0
 	for c in contracts:
-		if int(c.slot) == slot and (slot != Job.Slot.DEN or c.get("work_site", c.place) == place):
+		if ActionContract.site(c) == place:
 			n += 1
 	return n
 
@@ -108,6 +103,10 @@ func free_bays() -> int:
 		if int(a.kind) == AssetDef.Kind.GARAGE:
 			bays += int(a.capacity)
 		elif int(a.kind) == AssetDef.Kind.VEHICLE:
+			parked += 1
+	for contract in contracts:
+		var purchase: Dictionary = contract.get("purchase", {})
+		if int(purchase.get("kind", -1)) == AssetDef.Kind.VEHICLE:
 			parked += 1
 	return bays - parked
 
@@ -134,12 +133,13 @@ func free_vehicle(vehicle_type: String) -> String:
 
 
 func add_asset(def: AssetDef, place: String) -> void:
-	assets.append({"uid": take_uid(), "def": def.id, "title": def.title, "kind": def.kind, "place": place,
-		"capacity": def.capacity, "vehicle_type": def.vehicle_type})
+	receive_asset(def.owned_at(place))
 
 
-func is_pressured(crew: String) -> bool:
-	return pressure.get(crew, 0) > clock
+func receive_asset(purchase: Dictionary) -> void:
+	var owned := purchase.duplicate()
+	owned["uid"] = take_uid()
+	assets.append(owned)
 
 
 func take_uid() -> String:
@@ -152,7 +152,7 @@ func to_dict() -> Dictionary:
 		"stock": stock.duplicate(), "assets": assets.duplicate(true),
 		"contracts": contracts.duplicate(true), "flags": flags.duplicate(),
 		"target_progress": target_progress.duplicate(true),
-		"pressure": pressure.duplicate(), "street_slots": street_slots,
+		"selling_reputation": selling_reputation.duplicate(),
 		"perks": perks.duplicate(), "perk_points_spent": perk_points_spent,
 		"next_uid": next_uid, "receipt": receipt, "inbox": inbox.duplicate(true)}
 
@@ -162,7 +162,9 @@ func restore(d: Dictionary) -> void:
 	revision = int(d.revision)
 	cash = int(d.cash)
 	rep = int(d.rep)
-	street_slots = int(d.street_slots)
+	selling_reputation.clear()
+	for scope: String in d.get("selling_reputation", {}):
+		selling_reputation[scope] = int(d.selling_reputation[scope])
 	next_uid = int(d.next_uid)
 	receipt = str(d.receipt)
 	stock.clear()
@@ -172,9 +174,6 @@ func restore(d: Dictionary) -> void:
 	for flag: String in d.flags:
 		flags[flag] = bool(d.flags[flag])
 	target_progress = d.get("target_progress", {}).duplicate(true)
-	pressure.clear()
-	for crew: String in d.pressure:
-		pressure[crew] = int(d.pressure[crew])
 	perks.clear()
 	var learned: Dictionary = d.get("perks", {})
 	for id: String in learned:
@@ -191,6 +190,8 @@ static func from_dict(d: Dictionary) -> GameState:
 		return from_v1(d)
 	var s := GameState.new()
 	s.restore(d)
+	if version < VERSION:
+		s._upgrade_actions()
 	if version == 2:
 		const OLD_FINAL_JOBS := {"sample_run": "sample_tasting", "lobby_account": "account_signoff",
 			"prep_room": "prep_bulk", "across_bay": "bay_delivery", "hotel_round": "round_hotel",
@@ -201,12 +202,29 @@ static func from_dict(d: Dictionary) -> GameState:
 	return s
 
 
+func _upgrade_actions() -> void:
+	var retained: Array[Dictionary] = []
+	for contract in contracts:
+		if contract.job in ActionContract.RETIRED_JOBS:
+			receive(contract.cost)
+			receipt = "Old work closed. Any paid inputs were returned."
+		else:
+			retained.append(ActionContract.upgrade(contract))
+	contracts = retained
+	for message in inbox:
+		if str(message.get("link", "")).get_slice(":", 2) in ActionContract.RETIRED_JOBS:
+			message["link"] = ""
+			message["link_label"] = ""
+
+
 ## Saves from the first playable keep their cash, stock, progress and running job.
 static func from_v1(d: Dictionary) -> GameState:
 	const V1_JOBS := {"meet": "lio_catch_up", "pickup": "pier_pickup", "sale": "arcade_sale",
-		"drop": "lantern_drop", "rival": "violet_stash"}
+		"drop": "lantern_drop"}
 	const V1_PLACES := {"meet": "night_window", "pickup": "tide_pier", "sale": "palm_arcade",
-		"drop": "lantern_steps", "rival": "violet_yard"}
+		"drop": "lantern_steps"}
+	const V1_ACTIONS := {"meet": ActionContract.Kind.WORK, "pickup": ActionContract.Kind.PICKUP,
+		"sale": ActionContract.Kind.SALE, "drop": ActionContract.Kind.SALE}
 	const TUTORIAL := ["tut_meet", "tut_pickup", "tut_sale"]
 	var s := GameState.new()
 	s.revision = int(d.revision)
@@ -219,9 +237,11 @@ static func from_v1(d: Dictionary) -> GameState:
 	if int(d.tutorial) >= 1:
 		s.flags["met_lio"] = true
 	var old: Dictionary = d.active
-	if not old.is_empty():
+	if old.get("id") == "rival":
+		s.receipt = "Old work closed."
+	elif not old.is_empty():
 		s.contracts.append({"uid": s.take_uid(), "job": V1_JOBS[old.id], "place": V1_PLACES[old.id],
-			"slot": Job.Slot.STREET, "vehicle": "", "seed": 0, "odds": 1.0, "rep": 10,
+			"site": V1_PLACES[old.id], "action": V1_ACTIONS[old.id], "vehicle": "", "seed": 0, "odds": 1.0, "rep": 10,
 			"seconds": int(old.seconds), "started": int(old.due) - int(old.seconds),
 			"due": int(old.due), "cost": {}, "reward": {"cash": int(old.cash),
 			"items": {"baggie": maxi(0, int(old.baggies)), "brick": maxi(0, int(old.bricks))}}})

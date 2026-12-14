@@ -123,7 +123,7 @@ func _initialize() -> void:
 	phone.start("pier_pickup", friday + 200)
 	check(fresh.inbox.any(func(m: Dictionary) -> bool: return m.link == "maps:tide_pier:pier_ten" and m.contact == "lio"),
 		"level 2 brings Lio's ten-pack recommendation")
-	check(fresh.flags.get("msg:perk_tip", false) and fresh.flags.get("msg:job:violet_stash", false), "and the perk tip and Nico's stash job")
+	check(fresh.flags.get("msg:perk_tip", false) and fresh.flags.get("msg:job:violet_counter", false), "and the perk tip and Nico's counter offer")
 	fresh.rep = 200
 	phone.settle(fresh.contracts[0].uid, friday + 300)
 	check(fresh.inbox.any(func(m: Dictionary) -> bool: return m.contact == "dina" and m.link == "estate:buy_stash_flat"),
