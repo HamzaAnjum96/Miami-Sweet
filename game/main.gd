@@ -186,6 +186,8 @@ func open_app(id: String, payload: Dictionary = {}) -> void:
 	if not apps.has(id):
 		return
 	buzz(8)
+	if id == "maps" and _banner_link == "messages:lio" and _is_tutorial_prompt(banner_text):
+		_banner.hide()
 	var app: PhoneApp = apps[id]
 	if current != id:
 		stack.erase(id)
@@ -359,6 +361,25 @@ func next_step(t: int) -> Dictionary:
 ## Lio's current lead (see Guide), or {}.
 func guide_lead() -> Dictionary:
 	return Guide.current(state, catalog)
+
+
+## The opening's current stop, including an accepted job at that stop.
+func tutorial_lead() -> Dictionary:
+	if tutorial_step() < 0:
+		return {}
+	var lead := guide_lead()
+	if str(lead.get("job", "")) not in TUTORIAL:
+		return {}
+	for deal in state.contracts:
+		if deal.job == lead.job:
+			lead["place"] = str(deal.place)
+			lead["uid"] = str(deal.uid)
+			break
+	return lead
+
+
+func _is_tutorial_prompt(text: String) -> bool:
+	return not text.is_empty() and text == tutorial_lead().get("text", "")
 
 
 ## The player looked at a place in Maps. Lio's "take a look" leads finish on
@@ -754,6 +775,8 @@ func _on_level(level: int) -> void:
 func _on_texts(texts: Array) -> void:
 	home.refresh(now())
 	var last: Dictionary = texts[-1]
+	if current == "maps" and last.contact == "lio" and _is_tutorial_prompt(last.text):
+		return
 	var who: ContactDef = Messenger.shared().contacts.get(last.contact)
 	if current == "messages":
 		var chat: PhoneApp = apps["messages"]

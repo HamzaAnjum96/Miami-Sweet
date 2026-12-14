@@ -11,6 +11,7 @@ const NIGHT := Color("#0b0716")
 
 var place: PlaceDef
 var ready_to_collect := false
+var guided := false
 ## Direction to the place, in radians.
 var heading := 0.0
 
@@ -28,13 +29,17 @@ func setup(p: PlaceDef) -> void:
 	accessibility_name = "%s, off screen" % p.title
 
 
-func point(at: Vector2, p_heading: float, p_ready: bool) -> void:
+func point(at: Vector2, p_heading: float, p_ready: bool, p_guided := false) -> void:
 	position = (at - SIZE * 0.5).round()
 	var snapped := snappedf(p_heading, PI / 4.0)
-	if not is_equal_approx(snapped, heading) or p_ready != ready_to_collect:
+	if not is_equal_approx(snapped, heading) or p_ready != ready_to_collect or p_guided != guided:
 		heading = snapped
 		ready_to_collect = p_ready
-		accessibility_name = "%s, %s, off screen" % [place.title, "ready to collect" if p_ready else "next stop"]
+		guided = p_guided
+		var cue := "ready to collect" if p_ready else "next stop"
+		if guided:
+			cue = "tutorial stop ready to collect" if p_ready else "tutorial stop"
+		accessibility_name = "%s, %s, off screen" % [place.title, cue]
 		queue_redraw()
 
 
@@ -42,7 +47,8 @@ func _draw() -> void:
 	var c := (SIZE * 0.5).floor()
 	PinLayer.disc(self, c + Vector2(1, 1), 9, Color(0, 0, 0, 0.45))
 	PinLayer.disc(self, c, 9, NIGHT)
-	PinLayer.disc(self, c, 8, MINT if ready_to_collect else CORAL)
+	var fill := MINT if ready_to_collect else CORAL
+	PinLayer.disc(self, c, 8, PinLayer.GUIDE if guided else fill)
 	# A blocky arrowhead in one of eight directions.
 	var dir := Vector2.from_angle(heading)
 	var side := dir.orthogonal()
