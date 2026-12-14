@@ -12,6 +12,11 @@ var cash := 0
 var rep := 0
 ## Network or independent business ID -> selling reputation.
 var selling_reputation: Dictionary[String, int] = {}
+## Store ID -> collected sales, and most recent claimed rotation.
+var customer_loyalty: Dictionary[String, int] = {}
+var trade_windows: Dictionary[String, int] = {}
+## Route investment can increase the quantities offered at one location.
+var trade_capacity: Dictionary[String, int] = {}
 var stock: Dictionary[String, int] = {}
 ## Owned dens, garages and vehicles: {uid, def, kind, capacity, vehicle_type, place}.
 var assets: Array[Dictionary] = []
@@ -48,6 +53,10 @@ func count(item: String) -> int:
 
 func selling_rep(scope: String) -> int:
 	return selling_reputation.get(scope, 0)
+
+
+func knows_ingredient(item: String) -> bool:
+	return flags.get("ingredient:" + item, false)
 
 
 func events_available() -> bool:
@@ -153,6 +162,8 @@ func to_dict() -> Dictionary:
 		"contracts": contracts.duplicate(true), "flags": flags.duplicate(),
 		"target_progress": target_progress.duplicate(true),
 		"selling_reputation": selling_reputation.duplicate(),
+		"customer_loyalty": customer_loyalty.duplicate(), "trade_windows": trade_windows.duplicate(),
+		"trade_capacity": trade_capacity.duplicate(),
 		"perks": perks.duplicate(), "perk_points_spent": perk_points_spent,
 		"next_uid": next_uid, "receipt": receipt, "inbox": inbox.duplicate(true)}
 
@@ -162,9 +173,10 @@ func restore(d: Dictionary) -> void:
 	revision = int(d.revision)
 	cash = int(d.cash)
 	rep = int(d.rep)
-	selling_reputation.clear()
-	for scope: String in d.get("selling_reputation", {}):
-		selling_reputation[scope] = int(d.selling_reputation[scope])
+	_restore_counts(selling_reputation, d.get("selling_reputation", {}))
+	_restore_counts(customer_loyalty, d.get("customer_loyalty", {}))
+	_restore_counts(trade_windows, d.get("trade_windows", {}))
+	_restore_counts(trade_capacity, d.get("trade_capacity", {}))
 	next_uid = int(d.next_uid)
 	receipt = str(d.receipt)
 	stock.clear()
@@ -182,6 +194,12 @@ func restore(d: Dictionary) -> void:
 	assets.assign(d.assets.duplicate(true))
 	contracts.assign(d.contracts.duplicate(true))
 	inbox.assign(d.get("inbox", []).duplicate(true))
+
+
+static func _restore_counts(target: Dictionary[String, int], values: Dictionary) -> void:
+	target.clear()
+	for key: String in values:
+		target[key] = int(values[key])
 
 
 static func from_dict(d: Dictionary) -> GameState:

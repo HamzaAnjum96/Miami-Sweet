@@ -41,3 +41,6 @@ pitch = "{place} takes one delivery from us, and you pick where it lands. {optio
 placement_notes = "A Mid-Beach or comparable large hotel on a distinct northern beach block, reached from the club by a drivable coastal route. One pin serves two receiving spots. The welcome desk is the public lobby under the entry canopy, where cars pull in at the front. The pool cart is at the service edge of the pool deck, reached by a side lane past the cabanas."
 order_items = Dictionary[String, int]({"baggie":4,"taffy":2})
 options = Array[ExtResource("2")]([SubResource("welcome_desk"), SubResource("pool_cart")])
+selling_scope = "hotel_group"
+selling_rep_gain = 2
+customer = "hotel_mirage"
