@@ -57,6 +57,9 @@ static func paint(ci: CanvasItem, p: PlaceDef, status: int, done: float, chosen:
 		JobBoard.Status.LOCKED:
 			fill = NIGHT
 			glyph = MUTED
+		JobBoard.Status.IDLE:
+			fill = SURFACE.darkened(0.25)
+			glyph = MUTED
 	var c := Vector2.ZERO
 	disc(ci, c + Vector2(1, 1), RADIUS + 1, Color(0, 0, 0, 0.45))
 	disc(ci, c, RADIUS + 1, NIGHT)

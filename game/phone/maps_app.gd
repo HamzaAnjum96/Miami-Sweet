@@ -28,6 +28,10 @@ var selected := ""
 ## The job shown in full on the sheet; others at the place are listed below it.
 var focus_job := ""
 var _focus_uid := ""
+var _offer_window_end := -1
+var _market_revision := -1
+var _market_clock: Label
+var _market_clock_prefix := ""
 ## A receipt shown at the top of the sheet right after a collection.
 var notice := ""
 var sheet: PanelContainer
@@ -289,6 +293,8 @@ func _show_place(id: String, job := "", instant := false, uid := "") -> void:
 
 
 func refresh(now: int) -> void:
+	_offer_window_end = phone.runner.market.window_end(selected, now)
+	_market_revision = phone.state.revision
 	var scroll := sheet_scroll.scroll_vertical
 	_show_pins(now)
 	_update_jobs_button(now)
@@ -300,7 +306,13 @@ func refresh(now: int) -> void:
 
 
 func tick(now: int) -> void:
+	var end: int = phone.runner.market.window_end(selected, now)
+	if not _jobs_open and (end != _offer_window_end or (end >= 0 and _market_revision != phone.state.revision)):
+		refresh(now)
+		return
 	_show_pins(now)
+	if is_instance_valid(_market_clock):
+		_market_clock.text = (_market_clock_prefix + Ledger.duration(maxi(0, _offer_window_end - now))).to_upper()
 	for uid: String in clock_labels:
 		var deal := _contract(uid)
 		var clock: Label = clock_labels[uid]
@@ -332,7 +344,7 @@ func _show_pins(now: int) -> void:
 	var progress := {}
 	var related := {}
 	for p in board.city.places:
-		_place_status[p.id] = JobBoard.pin(p.id, state, phone.catalog, now)
+		_place_status[p.id] = JobBoard.pin(p.id, state, phone.catalog, now, phone.runner.market)
 		if int(_place_status[p.id]) == JobBoard.Status.READY:
 			related[p.district] = true
 	for deal in state.contracts:
@@ -477,6 +489,7 @@ func _active_job_row(deal: Dictionary, now: int) -> Button:
 
 func _build_sheet(now: int) -> void:
 	StreetStyle.clear(sheet_content)
+	_market_clock = null
 	StreetStyle.clear(action_box)
 	StreetStyle.clear(_ticket_title)
 	_ticket_uid = ""
@@ -503,13 +516,19 @@ func _build_sheet(now: int) -> void:
 	if not _next_stop.is_empty():
 		_next_sheet(now, width)
 		return
-	var rows := JobBoard.at(selected, phone.state, phone.catalog, now)
+	var rows := JobBoard.at(selected, phone.state, phone.catalog, now, phone.runner.market)
 	if not mapped:
 		rows = rows.filter(func(row: Dictionary) -> bool: return row.has("contract"))
 	if rows.is_empty():
 		if mapped:
 			sheet_content.add_child(_place_rail(place))
-		_heading(place.title.to_upper(), "Nothing here right now", "Check nearby locations for offers.", width)
+		var visit: Dictionary = phone.runner.market.visit(selected, phone.state) if mapped else {}
+		if visit.is_empty():
+			_heading(place.title.to_upper(), "Nothing here right now", "Check nearby locations for offers.", width)
+		else:
+			sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(visit.greeting, 14), width))
+			if visit.open and _offer_window_end > now:
+				_show_market_clock("Next offer in ", now)
 		return
 	var lead := -1
 	if not _focus_uid.is_empty():
@@ -531,6 +550,9 @@ func _build_sheet(now: int) -> void:
 	var deal: Dictionary = row.get("contract", {})
 	if deal.is_empty() and int(row.status) != JobBoard.Status.LOCKED:
 		deal = row.job.quote(phone.state)
+	var rotating := deal.has("market_window") and not deal.has("uid")
+	if rotating:
+		_show_market_clock("Offer ends in ", now)
 	var summary := _offer_summary(row.job, deal, width) if int(row.status) == JobBoard.Status.AVAILABLE else null
 	var rail: Control = _place_rail(place) if mapped and _ticket_uid.is_empty() else null
 	# On short screens with long terms, fit the quote first. The same place shortcuts are just below it.
@@ -543,6 +565,9 @@ func _build_sheet(now: int) -> void:
 		sheet_content.add_child(summary)
 	if summary == null or _offer_details:
 		_lead(row, place, deal, now, width, summary != null)
+		if rotating:
+			var visit: Dictionary = phone.runner.market.visit(selected, phone.state)
+			sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(visit.greeting, 14, StreetStyle.MUTED), width))
 		if rail and not rail_first:
 			sheet_content.add_child(rail)
 		for k in rows.size():
@@ -553,6 +578,13 @@ func _build_sheet(now: int) -> void:
 		sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(phone.store.error, 12, StreetStyle.GOLD), width))
 
 
+func _show_market_clock(prefix: String, now: int) -> void:
+	_market_clock_prefix = prefix
+	_market_clock = StreetStyle.kicker(prefix + Ledger.duration(maxi(0, _offer_window_end - now)), StreetStyle.GOLD)
+	_market_clock.name = "MarketClock"
+	sheet_content.add_child(_market_clock)
+
+
 ## After the player finishes the step Lio pointed at: her next stop is the main
 ## action, with this place's other offers under it.
 func _next_sheet(now: int, width: float) -> void:
@@ -561,7 +593,7 @@ func _next_sheet(now: int, width: float) -> void:
 	var title := StreetStyle.wrap(StreetStyle.label(str(stop.title), 16, StreetStyle.PAPER, StreetStyle.PIXEL), width)
 	title.name = "NextStopTitle"
 	sheet_content.add_child(title)
-	for row in JobBoard.at(selected, phone.state, phone.catalog, now):
+	for row in JobBoard.at(selected, phone.state, phone.catalog, now, phone.runner.market):
 		_compact(row)
 	var link: String = stop.link
 	var target: PlaceDef = board.city.place(str(stop.place)) if not str(stop.place).is_empty() else null

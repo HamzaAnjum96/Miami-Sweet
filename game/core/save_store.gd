@@ -135,9 +135,10 @@ static func _valid_state(r: Dictionary) -> bool:
 	for item: Variant in r.stock.values():
 		if not _number(item):
 			return false
-	var selling: Variant = r.get("selling_reputation", {})
-	if not selling is Dictionary or not selling.values().all(_number):
-		return false
+	for key in ["selling_reputation", "customer_loyalty", "trade_windows", "trade_capacity"]:
+		var counts: Variant = r.get(key, {})
+		if not counts is Dictionary or not counts.values().all(_number):
+			return false
 	for asset: Variant in r.assets:
 		if not asset is Dictionary or not asset.get("uid") is String or not _number(asset.get("kind")) \
 				or not _number(asset.get("capacity")) or not asset.get("place") is String:
@@ -156,6 +157,12 @@ static func _valid_state(r: Dictionary) -> bool:
 		var completion: Variant = deal.get("completion_flags", {})
 		if not completion is Dictionary or not completion.values().all(func(value: Variant) -> bool: return value is bool):
 			return false
+		if deal.has("market_window"):
+			var window: Variant = deal.market_window
+			if not window is Dictionary or not _number(window.get("starts")) or not _number(window.get("ends")):
+				return false
+			if int(window.ends) <= int(window.starts):
+				return false
 		if int(r.version) == GameState.VERSION:
 			if not _number(deal.get("action")) or not int(deal.action) in ActionContract.Kind.values() or not deal.get("site") is String:
 				return false

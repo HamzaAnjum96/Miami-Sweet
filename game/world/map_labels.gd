@@ -21,7 +21,7 @@ const SIZE := 8
 
 var city: CityData
 var camera: MapCamera
-var level := 1
+var has_car := false
 ## Screen rects (pins, arrows) that labels keep clear of.
 var obstacles: Array[Rect2] = []
 ## District ids that matter right now (the selected place, ready jobs). At
@@ -78,12 +78,8 @@ func _draw() -> void:
 		for d in city.districts:
 			if d.label_at == Vector2.ZERO or related.has(d.id) != pass_related:
 				continue
-			var open := d.unlock_level <= level
 			var alpha := 0.95 if (pass_related or not low) else 0.6
-			if not open:
-				alpha = 0.5 if not low else 0.38
-			var sub := "" if open else "LEVEL %d" % d.unlock_level
-			_place_text(d.title.to_upper(), d.label_at, 0.0, SIZE, Color(PAPER if open else MUTED, alpha), _display, view, sub)
+			_place_text(d.title.to_upper(), d.label_at, 0.0, SIZE, Color(PAPER, alpha), _display, view)
 		if pass_related:
 			for m in city.landmarks:
 				if m.kind == LandmarkDef.Kind.WATER and z >= _step_for(m.min_zoom):
@@ -97,7 +93,7 @@ func _draw() -> void:
 				var angle := _upright((b - a).angle())
 				var normal := Vector2.from_angle(_quarter(angle) - PI / 2) * 9.0
 				_place_text(bridge.title.to_upper(), camera.screen_to_map((a + b) * 0.5 + normal), rad_to_deg(angle), SIZE,
-					Color(MUTED, 0.9 if bridge.unlock_level <= level else 0.55), _body, view)
+					Color(MUTED, 0.9 if bridge.is_open(0, has_car) else 0.55), _body, view)
 	for m in city.landmarks:
 		if m.kind != LandmarkDef.Kind.WATER and z >= _step_for(m.min_zoom):
 			var tint := LEAF if m.kind == LandmarkDef.Kind.PARK else PAPER
@@ -114,26 +110,19 @@ func _draw() -> void:
 
 ## Places one label centred on a city point, turned by an angle on screen.
 ## Returns false if it didn't fit.
-func _place_text(text: String, at: Vector2, degrees: float, size: int, color: Color, font: Font,
-		view: Rect2, sub := "") -> bool:
+func _place_text(text: String, at: Vector2, degrees: float, size: int, color: Color, font: Font, view: Rect2) -> bool:
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	var height := size + 2.0 + (10.0 if not sub.is_empty() else 0.0)
 	var centre := camera.map_to_screen(at).round()
 	var angle := _quarter(deg_to_rad(degrees))
-	var box := _box(centre, Vector2(width + 6, height + 4), angle)
+	var box := _box(centre, Vector2(width + 6, size + 6), angle)
 	if not _free(box, view):
 		return false
 	_taken.append(box)
 	shown.append([text, box])
 	draw_set_transform(centre, angle)
-	var origin := Vector2(floorf(-width * 0.5), 4.0 - (5.0 if not sub.is_empty() else 0.0))
+	var origin := Vector2(floorf(-width * 0.5), 4.0)
 	draw_string_outline(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 2, HALO)
 	draw_string(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
-	if not sub.is_empty():
-		var sub_width := font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-		var sub_origin := Vector2(floorf(-sub_width * 0.5), origin.y + 10.0)
-		draw_string_outline(font, sub_origin, sub, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 2, HALO)
-		draw_string(font, sub_origin, sub, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(CORAL, clampf(color.a + 0.15, 0.0, 1.0)))
 	draw_set_transform(Vector2.ZERO)
 	return true
 

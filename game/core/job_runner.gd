@@ -14,17 +14,19 @@ var events: GameEvents
 var store: Callable
 var dice := RandomNumberGenerator.new()
 var messenger := Messenger.shared()
+var market: TradeMarket
 
 const OFFER_CHANGED := "Offer changed. Check the new terms and tap again."
 
 
 func _init(p_state: GameState, p_catalog: Dictionary, p_events: GameEvents, p_store: Callable,
-		p_targets: Array[MissionDef] = []) -> void:
+		p_targets: Array[MissionDef] = [], p_market: TradeMarket = null) -> void:
 	state = p_state
 	catalog = p_catalog
 	events = p_events
 	store = p_store
 	targets = p_targets
+	market = p_market if p_market else TradeMarket.shared()
 	# Reattach relocated pins without moving the reserved activity site.
 	# Older purchases get their ownership record from the retained catalog.
 	for deal in state.contracts:
@@ -39,10 +41,14 @@ func _init(p_state: GameState, p_catalog: Dictionary, p_events: GameEvents, p_st
 ## A job with options runs on the one asked for, or its first. With the
 ## offer the player saw, the start goes ahead only on those exact terms.
 func start(job_id: String, now: int, option := "", offer: Dictionary = {}) -> String:
+	state.clock = now
 	var listed: Job = catalog.get(job_id)
+	if job_id.begins_with(TradeMarket.PREFIX):
+		listed = market.offer_by_id(job_id, state, now)
+		if listed == null:
+			return OFFER_CHANGED
 	if listed == null:
 		return "Unknown job"
-	state.clock = now
 	var job := listed.pick(state, option)
 	if job == null:
 		return OFFER_CHANGED if not offer.is_empty() else "That order isn't on offer"
@@ -64,6 +70,8 @@ func start(job_id: String, now: int, option := "", offer: Dictionary = {}) -> St
 	contract["completion_flags"] = job.completion_flags()
 	state.pay(contract.cost)
 	state.contracts.append(contract)
+	if contract.has("market_window"):
+		state.trade_windows[ActionContract.site(contract)] = int(contract.market_window.starts)
 	var texts := messenger.deliver(state, catalog, now)
 	if not _commit(before):
 		return "Couldn't save. Nothing was spent."
@@ -117,9 +125,13 @@ func settle(uid: String, now: int) -> Dictionary:
 			var scope := str(deal.get("selling_scope", ""))
 			if not scope.is_empty() and not sold.is_empty():
 				state.selling_reputation[scope] = state.selling_rep(scope) + int(deal.get("selling_rep_gain", 0))
+			var customer := str(deal.get("customer", ""))
+			if not customer.is_empty() and not sold.is_empty():
+				state.customer_loyalty[customer] = state.customer_loyalty.get(customer, 0) + 1
 		elif action == ActionContract.Kind.PRODUCTION:
 			produced = outcome.gain.get("items", {})
 	_advance_targets(sold, produced)
+	market.reveal_ingredients(state, now)
 	var texts := messenger.deliver(state, catalog, now)
 	if not _commit(before):
 		return {}
@@ -155,8 +167,9 @@ func tick(now: int) -> Array[Dictionary]:
 	state.clock = now
 	var before := state.to_dict()
 	var completed := _advance_targets({}, {})
+	var discovered := market.reveal_ingredients(state, now)
 	var texts := messenger.deliver(state, catalog, now)
-	if (texts.is_empty() and not completed) or not _commit(before):
+	if (texts.is_empty() and not completed and not discovered) or not _commit(before):
 		return []
 	if completed:
 		_announce(before)
