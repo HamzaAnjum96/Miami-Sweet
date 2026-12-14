@@ -1031,7 +1031,8 @@ func _facts(deal: Dictionary, width: float) -> Control:
 	var mixed := stock.size() > 1
 	var cell_width := (width - 6.0) / (3.45 if mixed else 3.2)
 	var reading_size := int(StreetStyle.face(StreetStyle.BODY, 16)[1])
-	var stacked := false
+	var action := int(deal.action)
+	var stacked := (mixed and action == ActionContract.Kind.PRODUCTION) or action == ActionContract.Kind.DEN_CONFIGURATION
 	for bundle: Dictionary in [deal.cost, reward]:
 		if bundle.has("cash"):
 			var amount := Ledger.money(int(bundle.cash))

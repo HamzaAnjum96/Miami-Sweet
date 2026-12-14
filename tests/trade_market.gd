@@ -365,6 +365,8 @@ func _nested_supplier_links(ui) -> void:
 	await process_frame
 	check(maps.focus_job == "recipe~stash_flat~milkshake" and maps.route_button != null
 		and maps.route_button.text.begins_with("Get milk cartons"), "the recipe can link onward to its own ingredient")
+	var result: Label = maps.sheet_content.find_child("GetValue", true, false)
+	check(result != null and result.get_line_count() == 1, "the compact Large Text quote keeps the recipe result on one line")
 	if not maps.route_button:
 		return
 	maps.route_button.pressed.emit()
