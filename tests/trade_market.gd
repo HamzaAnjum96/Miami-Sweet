@@ -249,6 +249,7 @@ func _phone(folder: String) -> void:
 			"tapping the live Maps button starts the refreshed offer")
 	await _phone_upgrade(ui)
 	await _supplier_link(ui)
+	await _static_offer_after_save(ui)
 	ui.queue_free()
 	await process_frame
 
@@ -324,3 +325,23 @@ func _supplier_link(ui) -> void:
 	check(ui.back() and maps.selected == "tide_pier" and maps.focus_job == sale.id, "Back returns to the same order")
 	check(ui.state.cash == before.cash and ui.state.stock == before.stock
 		and ui.state.contracts == before.contracts, "following a supplier link spends and reserves nothing")
+
+
+func _static_offer_after_save(ui) -> void:
+	ui.runner.market = TradeMarket.shared()
+	ui.state.stock["baggie"] = 6
+	ui.follow("maps:palm_arcade:arcade_sale")
+	await process_frame
+	var maps = ui.apps["maps"]
+	var revision: int = ui.state.revision
+	ui.state.inbox.append({"uid": ui.state.take_uid(), "contact": "lio", "text": "See you around.",
+		"at": ui.now(), "read": false})
+	ui.runner.mark_read("lio")
+	check(ui.state.revision > revision, "an inbox save advances the revision while a regular sale is open")
+	maps.tick(ui.now())
+	await process_frame
+	if maps.action_button:
+		maps.action_button.pressed.emit()
+		await process_frame
+	check(ui.state.contracts.any(func(deal: Dictionary) -> bool: return deal.job == "arcade_sale")
+		and maps.notice.is_empty(), "the first tap starts a regular sale after an unrelated save")

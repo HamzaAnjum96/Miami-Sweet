@@ -29,7 +29,7 @@ var selected := ""
 var focus_job := ""
 var _focus_uid := ""
 var _offer_window_end := -1
-var _market_revision := -1
+var _sheet_revision := -1
 var _market_clock: Label
 var _market_clock_prefix := ""
 ## A receipt shown at the top of the sheet right after a collection.
@@ -285,16 +285,17 @@ func _show_place(id: String, job := "", instant := false, uid := "") -> void:
 	_offer_details = false
 	_next_stop = {}
 	phone.buzz(8)
+	if mapped:
+		phone.saw_place(id)
 	refresh(phone.now())
 	sheet_scroll.scroll_vertical = 0
 	if mapped:
 		board.focus(id, instant)
-		phone.saw_place(id)
 
 
 func refresh(now: int) -> void:
 	_offer_window_end = phone.runner.market.window_end(selected, now)
-	_market_revision = phone.state.revision
+	_sheet_revision = phone.state.revision
 	var scroll := sheet_scroll.scroll_vertical
 	_show_pins(now)
 	_update_jobs_button(now)
@@ -307,7 +308,7 @@ func refresh(now: int) -> void:
 
 func tick(now: int) -> void:
 	var end: int = phone.runner.market.window_end(selected, now)
-	if not _jobs_open and (end != _offer_window_end or (end >= 0 and _market_revision != phone.state.revision)):
+	if not _jobs_open and (end != _offer_window_end or _sheet_revision != phone.state.revision):
 		refresh(now)
 		return
 	_show_pins(now)
