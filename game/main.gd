@@ -7,8 +7,6 @@ extends Control
 ## apps to each other.
 
 const StreetStyle = preload("res://game/skin.gd")
-## The opening: meet Lio, run her sale, buy your own sugar, sell it.
-const TUTORIAL := ["tut_meet", "lio_catch_up", "pier_pickup", "arcade_sale"]
 ## What the testing jump to the endgame leaves in the wallet and Stash.
 const ENDGAME_CASH := 50000
 const ENDGAME_STOCK := {"baggie": 18, "taffy": 8, "brick": 2}
@@ -144,15 +142,6 @@ func _ready() -> void:
 
 func now() -> int:
 	return now_override if now_override >= 0 else floori(Time.get_unix_time_from_system())
-
-
-func tutorial_step() -> int:
-	if state.rep >= GameState.LEVELS[1] or state.flags.get("done:tut_sale", false):
-		return -1
-	for k in TUTORIAL.size():
-		if not state.flags.get("done:" + TUTORIAL[k], false) and not state.flags.get("did:" + TUTORIAL[k], false):
-			return k
-	return -1
 
 
 ## Redraws the phone for the current state.
@@ -327,10 +316,12 @@ func next_step(t: int) -> Dictionary:
 			var job := Job.of(catalog, deal)
 			return {"text": "Collect %s" % (job.title if job else "your job"), "link": contract_link(deal),
 				"place": str(deal.place), "uid": str(deal.uid)}
-	if state.perk_points() > 0 and tutorial_step() < 0:
+	var lead := guide_lead()
+	if state.perk_points() > 0 and not lead.get("opening", false):
 		return {"text": "Spend your perk point in Stash", "link": "stash", "place": ""}
 	# Lio's lead, or its countdown once the player has started that step.
-	var lead := guide_lead()
+	if lead.get("opening", false):
+		lead = Guide.opening_stop(lead, state, catalog, runner.market, t)
 	var running := state.contracts.filter(func(deal: Dictionary) -> bool:
 		return lead.is_empty() or deal.job == lead.job)
 	if not running.is_empty():
@@ -365,17 +356,7 @@ func guide_lead() -> Dictionary:
 
 ## The opening's current stop, including an accepted job at that stop.
 func tutorial_lead() -> Dictionary:
-	if tutorial_step() < 0:
-		return {}
-	var lead := guide_lead()
-	if str(lead.get("job", "")) not in TUTORIAL:
-		return {}
-	for deal in state.contracts:
-		if deal.job == lead.job:
-			lead["place"] = str(deal.place)
-			lead["uid"] = str(deal.uid)
-			break
-	return lead
+	return Guide.opening_stop(guide_lead(), state, catalog, runner.market, now())
 
 
 func _is_tutorial_prompt(text: String) -> bool:

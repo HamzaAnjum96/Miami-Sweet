@@ -191,6 +191,13 @@ func _run() -> void:
 		and not night_pin.guided and maps.board.guide_place == "tide_pier"
 		and maps.sheet_content.get_node_or_null("NextStopTitle") == null,
 		"collection keeps the receipt at the Night Window and moves the cue to Tide Pier")
+	ui.state.cash = 0
+	maps.refresh(ui.now())
+	check(maps.board.guide_place == "night_window" and ui.tutorial_lead().job == "lio_catch_up"
+		and maps.sheet_content.get_node_or_null("NextStopTitle") == null,
+		"the map cue leads to paid work when the suggested pickup is unaffordable")
+	ui.state.cash = 30
+	maps.refresh(ui.now())
 	var pier_arrow: EdgeArrow = maps.board.arrows["tide_pier"]
 	var pier_pin: PinButton = maps.board.markers["tide_pier"]
 	check(pier_arrow.visible != pier_pin.guided, "the pier has one visible tutorial cue")

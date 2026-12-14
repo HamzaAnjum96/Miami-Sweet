@@ -1395,6 +1395,7 @@ func _start(id: String, offer: Dictionary) -> void:
 	if is_instance_valid(action_button):
 		action_button.disabled = true
 	var level_before: int = phone.state.level()
+	var on_guide: bool = phone.tutorial_lead().get("job", "") == id
 	notice = ""
 	var why: String = phone.start_job(id, offer)
 	if not why.is_empty():
@@ -1406,7 +1407,7 @@ func _start(id: String, offer: Dictionary) -> void:
 	focus_job = id
 	var deals: Array[Dictionary] = phone.state.contracts
 	_focus_uid = str(deals[-1].uid) if not deals.is_empty() and deals[-1].job == id else ""
-	if _focus_uid.is_empty() and id in phone.TUTORIAL:
+	if _focus_uid.is_empty() and on_guide:
 		var guide: Dictionary = phone.tutorial_lead()
 		if guide.get("place", "") == selected:
 			focus_job = str(guide.job)
