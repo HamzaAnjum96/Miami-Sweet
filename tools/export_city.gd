@@ -16,9 +16,10 @@ func _initialize() -> void:
 		"ocean": _points(city.ocean),
 		"waterways": range(city.waterways.size()).map(func(k: int) -> Dictionary:
 			return {"path": _points(city.waterways[k]), "width": city.waterway_widths[k]}),
+		"lakes": city.lakes.map(_points),
+		"mangroves": city.mangroves.map(_points),
 		"roads": city.roads.map(func(r: RoadDef) -> Dictionary:
-			return {"title": r.title, "kind": "highway" if r.kind == RoadDef.Kind.HIGHWAY else "main",
-				"shield": r.shield, "path": _points(r.path)}),
+			return {"title": r.title, "kind": ["highway", "main", "local"][r.kind], "path": _points(r.path)}),
 		"parks": city.parks.map(_points),
 		"beaches": city.beaches.map(_points),
 		"airfield": _points(city.airfield),

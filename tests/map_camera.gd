@@ -32,12 +32,12 @@ func _run() -> void:
 	root.add_child(camera)
 	camera.view_size = Vector2(359, 589)
 	camera.zoom_level = 1.0
-	camera.center = Vector2(3000.25, 1700.8)
-	var point := Vector2(2950, 1650)
+	camera.center = Vector2(7120.25, 3380.8)
+	var point := Vector2(7070, 3330)
 	var screen := camera.to_screen(point)
 	check(camera.zoom_level == 1.0 and screen == screen.round(), "base zoom and whole pixel offset")
 	check(screen == camera.transform * point and camera.to_view(screen) == point, "pins align with the city")
-	var ground := Vector2(450, 900)
+	var ground := Vector2(1580, 1500)
 	check(camera.screen_to_map(camera.map_to_screen(ground)).distance_to(ground) < 0.001, "map units round trip")
 	check(camera.map_to_screen(ground + Vector2(1, 0)) - camera.map_to_screen(ground) == Vector2(2, 1)
 		and camera.map_to_screen(ground + Vector2(0, 1)) - camera.map_to_screen(ground) == Vector2(-2, 1),
@@ -85,7 +85,7 @@ func _run() -> void:
 	wheel.position = Vector2(164, 190)
 	wheel.pressed = true
 	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
-	camera.focus(camera.projection * Vector2(600, 1300))
+	camera.focus(camera.projection * Vector2(1730, 1900))
 	anchor = camera.to_view(wheel.position)
 	var before := camera.zoom_level
 	camera.handle(wheel)
@@ -100,10 +100,10 @@ func _run() -> void:
 	await create_timer(MapCamera.NOTCH_SECONDS + 0.1).timeout
 	check(camera.zoom_level == 0.25, "wheel stops at overview")
 
-	# The south-west corner of the city, still clear of a tall or short sheet.
+	# Florida City, down in the south-west, still clear of a tall or short sheet.
 	for inset in [260, 70]:
 		camera.inset_bottom = inset
-		var pin := camera.projection * Vector2(60, 1826)
+		var pin := camera.projection * Vector2(900, 3500)
 		camera.snap_to(pin + Vector2(0, inset * 0.5 / camera.zoom_level))
 		var at := camera.to_screen(pin)
 		check(at.x >= 44 and at.y + 38 <= camera.view_size.y - inset, "edge pin clears sheet %d" % inset)
@@ -112,6 +112,18 @@ func _run() -> void:
 	camera.snap_to(camera.projection * Vector2(-900, -900))
 	var middle := camera.screen_to_map(camera.view_size * 0.5)
 	check(middle.x > -MapCamera.MARGIN - 1 and middle.y > -MapCamera.MARGIN - 1, "the middle of the view stays over the city")
+	# Land carries on past the west and north edges, so the view never shows where the map ends
+	# there, at any zoom; over the sea to the east the middle of the view keeps to the margin.
+	for zoom in ZOOMS:
+		camera.zoom_level = zoom
+		for at in [Vector2(-900, 1800), Vector2(1000, -900), Vector2(-900, -900)]:
+			camera.snap_to(camera.projection * at)
+			var top_left := camera.screen_to_map(Vector2.ZERO)
+			var top_right := camera.screen_to_map(Vector2(camera.view_size.x, 0))
+			check(top_left.x > -0.5 and top_right.y > -0.5, "the map's west and north edges stay off screen at %s from %s" % [zoom, at])
+		camera.snap_to(camera.projection * Vector2(5000, 1800))
+		var east := camera.screen_to_map(camera.view_size * 0.5)
+		check(east.x <= camera.bounds.end.x + MapCamera.MARGIN + 0.5, "over the sea the middle of the view keeps near the city at %s" % zoom)
 
 	camera.zoom_level = 1.0
 	camera.focus(point)

@@ -33,9 +33,10 @@ const WHITE := Color("#f4efe8")
 const POST := Color("#2b2733")
 const GULL := Color("#f4efe8")
 const GULL_SHADOW := Color(0.08, 0.06, 0.12, 0.22)
-## Where gulls wheel by day, in map units: the beaches, the bay front, the port and the keys.
-const GULL_HAUNTS := [Vector2(880, 1050), Vector2(905, 760), Vector2(400, 1070), Vector2(560, 1150),
-	Vector2(530, 1480), Vector2(860, 400)]
+## Where gulls wheel by day, in map units: the beaches, the bay front, the port, the keys and the marinas.
+const GULL_HAUNTS := [Vector2(2010, 1650), Vector2(2035, 1360), Vector2(1530, 1670), Vector2(1690, 1750),
+	Vector2(1660, 2080), Vector2(1990, 1000), Vector2(2000, 290), Vector2(1170, 3120), Vector2(1700, 2600),
+	Vector2(1225, 2700)]
 
 @export var city: CityData
 ## The player's level, for the causeway gates and the traffic over them.

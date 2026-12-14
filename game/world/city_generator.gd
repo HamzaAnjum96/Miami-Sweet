@@ -5,7 +5,7 @@ extends RefCounted
 
 const MIN_BLOCK_AREA := 14.0
 ## Half-widths of the road bands that blocks keep clear of.
-const ROAD_HALF := {RoadDef.Kind.HIGHWAY: 5.5, RoadDef.Kind.MAIN: 3.6}
+const ROAD_HALF := {RoadDef.Kind.HIGHWAY: 5.5, RoadDef.Kind.MAIN: 3.6, RoadDef.Kind.LOCAL: 2.4}
 ## Roads lined with palms.
 const PALM_ROADS := ["Biscayne Blvd", "Ocean Dr", "Brickell Ave", "Collins Ave", "Lincoln Rd"]
 

@@ -10,7 +10,7 @@ signal place_pressed(id: String)
 const StreetStyle = preload("res://game/skin.gd")
 const CITY: CityData = preload("res://data/city/miami.tres")
 ## Downtown, where the first jobs are, in map units.
-const START := Vector2(360, 1080)
+const START := Vector2(1490, 1680)
 const PAPER := Color("#fff5e9")
 const MUTED := Color("#c6bbd1")
 const CORAL := Color("#ff9f89")
@@ -263,7 +263,7 @@ func _update_area() -> void:
 			sub = "" if d.unlock_level <= labels.level else "Locked  ·  reach level %d" % d.unlock_level
 			break
 	if found.is_empty():
-		found = "Atlantic Ocean" if Geometry2D.is_point_in_polygon(point, city.ocean) else "Biscayne Bay"
+		found = "Atlantic Ocean" if Geometry2D.is_point_in_polygon(point, city.ocean) else _water_at(point)
 	if found == area_name and sub == _callout_sub.text:
 		return
 	var changed := found != area_name
@@ -285,3 +285,19 @@ func _update_area() -> void:
 	_callout_fade.tween_property(_callout, "modulate:a", 1.0, 0.25)
 	_callout_fade.tween_interval(1.5)
 	_callout_fade.tween_property(_callout, "modulate:a", 0.0, 0.6)
+
+
+## The water under a point off the land: the nearest bay, or a river, inlet or
+## channel when it's right there.
+func _water_at(point: Vector2) -> String:
+	var best := "Biscayne Bay"
+	var near := INF
+	for m in city.landmarks:
+		if m.kind != LandmarkDef.Kind.WATER:
+			continue
+		var d := point.distance_to(m.position)
+		var wide := m.title.ends_with("BAY") or m.title.ends_with("OCEAN")
+		if (wide or d < 50.0) and d < near:
+			near = d
+			best = m.title.capitalize()
+	return best

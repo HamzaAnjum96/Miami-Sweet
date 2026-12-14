@@ -10,11 +10,16 @@ extends RefCounted
 
 ## Boats under way: a path in map units, a speed in map units a second and the boat.
 const ROUTES := [
-	[[Vector2(470, 1140), Vector2(620, 1170), Vector2(760, 1232), Vector2(880, 1262), Vector2(990, 1290)], 2.2, "yacht"],
-	[[Vector2(610, 420), Vector2(630, 700), Vector2(612, 880), Vector2(660, 1160), Vector2(560, 1320)], 3.2, "boat"],
-	[[Vector2(760, 1470), Vector2(770, 1700), Vector2(720, 1900), Vector2(610, 1960)], 3.0, "boat"],
-	[[Vector2(20, 1010), Vector2(140, 1058), Vector2(262, 1100), Vector2(396, 1150)], 1.5, "boat"],
-	[[Vector2(700, 300), Vector2(720, 560), Vector2(690, 760)], 2.0, "yacht"],
+	[[Vector2(1600, 1740), Vector2(1750, 1770), Vector2(1890, 1832), Vector2(2010, 1862), Vector2(2120, 1890)], 2.2, "yacht"],
+	[[Vector2(1740, 1020), Vector2(1760, 1300), Vector2(1742, 1480), Vector2(1790, 1760), Vector2(1690, 1920)], 3.2, "boat"],
+	[[Vector2(1890, 2070), Vector2(1900, 2300), Vector2(1850, 2500), Vector2(1740, 2560)], 3.0, "boat"],
+	[[Vector2(1150, 1610), Vector2(1270, 1658), Vector2(1392, 1700), Vector2(1526, 1750)], 1.5, "boat"],
+	[[Vector2(1830, 900), Vector2(1850, 1160), Vector2(1820, 1360)], 2.0, "yacht"],
+	# the south bay: out of Matheson Hammock and Black Point, down past Stiltsville to Elliott Key
+	[[Vector2(1250, 2706), Vector2(1450, 2660), Vector2(1700, 2620), Vector2(1830, 2500)], 2.4, "boat"],
+	[[Vector2(1190, 3120), Vector2(1400, 3000), Vector2(1600, 2900), Vector2(1680, 3250)], 2.6, "yacht"],
+	# the Intracoastal from Haulover Inlet north
+	[[Vector2(1980, 270), Vector2(1930, 268), Vector2(1900, 220), Vector2(1890, 150), Vector2(1880, 40)], 1.8, "boat"],
 ]
 ## Cruising speeds in map units a second: unhurried, so the city drifts rather than races.
 const HIGHWAY_SPEED := 8.0
