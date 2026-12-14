@@ -6,10 +6,11 @@
 script = ExtResource("1_lead")
 id = "first_sale"
 order = 30
+opening = true
 title = "Sell your sugar at {place}"
-text = "The buyer at Palm Arcade pays $20 a baggie. Sell what you picked up and the margin's yours."
+text = "Try selling a baggie to a buyer. Palm Arcade is one place to start, and any customer with an order for your stock counts."
 jobs = Array[String](["arcade_sale"])
-needs = Array[String](["did:pier_pickup"])
-done_flags = Array[String](["done:tut_sale"])
+needs = Array[String](["did:pier_pickup|stock_to_sell"])
+done_flags = Array[String](["sold_stock"])
 done_rep = 30
 replaces = "tut_sale"

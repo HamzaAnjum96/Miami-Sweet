@@ -6,9 +6,10 @@
 script = ExtResource("1_lead")
 id = "own_stock"
 order = 25
+opening = true
 title = "Buy your own sugar at {place}"
-text = "That's $30 of your own. Tide Pier sells three baggies for $30. They wait in Stash until you sell them."
+text = "Use your earnings to buy sugar from any supplier. Tide Pier sells three baggies for $30. Stock stays in Stash until you use it."
 jobs = Array[String](["pier_pickup"])
 needs = Array[String](["did:lio_catch_up"])
-done_flags = Array[String](["done:tut_sale"])
+done_flags = Array[String](["sold_stock", "stock_to_sell"])
 done_rep = 30

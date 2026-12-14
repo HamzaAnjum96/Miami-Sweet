@@ -6,8 +6,10 @@
 script = ExtResource("1_lead")
 id = "meet_lio"
 order = 10
+opening = true
 title = "Meet Lio at the Night Window"
 text = "Lio here. Stop by the Night Window for leads or paid work. The city's open for business."
 jobs = Array[String](["tut_meet"])
+done_flags = Array[String](["sold_stock", "stock_to_sell"])
 done_rep = 30
 replaces = "welcome"

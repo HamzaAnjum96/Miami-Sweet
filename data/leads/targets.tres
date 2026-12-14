@@ -10,4 +10,4 @@ title = "Check your targets in Stash"
 text = "You know your way around now. Your targets are in Stash, and the Calendar shows when sweets sell for more."
 link = "stash"
 link_label = "Open Stash"
-needs = Array[String](["did:arcade_sale|done:tut_sale"])
+needs = Array[String](["sold_stock"])
