@@ -12,6 +12,8 @@ extends Resource
 @export var unlock_ingredient := ""
 @export_range(30, 86400) var refresh_seconds := 600
 @export var offers: Array[Job] = []
+## Each purchase adds one copy of the authored lot to future offers.
+@export var route_upgrade_costs: Array[int] = []
 
 
 func can_trade(state: GameState) -> bool:

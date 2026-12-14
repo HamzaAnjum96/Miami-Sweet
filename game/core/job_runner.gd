@@ -43,7 +43,7 @@ func _init(p_state: GameState, p_catalog: Dictionary, p_events: GameEvents, p_st
 func start(job_id: String, now: int, option := "", offer: Dictionary = {}) -> String:
 	state.clock = now
 	var listed: Job = catalog.get(job_id)
-	if job_id.begins_with(TradeMarket.PREFIX):
+	if job_id.begins_with(TradeMarket.PREFIX) or job_id.begins_with(TradeMarket.UPGRADE_PREFIX):
 		listed = market.offer_by_id(job_id, state, now)
 		if listed == null:
 			return OFFER_CHANGED
@@ -130,6 +130,9 @@ func settle(uid: String, now: int) -> Dictionary:
 				state.customer_loyalty[customer] = state.customer_loyalty.get(customer, 0) + 1
 		elif action == ActionContract.Kind.PRODUCTION:
 			produced = outcome.gain.get("items", {})
+		elif action == ActionContract.Kind.ROUTE_UPGRADE:
+			var site := ActionContract.site(deal)
+			state.trade_capacity[site] = maxi(state.trade_capacity.get(site, 1), int(outcome.gain.route_capacity))
 	_advance_targets(sold, produced)
 	market.reveal_ingredients(state, now)
 	var texts := messenger.deliver(state, catalog, now)

@@ -554,9 +554,16 @@ func _build_sheet(now: int) -> void:
 	if rotating:
 		_show_market_clock("Offer ends in ", now)
 	var summary := _offer_summary(row.job, deal, width) if int(row.status) == JobBoard.Status.AVAILABLE else null
-	var rail: Control = _place_rail(place) if mapped and _ticket_uid.is_empty() else null
+	var switch_to := {}
+	for candidate in rows:
+		var other: Job = candidate.job
+		if other.id != row.job.id and (other is RouteUpgradeJob
+				or (row.job is RouteUpgradeJob and not other.market_window.is_empty())):
+			switch_to = candidate
+			break
+	var rail: Control = _place_rail(place, switch_to) if mapped and _ticket_uid.is_empty() else null
 	# On short screens with long terms, fit the quote first. The same place shortcuts are just below it.
-	var rail_first := summary != null or _stage.size.y >= 630.0 or deal.is_empty()
+	var rail_first := summary != null or not switch_to.is_empty() or _stage.size.y >= 630.0 or deal.is_empty()
 	if rail and rail_first:
 		sheet_content.add_child(rail)
 	if summary:
@@ -571,7 +578,7 @@ func _build_sheet(now: int) -> void:
 		if rail and not rail_first:
 			sheet_content.add_child(rail)
 		for k in rows.size():
-			if k != lead:
+			if k != lead and rows[k] != switch_to:
 				_compact(rows[k])
 	_actions(row, now, deal)
 	if not phone.store.error.is_empty():
@@ -706,7 +713,7 @@ func _choice(row: Dictionary, place: PlaceDef, width: float) -> void:
 		route_button = _button(route.label, StreetStyle.SURFACE, StreetStyle.PAPER)
 		route_button.name = "Route"
 		var link: String = route.link
-		route_button.pressed.connect(func() -> void: _follow(link))
+		route_button.pressed.connect(func() -> void: _follow_route(chosen, chosen_why, link))
 	else:
 		var b := _button(_why(chosen_why), StreetStyle.SURFACE, StreetStyle.MUTED)
 		b.disabled = true
@@ -794,8 +801,8 @@ func _option_card(copy: Job, option: JobOption, terms: Dictionary, why: String, 
 
 
 ## Stable shortcuts for the three first stops. Elsewhere use the nearest places with offers.
-func _place_rail(place: PlaceDef) -> Control:
-	var stops := STARTER_STOPS
+func _place_rail(place: PlaceDef, switch_to: Dictionary = {}) -> Control:
+	var stops: Array[String] = STARTER_STOPS.duplicate()
 	if not stops.has(place.id):
 		var nearby: Array[PlaceDef] = []
 		for candidate: PlaceDef in board.city.places:
@@ -809,6 +816,8 @@ func _place_rail(place: PlaceDef) -> Control:
 			stops.push_front(nearby[0].id)
 		if nearby.size() > 1:
 			stops.append(nearby[1].id)
+	if not switch_to.is_empty() and stops.size() >= 3:
+		stops.remove_at(0 if stops.back() == place.id else stops.size() - 1)
 	var rail := StreetStyle.row(0)
 	rail.name = "PlaceRail"
 	for id in stops:
@@ -845,6 +854,15 @@ func _place_rail(place: PlaceDef) -> Control:
 			else:
 				select(id))
 		rail.add_child(key)
+	if not switch_to.is_empty():
+		var caption := "Route" if switch_to.job is RouteUpgradeJob else "Stock"
+		var shortcut := StreetStyle.button(caption, StreetStyle.WIDGET, StreetStyle.PAPER, 13)
+		shortcut.name = "TradeSwitch"
+		shortcut.accessibility_name = "View " + str(switch_to.job.title)
+		shortcut.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		shortcut.custom_minimum_size.y = 44
+		shortcut.pressed.connect(func() -> void: _focus_row(switch_to))
+		rail.add_child(shortcut)
 	return rail
 
 
@@ -1140,7 +1158,8 @@ func _actions(row: Dictionary, now: int, offer: Dictionary = {}) -> void:
 				route_button = _button(route.label, StreetStyle.SURFACE, StreetStyle.PAPER)
 				route_button.name = "Route"
 				var link: String = route.link
-				route_button.pressed.connect(func() -> void: _follow(link))
+				var why := str(row.reason)
+				route_button.pressed.connect(func() -> void: _follow_route(job, why, link))
 			else:
 				var b := _button(_why(str(row.reason)), StreetStyle.SURFACE, StreetStyle.MUTED)
 				b.disabled = true
@@ -1183,13 +1202,16 @@ func _compact(row: Dictionary) -> void:
 		JobBoard.Status.AVAILABLE: "Open"}.get(status, _short(str(row.get("reason", ""))))
 	line.add_child(StreetStyle.label(state_text, 11, tone if status != JobBoard.Status.LOCKED else StreetStyle.MUTED))
 	b.accessibility_name = "%s, %s" % [job.title, state_text]
-	b.pressed.connect(func() -> void:
-		focus_job = job.id
-		_focus_uid = str(row.get("contract", {}).get("uid", ""))
-		notice = ""
-		_next_stop = {}
-		refresh(phone.now()))
+	b.pressed.connect(func() -> void: _focus_row(row))
 	sheet_content.add_child(b)
+
+
+func _focus_row(row: Dictionary) -> void:
+	focus_job = row.job.id
+	_focus_uid = str(row.get("contract", {}).get("uid", ""))
+	notice = ""
+	_next_stop = {}
+	refresh(phone.now())
 
 
 func _tone(status: int) -> Color:
@@ -1328,12 +1350,43 @@ func _route(job: Job, reason: String) -> Dictionary:
 		for item: String in items:
 			if state.count(item) >= int(items[item]):
 				continue
-			for other: Job in catalog.values():
-				if other.id != job.id and other.lock(state).is_empty() and not other.once \
-						and other.reward(state).get("items", {}).has(item):
-					return {"label": "Get %s at %s" % [Ledger.item_name(item, 2), city.place(other.place).title],
-						"link": "maps:%s:%s" % [other.place, other.id]}
+			var supplier := _stock_source(job, item)
+			if supplier:
+				return {"label": "Get %s at %s" % [Ledger.item_name(item, 2), city.place(supplier.place).title],
+					"link": "maps:%s:%s" % [supplier.place, supplier.id]}
 	return {}
+
+
+func _stock_source(for_job: Job, item: String) -> Job:
+	var state: GameState = phone.state
+	var suppliers: Array[Job] = []
+	for listed: Job in phone.catalog.values():
+		suppliers.append(listed.current(state))
+	var market: TradeMarket = phone.runner.market
+	var now: int = phone.now()
+	for place: String in market.locations:
+		var pickup := market.offer_at(place, state, now) as PickupJob
+		if pickup:
+			suppliers.append(pickup)
+	var fallback: Job
+	for supplier in suppliers:
+		if supplier.id == for_job.id or supplier.once or not board.city.place(supplier.place):
+			continue
+		if not supplier.lock(state).is_empty() or int(supplier.reward(state).get("items", {}).get(item, 0)) <= 0:
+			continue
+		if supplier.blocked_reason(state).is_empty():
+			return supplier
+		if fallback == null:
+			fallback = supplier
+	return fallback
+
+
+func _follow_route(job: Job, reason: String, link: String) -> void:
+	# A pickup can rotate while the buyer's drawer is still open.
+	if _route(job, reason).get("link", "") != link:
+		refresh(phone.now())
+		return
+	_follow(link)
 
 
 # ------------------------------------------------------------------ playing

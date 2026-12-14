@@ -11,13 +11,14 @@ The Maps drawer shows the offer deadline before acceptance and keeps the terms a
 ## Reputation, supply and upgrades
 
 - A completed stock sale credits `selling_scope` and the buyer's `customer_loyalty` separately. Unconfigured sales use the place ID for both. Members of `hotel_group` share selling reputation and retain separate offers, reservations and loyalty.
-- A legal supplier can use `unlock_ingredient` to show purchases once a qualified buyer order reveals its ingredient. Production can use the same `ingredient:<item>` flag when a recipe becomes relevant. Dairy purchases use cash and stock availability.
-- `GameState.trade_capacity[place]` scales a location's stock quantities and order totals. It defaults to one. The property and route work can write this value when a player buys a relevant upgrade.
+- A legal supplier can use `unlock_ingredient` to show purchases once a qualified buyer order reveals its ingredient. Production can use the same `ingredient:<item>` flag when a recipe becomes relevant. When an order needs stock, Maps can link to a current rotating pickup alongside regular sources. Following the link leaves stock and cash untouched.
+- `route_upgrade_costs` lists consecutive upgrades from the authored lot size. Marco's Wharf tests $240 for twice the stock and $650 for triple stock, each ready in 45 seconds. The player pays when dispatch begins and collects the capacity when it is ready. That saved action holds the site and leaves the market's window claim intact.
+- `GameState.trade_capacity[place]` scales future stock quantities and order totals at that location. It defaults to one. The collected upgrade stores the new capacity in the same save as the result. The unit price stays the same.
 
 ## Integration
 
-Violet Yard and Marco's Wharf run on the current map alongside the existing offers. The new hotel and dairy profiles load when their matching POIs are present. Hotel Mirage's existing orders seed `hotel_group` reputation. `boutique_hotel` has its own scope. The wider city content, route purchase controls and final balancing follow their existing tasks.
+Violet Yard and Marco's Wharf run on the current map alongside the existing offers. The new hotel and dairy profiles load when their matching POIs are present. Hotel Mirage's existing orders seed `hotel_group` reputation. `boutique_hotel` has its own scope. Expanded map content and final balancing follow their existing tasks.
 
-The prototype is stacked on P01's accepted-action work. The saved fields are additive to its version 4 schema. Earlier saves start with empty trade claims, loyalty and route capacities.
+The prototype uses P01's accepted-action engine and adds trade fields to save version 4. Earlier saves start with empty trade claims, loyalty and route capacities.
 
-Run `godot --headless --script res://tests/trade_market.gd` after import to check expiry, stale taps, rollback, restart, independent networks, legal supply, concurrent locations and the Maps action button.
+Run `godot --headless --script res://tests/trade_market.gd` after import to check expiry, stale taps, rollback, restart, independent networks, legal supply, concurrent locations, route purchases and the Maps drawer.

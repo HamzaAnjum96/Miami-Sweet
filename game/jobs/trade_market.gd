@@ -3,6 +3,7 @@ extends RefCounted
 ## The current offer can be recreated from the place and clock after reload.
 
 const PREFIX := "trade~"
+const UPGRADE_PREFIX := "route~"
 var locations: Dictionary = {}
 static var _shared: TradeMarket
 
@@ -58,8 +59,24 @@ func offer_at(place: String, state: GameState, now: int) -> Job:
 	return null
 
 
+func upgrade_at(place: String, state: GameState) -> RouteUpgradeJob:
+	var location: TradeLocation = locations.get(place)
+	var level := maxi(1, state.trade_capacity.get(place, 1))
+	if location == null or level > location.route_upgrade_costs.size() or not location.can_trade(state):
+		return null
+	var upgrade := RouteUpgradeJob.new()
+	upgrade.id = "%s%s~%d" % [UPGRADE_PREFIX, place, level + 1]
+	upgrade.place = place
+	upgrade.title = "Route capacity"
+	upgrade.blurb = "Future lots include more stock at the same price per unit."
+	upgrade.price = location.route_upgrade_costs[level - 1]
+	upgrade.capacity = level + 1
+	return upgrade
+
+
 func offer_by_id(id: String, state: GameState, now: int) -> Job:
-	var current := offer_at(id.get_slice("~", 1), state, now)
+	var place := id.get_slice("~", 1)
+	var current: Job = upgrade_at(place, state) if id.begins_with(UPGRADE_PREFIX) else offer_at(place, state, now)
 	return current if current and current.id == id else null
 
 

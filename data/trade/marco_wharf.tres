@@ -30,3 +30,4 @@ id = "marco_wharf"
 public_greeting = "Dispatch is through the side gate."
 trade_greeting = "A fresh lot just came off the boat. Check what dispatch has."
 offers = Array[ExtResource("2_job")]([SubResource("Offer_0"), SubResource("Offer_1")])
+route_upgrade_costs = Array[int]([240, 650])

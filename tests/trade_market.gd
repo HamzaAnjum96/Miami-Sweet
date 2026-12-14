@@ -21,11 +21,13 @@ func check(ok: bool, description: String) -> void:
 func _run() -> void:
 	EventCalendar.shared().enabled = false
 	var folder := "user://trade-test-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
-	for sub in ["engine", "phone"]:
+	var cases := ["engine", "upgrade", "phone"]
+	for sub in cases:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder.path_join(sub)))
 	_market(folder.path_join("engine"))
+	_route_upgrade(folder.path_join("upgrade"))
 	await _phone(folder.path_join("phone"))
-	for sub in ["engine", "phone"]:
+	for sub in cases:
 		var path := folder.path_join(sub)
 		for file in DirAccess.get_files_at(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path.path_join(file)))
@@ -101,6 +103,66 @@ func _market(folder: String) -> void:
 	var loaded := store.load_state()
 	check(loaded.knows_ingredient("milk") and loaded.customer_loyalty.get("palm_arcade", 0) == 1
 		and loaded.trade_capacity.get("tide_pier", 0) == 2, "trade state reloads with the jobs and stock")
+	events.free()
+
+
+func _route_upgrade(folder: String) -> void:
+	const WHARF := "marco_wharf"
+	var market := TradeMarket.new()
+	market.locations[WHARF] = load("res://data/trade/marco_wharf.tres")
+	var state := GameState.new()
+	state.cash = 2000
+	var store := SaveStore.new(folder)
+	var events := GameEvents.new()
+	var runner := JobRunner.new(state, {}, events, store.save, [], market)
+	var normal := market.offer_at(WHARF, state, CLOCK) as PickupJob
+	var upgrade := market.upgrade_at(WHARF, state)
+	check(upgrade != null and upgrade.price == 240 and upgrade.capacity == 2, "the Wharf quotes the first upgrade")
+	assert(normal != null and upgrade != null)
+	check(runner.start(normal.id, CLOCK).is_empty() and runner.start(upgrade.id, CLOCK) == Job.LOCATION_BUSY,
+		"an upgrade shares the stock pickup's site reservation")
+	var pickup: Dictionary = state.contracts[0]
+	var now := int(pickup.due)
+	check(not runner.settle(pickup.uid, now).is_empty(), "collecting the lot frees the Wharf")
+	var before := state.to_dict()
+	runner.store = func(_state: GameState) -> bool: return false
+	check(runner.start(upgrade.id, now).begins_with("Couldn't save") and state.to_dict() == before,
+		"a failed upgrade start leaves cash and the site intact")
+	runner.store = store.save
+	check(runner.start(upgrade.id, now).is_empty() and state.cash == 2000 - normal.price - 240
+		and state.trade_capacity.get(WHARF, 1) == 1 and state.active_at(WHARF) == 1,
+		"the player pays at acceptance and waits for the capacity")
+	var pending: Dictionary = state.contracts[0]
+	check(not pending.has("market_window") and market.offer_at(WHARF, state, now) == null,
+		"the accepted upgrade preserves the lot's window claim")
+	state = store.load_state()
+	runner = JobRunner.new(state, {}, events, store.save, [], market)
+	now = int(pending.due)
+	check(state.active_at(WHARF) == 1 and runner.settle(pending.uid, now - 1).is_empty(),
+		"the upgrade survives a restart with its original timer")
+	before = state.to_dict()
+	runner.store = func(_state: GameState) -> bool: return false
+	check(runner.settle(pending.uid, now).is_empty() and state.to_dict() == before,
+		"a failed collection preserves the paid contract and old capacity")
+	runner.store = store.save
+	check(not runner.settle(pending.uid, now).is_empty() and runner.settle(pending.uid, now).is_empty()
+		and state.trade_capacity.get(WHARF, 1) == 2 and state.active_at(WHARF) == 0,
+		"collecting applies the upgrade and frees the location exactly once")
+	check(market.offer_at(WHARF, state, now) == null and runner.start(upgrade.id, now) == JobRunner.OFFER_CHANGED,
+		"collection neither reopens the stock window nor accepts the old tier")
+	var second := market.upgrade_at(WHARF, state)
+	check(second != null and second.price == 650 and second.capacity == 3, "the next tier has its own quote")
+	assert(second != null)
+	check(runner.start(second.id, now).is_empty(), "the next upgrade can start after collection")
+	var final: Dictionary = state.contracts[0]
+	check(not runner.settle(final.uid, int(final.due)).is_empty() and market.upgrade_at(WHARF, state) == null,
+		"the finished route has no further upgrades")
+	var loaded := store.load_state()
+	var next_window := market.window_end(WHARF, CLOCK)
+	var base := market.offer_at(WHARF, GameState.new(), next_window) as PickupJob
+	var larger := market.offer_at(WHARF, loaded, next_window) as PickupJob
+	check(loaded.trade_capacity.get(WHARF, 1) == 3 and larger.amount == base.amount * 3 and larger.price == base.price * 3,
+		"the larger future lots survive a restart and keep their unit price")
 	events.free()
 
 
@@ -185,5 +247,80 @@ func _phone(folder: String) -> void:
 		await process_frame
 		check(ui.state.contracts.size() == 1 and ui.state.contracts[0].job == current.id,
 			"tapping the live Maps button starts the refreshed offer")
+	await _phone_upgrade(ui)
+	await _supplier_link(ui)
 	ui.queue_free()
 	await process_frame
+
+
+func _phone_upgrade(ui) -> void:
+	ui.state.cash = 1000
+	ui.follow("maps:marco_wharf")
+	await process_frame
+	var maps = ui.apps["maps"]
+	var upgrade: RouteUpgradeJob = ui.runner.market.upgrade_at("marco_wharf", ui.state)
+	var row: Button = maps.sheet_content.get_node_or_null("PlaceRail/TradeSwitch")
+	check(row != null and maps.sheet_scroll.get_global_rect().encloses(row.get_global_rect()),
+		"the upgrade is visible beside an available lot on a compact phone")
+	if not row:
+		return
+	row.pressed.emit()
+	await process_frame
+	var quote: Control = maps.sheet_content.get_node_or_null("JobQuote")
+	check(quote != null and maps.sheet_scroll.get_global_rect().encloses(quote.get_global_rect())
+		and maps.action_button != null and maps.action_button.text == "Upgrade route",
+		"the route quote and action fit at 320 × 568 with Large Text")
+	var lot: Button = maps.sheet_content.get_node_or_null("PlaceRail/TradeSwitch")
+	check(lot != null and maps.sheet_scroll.get_global_rect().encloses(lot.get_global_rect()),
+		"the current lot is one tap away while looking at an upgrade")
+	if not maps.action_button:
+		return
+	maps.action_button.pressed.emit()
+	await process_frame
+	var deals: Array[Dictionary] = ui.state.contracts
+	var index := deals.find_custom(func(deal: Dictionary) -> bool: return deal.job == upgrade.id)
+	check(index >= 0, "the Maps action starts paid dispatch work")
+	if index < 0:
+		return
+	ui.now_override = int(deals[index].due)
+	maps.tick(ui.now_override)
+	await process_frame
+	check(maps.action_button != null and maps.action_button.text == "Collect", "the route ticket uses the same collect action")
+	if maps.action_button:
+		maps.action_button.pressed.emit()
+		await process_frame
+	check(ui.state.trade_capacity.get("marco_wharf", 1) == 2, "collection from Maps activates the upgrade")
+
+
+func _supplier_link(ui) -> void:
+	var market := _fixture_market()
+	var customer: TradeLocation = market.locations["tide_pier"]
+	customer.refresh_seconds = 1800
+	customer.offers = [_sale("milk_order", "milk", 2)]
+	ui.runner.market = market
+	ui.state.selling_reputation["hotel_group"] = 2
+	ui.state.flags["ingredient:milk"] = true
+	ui.now_override = CLOCK + 600
+	var sale := market.offer_at("tide_pier", ui.state, ui.now())
+	ui.follow("maps:tide_pier:" + sale.id)
+	await process_frame
+	var maps = ui.apps["maps"]
+	check(maps.route_button != null and maps.route_button.text.begins_with("Get milk cartons"),
+		"a blocked milk order links to a rotating legal supplier")
+	if not maps.route_button:
+		return
+	var before: Dictionary = ui.state.to_dict()
+	ui.now_override += 60
+	maps.route_button.pressed.emit()
+	await process_frame
+	check(maps.selected == "tide_pier" and maps.route_button != null, "an expired supplier link refreshes in place")
+	if not maps.route_button:
+		return
+	var pickup := market.offer_at("night_window", ui.state, ui.now())
+	maps.route_button.pressed.emit()
+	await process_frame
+	check(maps.selected == "night_window" and maps.focus_job == pickup.id and maps.action_button != null
+		and maps.action_button.text == "Start pickup", "the refreshed shortcut opens the current pickup")
+	check(ui.back() and maps.selected == "tide_pier" and maps.focus_job == sale.id, "Back returns to the same order")
+	check(ui.state.cash == before.cash and ui.state.stock == before.stock
+		and ui.state.contracts == before.contracts, "following a supplier link spends and reserves nothing")

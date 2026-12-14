@@ -18,9 +18,13 @@ static func at(place: String, state: GameState, catalog: Dictionary, now: int, m
 	for job: Job in catalog.values():
 		if job.place == place:
 			offers.append(job)
-	var live := (market if market else TradeMarket.shared()).offer_at(place, state, now)
+	var trades := market if market else TradeMarket.shared()
+	var live := trades.offer_at(place, state, now)
 	if live:
 		offers.append(live)
+	var upgrade := trades.upgrade_at(place, state)
+	if upgrade:
+		offers.append(upgrade)
 	for listed in offers:
 		# A job that follows an earlier choice shows the terms that choice set.
 		var job := listed.current(state)
