@@ -38,3 +38,6 @@ placement_notes = "The same hotel pin as the first delivery. The welcome tray re
 order_items = Dictionary[String, int]({"baggie":3,"taffy":2})
 options = Array[ExtResource("2")]([SubResource("welcome_desk"), SubResource("pool_cart")])
 follows = "round_hotel"
+selling_scope = "hotel_group"
+selling_rep_gain = 2
+customer = "hotel_mirage"

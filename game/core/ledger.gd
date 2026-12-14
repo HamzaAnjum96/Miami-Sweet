@@ -71,6 +71,8 @@ static func describe(bundle: Dictionary, prefix := "+", separator := "  /  ") ->
 			parts.append(prefix + label(item, int(items[item])))
 	if bundle.has("asset"):
 		parts.append(str(bundle.asset))
+	if bundle.has("route_capacity"):
+		parts.append("%d× stock" % int(bundle.route_capacity))
 	return separator.join(parts)
 
 
