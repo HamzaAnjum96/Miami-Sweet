@@ -22,9 +22,9 @@ const MARGIN := 60.0
 ## The city in map units. Land carries on past its west and north edges, so
 ## there the whole view stays on the map; over the sea to the east and south
 ## only the middle of the view has to.
-@export var bounds := Rect2(0, 0, 2130, 3750)
+@export var bounds := Rect2(0, 0, 1950, 3620)
 ## Map units to view pixels at ground level.
-var projection := Transform2D(Vector2(2, 1), Vector2(-2, 1), Vector2(7500, 210)):
+var projection := Transform2D(Vector2(3, 1.5), Vector2(-3, 1.5), Vector2(10860, 210)):
 	set(value):
 		projection = value
 		_unproject = value.affine_inverse()
@@ -41,7 +41,7 @@ var inset_bottom := 0.0:
 			inset_bottom = value
 			center = center
 ## The view pixel in the middle of the screen.
-var center := Vector2(7120, 3380):
+var center := Vector2(10140, 4500):
 	set(value):
 		center = _clamped(value)
 		_apply()
@@ -225,18 +225,14 @@ func _stop() -> void:
 ## furthest north, so the map's edge never comes on screen there.
 func _clamped(point: Vector2) -> Vector2:
 	var covered := clampf(inset_bottom, 0.0, view_size.y) / zoom_level * 0.5
-	var area := bounds.grow(MARGIN)
-	area.end += Vector2(covered, covered)
+	var hi := bounds.end + Vector2(MARGIN + covered, MARGIN + covered)
 	var half := view_size * 0.5 / zoom_level
-	var west := _unproject.basis_xform(Vector2(-half.x, -half.y)).x
-	var north := _unproject.basis_xform(Vector2(half.x, -half.y)).y
-	area.position = Vector2(maxf(area.position.x, bounds.position.x - west), maxf(area.position.y, bounds.position.y - north))
-	if area.size.x < 0.0:
-		area.position.x = area.end.x
-	if area.size.y < 0.0:
-		area.position.y = area.end.y
+	# A map unit and a half of slack, for the whole-pixel rounding of the view.
+	var west := -_unproject.basis_xform(Vector2(-half.x, -half.y)).x + 1.5
+	var north := -_unproject.basis_xform(Vector2(half.x, -half.y)).y + 1.5
+	var lo := Vector2(maxf(bounds.position.x - MARGIN, bounds.position.x + west), maxf(bounds.position.y - MARGIN, bounds.position.y + north)).min(hi)
 	var ground := _unproject * point
-	var kept := ground.clamp(area.position, area.end)
+	var kept := ground.clamp(lo, hi)
 	return point if kept == ground else projection * kept
 
 

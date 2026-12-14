@@ -15,7 +15,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const ROOT = path.resolve(__dirname, '..', '..');
-const FILES = ['core.js', 'kit.js', 'sets.js', 'heroes.js', 'greater.js', 'city.js', 'exports.js'];
+const FILES = ['core.js', 'kit.js', 'sets.js', 'heroes.js', 'catalog.js', 'landmarks.js', 'greater.js', 'city.js', 'exports.js'];
 const M = new Function('module', FILES.map(f => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n') + '\nreturn module.exports;')({ exports: {} });
 
 const CS = 256, REGION = 1024, MARGIN = 80;
@@ -74,6 +74,7 @@ function removeStale(dir) {
   if (!fs.existsSync(dir)) return 0; let n = 0;
   for (const name of fs.readdirSync(dir)) {
     const f = path.join(dir, name);
+    if (!fs.existsSync(f)) continue;  // an import file already removed with its picture
     if (fs.statSync(f).isDirectory()) { n += removeStale(f); continue; }
     if (name.endsWith('.png') && !written.has(path.resolve(f))) { fs.unlinkSync(f); if (fs.existsSync(f + '.import')) fs.unlinkSync(f + '.import'); n++; }
   }
@@ -211,14 +212,24 @@ function bake(opt) {
       savePicture(path.join(outDir, name, `${gx}_${gy}.png`), CS * 2, CS * 2, 3, png); lists[name].push([gx, gy]);
     }
   }
+  // the whole map at 1/32, one picture the game keeps loaded, so there is never a hole while the
+  // sharper pictures stream in
+  const F3 = 32, W3 = cols * CS / F3, H3 = rows * CS / F3, l3 = Buffer.alloc(W3 * 2 * H3 * 2 * 3), per = F3 / 4;
+  for (let q = 0; q < 4; q++) for (let y = 0; y < H3; y++) for (let x = 0; x < W3; x++) {
+    let r = 0, g = 0, b = 0;
+    for (let dy = 0; dy < per; dy++) for (let dx = 0; dx < per; dx++) { const s = ((y * per + dy) * W2 + x * per + dx) * 3; r += lod2[q][s]; g += lod2[q][s + 1]; b += lod2[q][s + 2]; }
+    const o = (((q >> 1) * H3 + y) * W3 * 2 + (q & 1) * W3 + x) * 3, dv = 16 * per * per;
+    l3[o] = coarse(r / dv); l3[o + 1] = coarse(g / dv); l3[o + 2] = coarse(b / dv);
+  }
+  savePicture(path.join(outDir, 'l3.png'), W3 * 2, H3 * 2, 3, l3);
   const water = M.P.water, Lw = KEYS.map(k => { const tmp = new Uint8ClampedArray(3); shade([water[0], water[1], water[2], 255], [0, 0, 0, 255 - (14 << 4)], [Math.round(M.lightAt(12.5).S[2] * 255), Math.round(M.lightAt(18).S[2] * 255), Math.round(M.lightAt(19.3).S[2] * 255), 255], [0, 4, 0, 255], M.lightAt(k), 0, tmp, 0); return Array.from(tmp, coarse); });
   const beacons = (sc.beacons || []).map(b => sc.screen(b[0], b[1], b[2]).map(Math.round));
   const movers = bakeMovers(outDir);
   const manifest = { version: 1, S: M.S, T: M.T, W: sc.W, H: sc.H, OX: sc.OX, OY: sc.OY, SW: sc.SW, SH: sc.SH, chunk: CS, keys: KEYS, suns: SUNS.map(h => Math.round(M.lightAt(h).el)),
-    water: Array.from(water), water_lit: Lw, sun_z: SUNS.map(h => Math.round(M.lightAt(h).S[2] * 255)), places: places, beacons: beacons, movers: movers, lod0: lists.l0, lod1: lists.l1, lod2: lists.l2, normals: NORMALS, LK: M.LK };
+    water: Array.from(water), water_lit: Lw, sun_z: SUNS.map(h => Math.round(M.lightAt(h).S[2] * 255)), places: places, beacons: beacons, movers: movers, lod0: lists.l0, lod1: lists.l1, lod2: lists.l2, lod3: F3, normals: NORMALS, LK: M.LK };
   fs.writeFileSync(path.join(outDir, 'iso.json'), JSON.stringify(manifest));
   const stale = removeStale(outDir); if (stale) console.log(`removed ${stale} pictures from an earlier bake`);
-  console.log(`baked ${lists.l0.length} chunks, ${lists.l1.length} half, ${lists.l2.length} quarter in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  console.log(`baked ${lists.l0.length} chunks, ${lists.l1.length} half, ${lists.l2.length} quarter, ${sc.blds.length} buildings in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   if (sc.warnings) console.log('warnings:', sc.warnings.join('; '));
 }
 // ---- things that move: cars, vans and boats, drawn by the game over the chunks ----

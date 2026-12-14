@@ -32,16 +32,18 @@ func _run() -> void:
 	root.add_child(camera)
 	camera.view_size = Vector2(359, 589)
 	camera.zoom_level = 1.0
-	camera.center = Vector2(7120.25, 3380.8)
-	var point := Vector2(7070, 3330)
+	camera.center = Vector2(10140.25, 4500.8)
+	var point := Vector2(10090, 4450)
 	var screen := camera.to_screen(point)
 	check(camera.zoom_level == 1.0 and screen == screen.round(), "base zoom and whole pixel offset")
 	check(screen == camera.transform * point and camera.to_view(screen) == point, "pins align with the city")
-	var ground := Vector2(1580, 1500)
+	var ground := Vector2(1400, 1370)
 	check(camera.screen_to_map(camera.map_to_screen(ground)).distance_to(ground) < 0.001, "map units round trip")
-	check(camera.map_to_screen(ground + Vector2(1, 0)) - camera.map_to_screen(ground) == Vector2(2, 1)
-		and camera.map_to_screen(ground + Vector2(0, 1)) - camera.map_to_screen(ground) == Vector2(-2, 1),
-		"east runs right and down the screen, south runs left and down")
+	var east := camera.map_to_screen(ground + Vector2(1, 0)) - camera.map_to_screen(ground)
+	var south := camera.map_to_screen(ground + Vector2(0, 1)) - camera.map_to_screen(ground)
+	check(east.distance_to(camera.projection.x) < 0.001 and south.distance_to(camera.projection.y) < 0.001
+		and east.x > 0 and east.y > 0 and south.x < 0 and south.y > 0 and is_equal_approx(east.x, east.y * 2.0),
+		"east runs right and down the screen, south runs left and down, at the map's 2:1")
 
 	var drag := InputEventScreenDrag.new()
 	drag.relative = Vector2(15, 20)
@@ -85,7 +87,7 @@ func _run() -> void:
 	wheel.position = Vector2(164, 190)
 	wheel.pressed = true
 	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
-	camera.focus(camera.projection * Vector2(1730, 1900))
+	camera.focus(camera.projection * Vector2(1550, 1770))
 	anchor = camera.to_view(wheel.position)
 	var before := camera.zoom_level
 	camera.handle(wheel)
@@ -103,7 +105,7 @@ func _run() -> void:
 	# Florida City, down in the south-west, still clear of a tall or short sheet.
 	for inset in [260, 70]:
 		camera.inset_bottom = inset
-		var pin := camera.projection * Vector2(900, 3500)
+		var pin := camera.projection * Vector2(720, 3370)
 		camera.snap_to(pin + Vector2(0, inset * 0.5 / camera.zoom_level))
 		var at := camera.to_screen(pin)
 		check(at.x >= 44 and at.y + 38 <= camera.view_size.y - inset, "edge pin clears sheet %d" % inset)
@@ -122,8 +124,8 @@ func _run() -> void:
 			var top_right := camera.screen_to_map(Vector2(camera.view_size.x, 0))
 			check(top_left.x > -0.5 and top_right.y > -0.5, "the map's west and north edges stay off screen at %s from %s" % [zoom, at])
 		camera.snap_to(camera.projection * Vector2(5000, 1800))
-		var east := camera.screen_to_map(camera.view_size * 0.5)
-		check(east.x <= camera.bounds.end.x + MapCamera.MARGIN + 0.5, "over the sea the middle of the view keeps near the city at %s" % zoom)
+		var sea := camera.screen_to_map(camera.view_size * 0.5)
+		check(sea.x <= camera.bounds.end.x + MapCamera.MARGIN + 0.5, "over the sea the middle of the view keeps near the city at %s" % zoom)
 
 	camera.zoom_level = 1.0
 	camera.focus(point)

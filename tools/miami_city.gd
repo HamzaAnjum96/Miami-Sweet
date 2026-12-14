@@ -6,25 +6,25 @@ extends SceneTree
 ## Neighbourhoods, water, streets, causeways and parks keep their real names;
 ## every business on the map is invented.
 ##   godot --headless --script res://tools/miami_city.gd
-## Units are map units on a 2130 x 3750 sheet. North is up.
+## Units are map units on a 1950 x 3620 sheet. North is up.
 ##
 ## Everything below is written in the frame the city was first drawn in, where
 ## the old 1000 x 2000 sheet started at (0, 0); OFF moves it onto the sheet. So
 ## the west and north of the old sheet have negative coordinates here.
-## Places stay at least 600 map units from the west and north edges: the camera
+## Places stay at least 450 map units from the west and north edges: the camera
 ## keeps the view on land there (see MapCamera), and a place closer than that
-## could not be brought into the middle of the screen when zoomed out.
+## could not be brought into view when zoomed right out.
 
 const OUT := "res://data/city/miami.tres"
-const OFF := Vector2(1130, 600)
-const SIZE := Vector2(2130, 3750)
+const OFF := Vector2(950, 470)
+const SIZE := Vector2(1950, 3620)
 const RIVER := [Vector2(-10, 1000), Vector2(40, 1012), Vector2(90, 1035), Vector2(140, 1058), Vector2(185, 1072),
 	Vector2(225, 1088), Vector2(262, 1100), Vector2(296, 1116), Vector2(330, 1128), Vector2(362, 1140),
 	Vector2(390, 1150), Vector2(412, 1152)]
 ## The mainland's bay shore from the north edge down to Coconut Grove, then on
 ## down the south bay past Cutler and Black Point, round the mangroves of
 ## Turkey Point and west along Florida Bay to the west edge.
-const BAY_SHORE := [655, -600, 650, -540, 640, -500, 620, -460, 600, -430, 575, -400, 548, -370, 520, -345,
+const BAY_SHORE := [625, -470, 620, -460, 600, -430, 575, -400, 548, -370, 520, -345,
 	500, -320, 482, -280, 468, -230, 456, -170, 446, -110, 438, -50, 432, -10,
 	430, 0, 428, 80, 424, 170, 420, 260, 418, 330, 414, 400, 410, 480, 407, 560, 405, 640,
 	404, 705, 402, 780, 400, 850, 397, 925, 399, 960, 404, 985, 412, 998, 421, 1010, 424, 1030, 421, 1050,
@@ -35,7 +35,7 @@ const BAY_SHORE := [655, -600, 650, -540, 640, -500, 620, -460, 600, -430, 575, 
 	50, 2326, 46, 2370, 42, 2410, 38, 2450, 36, 2486, 40, 2500, 46, 2516, 38, 2530, 32, 2560, 28, 2600,
 	24, 2640, 18, 2680, 10, 2720, 2, 2760, -8, 2800, -24, 2842, -46, 2880, -74, 2912, -108, 2938, -150, 2962,
 	-198, 2980, -250, 2994, -306, 3008, -362, 3022, -414, 3030, -470, 3046, -526, 3054, -590, 3062,
-	-660, 3070, -742, 3082, -820, 3088, -900, 3096, -980, 3102, -1060, 3108, -1130, 3112]
+	-660, 3070, -742, 3082, -820, 3088, -900, 3096, -950, 3099]
 
 
 func _initialize() -> void:
@@ -49,6 +49,7 @@ func _initialize() -> void:
 	_causeways(city)
 	_places(city)
 	_landmarks(city)
+	_features(city)
 	var err := ResourceSaver.save(city, OUT)
 	assert(err == OK, "Could not save " + OUT)
 	print("Wrote %s: %d districts, %d places, %d roads" % [OUT, city.districts.size(), city.places.size(), city.roads.size()])
@@ -56,7 +57,7 @@ func _initialize() -> void:
 
 
 func _land(city: CityData) -> void:
-	var mainland := _poly([-1130, -600] + BAY_SHORE)
+	var mainland := _poly([-950, -470] + BAY_SHORE)
 	var beach_sea := [925, -318, 924, -250, 922, -180, 920, -100, 919, -40,
 		918, 0, 914, 120, 910, 240, 906, 360, 902, 480, 898, 600, 894, 720, 890, 840, 887, 950,
 		884, 1050, 879, 1130, 872, 1175, 862, 1203, 846, 1216, 826, 1219, 808, 1210]
@@ -65,7 +66,7 @@ func _land(city: CityData) -> void:
 		798, 500, 802, 440, 806, 380, 809, 340, 812, 280, 815, 200, 818, 120, 820, 40, 821, 0,
 		822, -50, 822, -120, 818, -200, 814, -260, 812, -318]
 	var miami_beach := _poly(beach_sea + beach_bay)
-	var sunny_isles := _poly([928, -600, 927, -480, 926, -400, 926, -342, 800, -342, 795, -400, 790, -480, 786, -600])
+	var sunny_isles := _poly([928, -470, 927, -440, 926, -400, 926, -342, 800, -342, 795, -400, 791, -440, 789, -470])
 	var key_biscayne := _poly([604, 1505, 630, 1495, 652, 1510, 668, 1550, 680, 1610, 686, 1680, 682, 1750,
 		670, 1810, 650, 1855, 628, 1872, 608, 1860, 598, 1820, 596, 1760, 600, 1700, 598, 1640, 594, 1580, 596, 1530])
 	city.land = [mainland, miami_beach, sunny_isles,
@@ -93,7 +94,7 @@ func _land(city: CityData) -> void:
 			556, 2800, 562, 2720, 568, 2640, 572, 2570, 576, 2534]),  # Elliott Key
 		_ellipse(Vector2(556, 2920), 12, 18, 0.2),  # Old Rhodes Key
 		_ellipse(Vector2(-290, 3082), 22, 9, 0.2), _ellipse(Vector2(-470, 3098), 30, 10, -0.1),
-		_ellipse(Vector2(-700, 3118), 26, 8, 0.1), _ellipse(Vector2(-930, 3128), 34, 9, 0.05),
+		_ellipse(Vector2(-700, 3118), 26, 8, 0.1), _ellipse(Vector2(-880, 3128), 34, 9, 0.05),
 		_ellipse(Vector2(-110, 3060), 18, 8, 0.4)]  # mangrove keys in Florida Bay
 	for x in [448, 500, 552, 604, 656]:  # The Venetian Islands
 		city.land.append(_ellipse(Vector2(x, 924 + (x - 448) * 0.02), 20, 8))
@@ -110,20 +111,20 @@ func _water(city: CityData) -> void:
 		_poly([808, 410, 835, 430, 843, 470, 847, 560, 849, 650, 847, 740, 842, 800]),  # Indian Creek
 		_poly([842, 800, 805, 828, 768, 842]),  # Collins Canal
 		_poly([-10, 1000, -30, 940, -40, 860, -48, 700, -64, 590, -110, 520, -220, 400, -380, 240, -560, 50,
-			-800, -210, -1130, -560]),  # Miami Canal, beside Okeechobee Road
-		_poly([-20, 1238, -540, 1238, -1130, 1238]),  # Tamiami Canal, along the Trail
+			-800, -210, -950, -369]),  # Miami Canal, beside Okeechobee Road
+		_poly([-20, 1238, -540, 1238, -950, 1238]),  # Tamiami Canal, along the Trail
 		_poly([86, 2090, 40, 2084, -40, 2080, -200, 2080, -300, 2060, -306, 1700, -300, 1240]),  # Snapper Creek
 		_poly([62, 2240, -100, 2236, -300, 2232, -540, 2230]),  # Cutler drain
 		_poly([38, 2450, -60, 2440, -200, 2420, -360, 2380, -540, 2330]),  # Black Creek
 		_poly([24, 2640, -100, 2650, -300, 2660, -540, 2664]),  # Military Canal through Homestead
-		_poly([-560, -600, -560, 3054]),  # the levee canal along the edge of the Everglades
+		_poly([-560, -470, -560, 3054]),  # the levee canal along the edge of the Everglades
 		_poly([136, 1918, 90, 1840, 40, 1720, -10, 1600]),  # Coral Gables Waterway
 		_poly([436, -40, 300, -44, 100, -46, -200, -48]),  # Biscayne Canal
 		_poly([430, 160, 300, 166, 200, 172, 130, 176]),  # Little River
 		_poly([500, -320, 470, -380, 440, -420, 380, -460]),  # Oleta River
 		_poly([-380, 2560, -540, 2560]),
-		_poly([-700, -600, -700, 3070]), _poly([-900, -600, -900, 3090]),  # Everglades canals
-		_poly([-1130, 600, -560, 600]), _poly([-1130, 1800, -560, 1800]), _poly([-1130, 2400, -560, 2400])]
+		_poly([-700, -470, -700, 3070]), _poly([-900, -470, -900, 3090]),  # Everglades canals
+		_poly([-950, 600, -560, 600]), _poly([-950, 1800, -560, 1800]), _poly([-950, 2400, -560, 2400])]
 	city.waterway_widths = PackedFloat32Array([9, 6, 5, 5, 4, 3, 3, 3, 3, 4, 3, 3, 3, 4, 2, 3, 3, 3, 3, 3])
 	# Finger canals at Cocoplum, each a lane of water between the waterfront houses.
 	for k in 3:
@@ -143,40 +144,40 @@ func _water(city: CityData) -> void:
 		_ellipse(Vector2(-110, 1990), 14, 9), _ellipse(Vector2(-190, 1860), 20, 10, 0.3),  # Kendall's lakes
 		_ellipse(Vector2(-150, 2410), 18, 10, 0.2), _ellipse(Vector2(-60, 2500), 14, 9),  # Cutler Bay
 		_ellipse(Vector2(-300, -380), 24, 14), _ellipse(Vector2(-220, -440), 18, 12, 0.4),
-		_ellipse(Vector2(-360, -470), 16, 10)]  # Miami Lakes
+		_ellipse(Vector2(-360, -430), 16, 10)]  # Miami Lakes
 	# Mangroves along the south bay and Florida Bay, where the land runs out.
 	city.mangroves = [
 		_poly([46, 2370, 42, 2410, 38, 2450, 36, 2486, 18, 2490, 20, 2440, 26, 2390]),
 		_poly([32, 2560, 28, 2600, 24, 2640, 18, 2680, 10, 2720, 2, 2760, -8, 2800, -24, 2842, -46, 2880, -74, 2912,
 			-108, 2938, -150, 2962, -198, 2980, -250, 2994, -306, 3008, -362, 3022, -414, 3030, -470, 3046,
-			-526, 3054, -590, 3062, -660, 3070, -742, 3082, -820, 3088, -900, 3096, -980, 3102, -1060, 3108,
-			-1130, 3112, -1130, 3050, -1040, 3046, -940, 3036, -840, 3024, -720, 3016, -600, 3002, -480, 2990,
+			-526, 3054, -590, 3062, -660, 3070, -742, 3082, -820, 3088, -900, 3096,
+			-950, 3099, -950, 3040, -940, 3036, -840, 3024, -720, 3016, -600, 3002, -480, 2990,
 			-380, 2972, -280, 2950, -200, 2930, -130, 2904, -80, 2870, -50, 2830, -30, 2780, -16, 2730, -6, 2680,
 			2, 2630, 10, 2580, 14, 2556])]
-	for key in [Vector2(-290, 3082), Vector2(-470, 3098), Vector2(-700, 3118), Vector2(-930, 3128), Vector2(-110, 3060)]:
+	for key in [Vector2(-290, 3082), Vector2(-470, 3098), Vector2(-700, 3118), Vector2(-880, 3128), Vector2(-110, 3060)]:
 		city.mangroves.append(_ellipse(key, 20, 7))
 	city.mangroves.append(_poly([552, 2860, 556, 2800, 562, 2720, 566, 2650, 572, 2700, 570, 2800, 562, 2870]))
 
 
 func _roads(city: CityData) -> void:
 	city.roads = [
-		_road("I-95", RoadDef.Kind.HIGHWAY, [258, -600, 258, -300, 258, 300, 256, 600, 255, 850, 255, 960, 262, 1100, 275, 1250]),
+		_road("I-95", RoadDef.Kind.HIGHWAY, [258, -470, 258, -300, 258, 300, 256, 600, 255, 850, 255, 960, 262, 1100, 275, 1250]),
 		_road("US 1", RoadDef.Kind.HIGHWAY, [275, 1250, 250, 1400, 205, 1560, 150, 1660, 80, 1760, 20, 1860, -30, 1960,
 			-70, 2060, -110, 2200, -140, 2340, -170, 2480, -200, 2620, -225, 2760, -235, 2860, -233, 2930]),
 		_road("I-395", RoadDef.Kind.HIGHWAY, [255, 948, 320, 955, 380, 962, 400, 965]),
 		_road("SR 836", RoadDef.Kind.HIGHWAY, [-255, 900, -120, 902, -10, 905, 120, 915, 255, 948]),
 		_road("I-195", RoadDef.Kind.HIGHWAY, [256, 705, 330, 707, 404, 708]),
 		_road("SR 112", RoadDef.Kind.HIGHWAY, [-10, 568, 150, 566, 256, 562]),
-		_road("Palmetto", RoadDef.Kind.HIGHWAY, [-8, -600, -8, 560, -10, 905, -12, 1222, -14, 1500, 10, 1650, 60, 1740]),
-		_road("Turnpike", RoadDef.Kind.HIGHWAY, [-250, -600, -255, 0, -250, 560, -255, 900, -260, 1240, -265, 1600,
+		_road("Palmetto", RoadDef.Kind.HIGHWAY, [-8, -470, -8, 560, -10, 905, -12, 1222, -14, 1500, 10, 1650, 60, 1740]),
+		_road("Turnpike", RoadDef.Kind.HIGHWAY, [-250, -470, -255, 0, -250, 560, -255, 900, -260, 1240, -265, 1600,
 			-250, 1900, -215, 2200, -195, 2480, -205, 2700, -238, 2860]),
-		_road("Biscayne Blvd", RoadDef.Kind.MAIN, [470, -600, 430, -400, 410, -200, 398, -60, 395, 0, 392, 300, 388, 600,
+		_road("Biscayne Blvd", RoadDef.Kind.MAIN, [455, -470, 430, -400, 410, -200, 398, -60, 395, 0, 392, 300, 388, 600,
 			385, 700, 382, 900, 384, 960, 392, 990, 394, 1060, 391, 1140]),
 		_road("Brickell Ave", RoadDef.Kind.MAIN, [388, 1158, 381, 1215, 366, 1280, 352, 1330]),
 		_road("S Bayshore Dr", RoadDef.Kind.MAIN, [352, 1336, 324, 1412, 290, 1488, 256, 1546]),
 		_road("Old Cutler Rd", RoadDef.Kind.MAIN, [256, 1546, 230, 1600, 200, 1680, 172, 1770, 146, 1846, 120, 1918,
 			96, 1990, 76, 2060, 64, 2130, 54, 2200, 42, 2280, 32, 2350, 22, 2420, 8, 2470]),
-		_road("Calle Ocho", RoadDef.Kind.MAIN, [-1130, 1222, -540, 1222, -20, 1222, 150, 1222, 300, 1222, 334, 1219]),
+		_road("Calle Ocho", RoadDef.Kind.MAIN, [-950, 1222, -540, 1222, -20, 1222, 150, 1222, 300, 1222, 334, 1219]),
 		_road("Flagler St", RoadDef.Kind.MAIN, [-540, 1110, -20, 1110, 150, 1110, 262, 1106]),
 		_road("Flagler St", RoadDef.Kind.MAIN, [300, 1108, 396, 1110]),
 		_road("NE 79th St", RoadDef.Kind.MAIN, [-380, 338, 0, 335, 418, 331]),
@@ -188,17 +189,17 @@ func _roads(city: CityData) -> void:
 		_road("Eureka Dr", RoadDef.Kind.MAIN, [-540, 2280, -260, 2280, -126, 2280]),
 		_road("Campbell Dr", RoadDef.Kind.MAIN, [-520, 2780, -300, 2780, -60, 2780, 16, 2780]),
 		_road("Okeechobee Rd", RoadDef.Kind.MAIN, [-45, 905, -60, 700, -77, 600, -121, 530, -231, 410, -391, 250, -571, 60,
-			-811, -200, -1130, -545]),
-		_road("Le Jeune Rd", RoadDef.Kind.MAIN, [100, -600, 100, 0, 100, 575]),
+			-811, -200, -950, -350]),
+		_road("Le Jeune Rd", RoadDef.Kind.MAIN, [100, -470, 100, 0, 100, 575]),
 		_road("NW 103rd St", RoadDef.Kind.MAIN, [-380, 150, 100, 150]),
 		_road("NW 87th Ave", RoadDef.Kind.MAIN, [-130, 575, -130, 1222, -130, 2000]),
 		_road("SW 107th Ave", RoadDef.Kind.MAIN, [-200, 0, -200, 560, -200, 900, -200, 1750, -200, 2060]),
 		_road("SW 137th Ave", RoadDef.Kind.MAIN, [-330, 560, -330, 1222, -330, 2280, -330, 2560]),
-		_road("Red Rd", RoadDef.Kind.MAIN, [80, 1222, 80, 1420, 80, 1760]),
+		_road("Red Rd", RoadDef.Kind.MAIN, [80, 1222, 80, 1420, 80, 1630]),
 		_road("NW 135th St", RoadDef.Kind.MAIN, [-540, -250, 0, -250, 420, -250]),
-		_road("NE 163rd St", RoadDef.Kind.MAIN, [-540, -480, 0, -480, 300, -480, 600, -480]),
-		_road("NW 27th Ave", RoadDef.Kind.MAIN, [150, -600, 150, 0]),
-		_road("Collins Ave", RoadDef.Kind.MAIN, [868, -600, 868, -345, 867, -318, 866, -200, 866, 0, 862, 300, 866, 440,
+		_road("NE 163rd St", RoadDef.Kind.MAIN, [-540, -440, 0, -440, 300, -440, 600, -440]),
+		_road("NW 27th Ave", RoadDef.Kind.MAIN, [150, -470, 150, 0]),
+		_road("Collins Ave", RoadDef.Kind.MAIN, [868, -470, 868, -345, 867, -318, 866, -200, 866, 0, 862, 300, 866, 440,
 			870, 600, 872, 800, 866, 980, 858, 1100, 852, 1190]),
 		_road("Ocean Dr", RoadDef.Kind.MAIN, [872, 1020, 868, 1100, 857, 1172]),
 		_road("Alton Rd", RoadDef.Kind.MAIN, [780, 1110, 776, 1000, 780, 900, 788, 800, 796, 700, 804, 600]),
@@ -208,7 +209,7 @@ func _roads(city: CityData) -> void:
 		_road("Crandon Blvd", RoadDef.Kind.MAIN, [606, 1505, 630, 1600, 640, 1700, 636, 1800]),
 		_road("", RoadDef.Kind.MAIN, [464, 1395, 530, 1420, 596, 1445]),
 		_road("Krome Ave", RoadDef.Kind.LOCAL, [-520, 72, -520, 1222, -520, 2700, -470, 2790, -380, 2850, -238, 2880]),
-		_road("Levee", RoadDef.Kind.LOCAL, [-575, -600, -575, 3040]),
+		_road("Levee", RoadDef.Kind.LOCAL, [-575, -470, -575, 3040]),
 		_road("Hainlin Mill Dr", RoadDef.Kind.LOCAL, [-540, 2470, -250, 2470, 0, 2470]),
 		_road("SW 248th St", RoadDef.Kind.LOCAL, [-520, 2620, -250, 2620, 20, 2620]),
 		_road("Card Sound Rd", RoadDef.Kind.LOCAL, [-238, 2880, -150, 2920, -60, 2960]),
@@ -246,7 +247,7 @@ func _parks(city: CityData) -> void:
 			898, 600, 894, 720, 890, 840, 887, 950, 884, 1050, 879, 1130, 872, 1175, 863, 1172, 870, 1128, 875, 1050,
 			878, 950, 881, 840, 885, 720, 889, 600, 893, 480, 897, 360, 901, 240, 905, 120, 909, 0, 910, -40,
 			911, -100, 913, -180, 915, -250, 916, -318]),
-		_poly([928, -600, 927, -480, 926, -400, 926, -342, 917, -342, 917, -400, 918, -480, 919, -600]),
+		_poly([928, -470, 927, -440, 926, -400, 926, -342, 917, -342, 917, -400, 918, -440, 919, -470]),
 		_poly([652, 1510, 668, 1550, 680, 1610, 686, 1680, 682, 1750, 670, 1810, 650, 1855, 643, 1851, 663, 1806,
 			675, 1750, 679, 1680, 673, 1612, 661, 1553, 646, 1514]),
 		_poly([590, 1400, 600, 1430, 580, 1460, 574, 1456, 594, 1430, 585, 1404])]
@@ -302,13 +303,13 @@ func _districts(city: CityData) -> void:
 		_district("redland", "Redland", _poly([-540, 2020, -250, 2020, -250, 2560, 200, 2560, 200, 2990, -60, 2990, -60, 2700,
 			-420, 2700, -420, 2990, -540, 2990]), 1, "#3d4a32", Vector2.ZERO, 0.6, Vector2(-400, 2340), 0.0, 0.5),
 		_district("homestead", "Homestead", _rect(-420, 2700, -60, 2990), 1, "#4a3f3a", Vector2(24, 22), 1.4, Vector2(-240, 2740), 0.0, 0.08),
-		_district("everglades", "Everglades", _poly([-1130, -600, -540, -600, -540, 2990, 200, 2990, 200, 3200, -1130, 3200]),
-			1, "#3a4a3a", Vector2.ZERO, 0.0, Vector2(-840, 1500), 0.0, 1.0),
+		_district("everglades", "Everglades", _poly([-950, -470, -540, -470, -540, 2990, 200, 2990, 200, 3200, -950, 3200]),
+			1, "#3a4a3a", Vector2.ZERO, 0.0, Vector2(-760, 1500), 0.0, 1.0),
 		_district("medley", "Medley", _rect(-540, 0, -380, 900), 1, "#3a3a46", Vector2(40, 30), 1.2, Vector2(-460, 460), 0.0, 0.2),
-		_district("north_miami", "North Miami", _rect(-540, -600, 520, 0), 1, "#3f3a52", Vector2(26, 24), 1.4, Vector2(0, -300), 0.0, 0.08),
-		_district("aventura", "Aventura", _rect(520, -600, 690, -300), 1, "#4a4a6a", Vector2(20, 20), 5.0, Vector2(590, -560), 0.0, 0.06),
+		_district("north_miami", "North Miami", _rect(-540, -470, 520, 0), 1, "#3f3a52", Vector2(26, 24), 1.4, Vector2(0, -300), 0.0, 0.08),
+		_district("aventura", "Aventura", _rect(520, -470, 690, -300), 1, "#4a4a6a", Vector2(20, 20), 5.0, Vector2(590, -420), 0.0, 0.06),
 		_district("bal_harbour", "Bal Harbour", _rect(756, -330, 940, 0), 1, "#5a4a7a", Vector2(22, 30), 5.0, Vector2(868, -160), 0.0, 0.05),
-		_district("sunny_isles", "Sunny Isles", _rect(756, -600, 940, -340), 1, "#4a5a86", Vector2(20, 24), 8.0, Vector2(868, -470), 0.0, 0.05),
+		_district("sunny_isles", "Sunny Isles", _rect(756, -470, 940, -340), 1, "#4a5a86", Vector2(20, 24), 8.0, Vector2(868, -420), 0.0, 0.05),
 		_district("elliott_key", "Elliott Key", _rect(540, 2120, 640, 2960), 1, "#2f4a45", Vector2.ZERO, 0.0, Vector2(600, 2700), 0.0, 0.8),
 		_district("stiltsville", "Stiltsville", _rect(600, 1960, 680, 2030), 1, "#2f4a45", Vector2.ZERO, 0.0, Vector2(640, 1974), 0.0, 1.0)]
 	for d in city.districts:
@@ -320,7 +321,7 @@ func _districts(city: CityData) -> void:
 func _causeways(city: CityData) -> void:
 	city.causeways = [
 		_bridge("tide_pier", "Tide Pier", [422, 1030, 452, 1030], 1),
-		_bridge("macarthur", "MacArthur Causeway", [400, 965, 430, 978, 490, 986, 560, 1018, 640, 1053, 700, 1080, 764, 1112], 5),
+		_bridge("macarthur", "MacArthur Causeway", [400, 965, 430, 978, 490, 986, 560, 1018, 640, 1053, 700, 1080, 764, 1112], 5, true),
 		_bridge("venetian", "Venetian Causeway", [397, 925, 771, 930], 6),
 		_bridge("julia_tuttle", "Julia Tuttle Causeway", [404, 708, 600, 711, 782, 714], 7),
 		_bridge("seventy_ninth", "79th Street Causeway", [418, 331, 560, 334, 665, 340, 809, 340], 10),
@@ -332,7 +333,7 @@ func _causeways(city: CityData) -> void:
 		_bridge("palm_island", "Palm Island Bridge", [598, 1037, 598, 1025], 9),
 		_bridge("hibiscus_island", "Hibiscus Island Bridge", [612, 1013, 622, 1006], 9),
 		_bridge("broad", "Broad Causeway", [440, -96, 600, -97, 770, -98, 822, -100], 1),
-		_bridge("sunny_isles", "Sunny Isles Causeway", [600, -480, 700, -480, 797, -480], 1)]
+		_bridge("sunny_isles", "Sunny Isles Causeway", [600, -440, 700, -440, 793, -440], 1)]
 
 
 func _places(city: CityData) -> void:
@@ -444,6 +445,29 @@ func _landmarks(city: CityData) -> void:
 		_mark("Cocoplum", LandmarkDef.Kind.PLACE, 98, 1950, 0.0, 1.6)]
 
 
+## The big one-offs, where the real ones stand.
+func _features(city: CityData) -> void:
+	city.features = [
+		_feature("ballpark", 225, 1160), _feature("arena", 404, 1012), _feature("freedom_tower", 368, 978),
+		_feature("racetrack", 40, 300), _feature("speedway", -110, 2590), _feature("mall", 80, 1690),
+		_feature("campus", -228, 1270), _feature("campus", 130, 1545), _feature("hospital", -100, 1720),
+		_feature("football", 40, -330), _feature("biltmore", 55, 1590),
+		_feature("water_tower", -250, 2842, "HOMESTEAD"), _feature("water_tower", -150, 118, "HIALEAH"),
+		_feature("radio", -800, 300), _feature("radio", -880, 1600), _feature("radio", -700, 2600)]
+	# Metrorail: from Dadeland up the South Dixie Highway to Brickell and Downtown, then north
+	# past Overtown and Allapattah, round the airport's east side and on to Hialeah.
+	var rail := _poly([70, 1772, 140, 1666, 196, 1560, 240, 1404, 262, 1282, 300, 1232, 330, 1150, 322, 1060, 296, 1000,
+		232, 952, 178, 902, 158, 852, 158, 700, 150, 600, 112, 560, 60, 480, 0, 404, -60, 330])
+	city.features.append({"kind": "rail", "path": rail, "stations": PackedFloat32Array([0.0, 0.12, 0.22, 0.31, 0.38, 0.45, 0.52, 0.6, 0.68, 0.78, 0.89, 1.0])})
+
+
+func _feature(kind: String, x: float, y: float, name := "") -> Dictionary:
+	var f := {"kind": kind, "at": Vector2(x, y) + OFF}
+	if not name.is_empty():
+		f.name = name
+	return f
+
+
 ## The river's centreline between two x positions, in that direction.
 func _river(from_x: float, to_x: float) -> PackedVector2Array:
 	var out := PackedVector2Array([Vector2(from_x, _river_y(from_x)) + OFF])
@@ -520,12 +544,14 @@ func _road(title: String, kind: RoadDef.Kind, xy: Array) -> RoadDef:
 	return r
 
 
-func _bridge(id: String, title: String, xy: Array, unlock: int) -> CausewayDef:
+## MacArthur is the one causeway the city keeps to cars (no walking over to the beach).
+func _bridge(id: String, title: String, xy: Array, unlock: int, car := false) -> CausewayDef:
 	var c := CausewayDef.new()
 	c.id = id
 	c.title = title
 	c.path = _poly(xy)
 	c.unlock_level = unlock
+	c.requires_car = car
 	return c
 
 

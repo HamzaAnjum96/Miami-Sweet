@@ -7,7 +7,7 @@ extends Node2D
 ## quarter, so its pixels stay square. Labels never overlap each other or a
 ## pin, and a label that would be cut off at the edge waits until it fits.
 ## Thresholds are on the flat map's scale, where 1x showed a map unit as a
-## pixel; the isometric view shows it about twice as large.
+## pixel; the isometric view shows it as large as the baker's scale.
 
 const StreetStyle = preload("res://game/skin.gd")
 const PAPER := Color("#fff2e0")
@@ -66,7 +66,7 @@ func _draw() -> void:
 	_taken.clear()
 	for r in obstacles:
 		_taken.append(r.grow(3.0))
-	var z := camera.zoom_level * 2.0
+	var z := camera.zoom_level * camera.projection.x.x
 	var view := Rect2(Vector2(4, 4), camera.view_size - Vector2(8, 8 + inset_bottom))
 	# Before layout, or under a sheet taller than the map, there's no room for names.
 	if view.size.x <= 0.0 or view.size.y <= 0.0:

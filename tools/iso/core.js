@@ -41,7 +41,9 @@ var G2 = {
   saw: C('#a3a062'), saw2: C('#919a5a'), saw3: C('#b8b075'), marsh: C('#7c8a55'), marsh2: C('#6c7d4c'),
   dirt: C('#c2a57c'), dirt2: C('#b0946c'), fair: C('#82c45e'), fair2: C('#74b552'), mud: C('#4a5636'), mud2: C('#56603c'),
   ycrop: C('#9fb64e'), ycrop2: C('#8fa646'), lcrop: C('#8fca66'), lcrop2: C('#7fba5a'),
-  mangrove: C('#2f5a2e'), mangrove2: C('#3d6b34'), mangrove3: C('#4f7d3c')
+  mangrove: C('#2f5a2e'), mangrove2: C('#3d6b34'), mangrove3: C('#4f7d3c'),
+  turf: C('#5fae4a'), turf2: C('#55a043'), track: C('#b4553e'), track2: C('#a84d38'), infield: C('#c98a55'), infield2: C('#bd7f4c'),
+  court: C('#3f7fae')
 };
 
 // ---- scene ----
@@ -136,7 +138,7 @@ function Raster(sc, vx, vy, w, h, step) {
   this.s = new Float32Array(N).fill(-1e9); this.wx = new Float32Array(N); this.wy = new Float32Array(N); this.wz = new Float32Array(N);
   this.nx = new Float32Array(N); this.ny = new Float32Array(N); this.nz = new Float32Array(N);
   this.alb = new Float32Array(N * 3); this.emi = new Float32Array(N * 3); this.ek = new Uint8Array(N); this.key = new Float32Array(N);
-  this.oid = new Uint16Array(N); this.fl = new Uint8Array(N);
+  this.oid = new Uint32Array(N); this.fl = new Uint8Array(N);
 }
 Raster.prototype.write = function (i, s, X, Y, Z, nx, ny, nz, o, oid) {
   this.s[i] = s; this.wx[i] = X; this.wy[i] = Y; this.wz[i] = Z; this.nx[i] = nx; this.ny[i] = ny; this.nz[i] = nz;
@@ -194,6 +196,11 @@ function groundShade(o, code, X, Y) {
     case 25: setA(o, n < 0.4 ? G2.mud2 : G2.mud); break;
     case 26: setA(o, (xi & 3) < 2 ? (n < 0.25 ? G2.ycrop2 : G2.ycrop) : (n < 0.3 ? G2.soil2 : G2.soil)); break;
     case 27: setA(o, (yi & 3) < 2 ? (n < 0.25 ? G2.lcrop2 : G2.lcrop) : (n < 0.3 ? G2.soil2 : G2.soil)); break;
+    // sports grounds (catalog.js): turf mown in stripes, a running track, a ball field's infield, a court
+    case 28: setA(o, ((xi >> 2) & 1) ? G2.turf : G2.turf2); break;
+    case 29: setA(o, n < 0.2 ? G2.track2 : G2.track); break;
+    case 30: setA(o, n < 0.25 ? G2.infield2 : G2.infield); break;
+    case 31: setA(o, G2.court); break;
     default: setA(o, P.walk);
   }
 }

@@ -10,7 +10,7 @@ signal place_pressed(id: String)
 const StreetStyle = preload("res://game/skin.gd")
 const CITY: CityData = preload("res://data/city/miami.tres")
 ## Downtown, where the first jobs are, in map units.
-const START := Vector2(1490, 1680)
+const START := Vector2(1310, 1550)
 const PAPER := Color("#fff5e9")
 const MUTED := Color("#c6bbd1")
 const CORAL := Color("#ff9f89")
@@ -171,13 +171,24 @@ func _place_pins() -> void:
 	for pin in named:
 		var side := 0
 		var ready := pin.chosen and pin.status == JobBoard.Status.READY
+		var fallback := Rect2()
+		var fallback_side := 0
 		for direction in [-1, 1] if ready else [1, -1]:
 			var tag := PinLayer.tag_rect(pin.place.title, direction, ready, pin.chosen)
 			tag.position += pin.position + PinButton.ANCHOR
-			if visible_rect.encloses(tag) and not _overlaps(tag, obstacles, _mark(pin.position + PinButton.ANCHOR)):
+			if not visible_rect.encloses(tag):
+				continue
+			if not _overlaps(tag, obstacles, _mark(pin.position + PinButton.ANCHOR)):
 				side = direction
 				obstacles.append(tag)
 				break
+			if fallback_side == 0:
+				fallback = tag
+				fallback_side = direction
+		# The selected place always shows its name, over its neighbours' markers if it must.
+		if side == 0 and pin.chosen and fallback_side != 0:
+			side = fallback_side
+			obstacles.append(fallback)
 		pin.tag_side = side
 	labels.obstacles = obstacles
 	labels.queue_redraw()

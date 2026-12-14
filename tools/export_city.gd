@@ -31,6 +31,7 @@ func _initialize() -> void:
 			return {"id": d.id, "title": d.title, "outline": _points(d.outline), "unlock": d.unlock_level}),
 		"causeways": city.causeways.map(func(c: CausewayDef) -> Dictionary:
 			return {"id": c.id, "title": c.title, "path": _points(c.path), "unlock": c.unlock_level, "requires_car": c.requires_car}),
+		"features": city.features.map(_feature),
 		"places": city.places.map(func(p: PlaceDef) -> Dictionary:
 			return {"id": p.id, "title": p.title, "district": p.district, "position": [p.position.x, p.position.y], "icon": p.icon}),
 	}
@@ -50,4 +51,16 @@ func _points(points: PackedVector2Array) -> Array:
 	var out := []
 	for p in points:
 		out.append([p.x, p.y])
+	return out
+
+
+func _feature(f: Dictionary) -> Dictionary:
+	var out := {"kind": f.kind}
+	if f.has("at"):
+		out.at = [f.at.x, f.at.y]
+	if f.has("name"):
+		out.name = f.name
+	if f.has("path"):
+		out.path = _points(f.path)
+		out.stations = Array(f.get("stations", PackedFloat32Array()))
 	return out

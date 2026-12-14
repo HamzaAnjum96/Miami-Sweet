@@ -5,8 +5,8 @@
 // the land runs out into the bay.
 
 // The ground each style starts from, before streets and lots.
-var BASE_GROUND = { suburb: 3, estate: 3, farm: 3, wetland: 21 };
-var GEN = { suburb: subdivisions, estate: subdivisions, farm: farmland, wetland: wetland };
+var BASE_GROUND = { suburb: 3, estate: 3, farm: 3, wetland: 21, keys: 20 };
+var GEN = { suburb: subdivisions, estate: subdivisions, farm: farmland, wetland: wetland, keys: hammock };
 var RANCH = [C('#f3ede2'), C('#f2e2c4'), C('#e9d6c8'), C('#dfe8e0'), C('#f0e6d0'), C('#e2dccf'), C('#f4d9c4'), C('#d9e2ec')];
 var CARS = [C('#c94d4d'), C('#e8e1d2'), C('#4d78c9'), C('#3f9c7a'), C('#2f2c3a'), C('#f2c14e'), C('#8a8f96')];
 
@@ -96,7 +96,10 @@ function subdivisions(ctx, d, k, st, r) {
     if (cx < 0 || cy < 0 || cx >= ctx.W || cy >= ctx.H || ctx.dmap[ci] !== k) continue;
     var roadSide = edgeRoad(ctx, px, py, P), t = pr();
     var build = function (x0, y0, x1, y1) { if (est) estateHouse(ctx, k, x0, y0, x1, y1, pr); else suburbHouse(ctx, k, x0, y0, x1, y1, pr); };
-    if (!est && roadSide >= 0 && t < 0.16) stripMall(ctx, k, px, py, P, roadSide, pr);
+    if (!est && roadSide >= 0 && t < 0.14) stripMall(ctx, k, px, py, P, roadSide, pr);
+    else if (!est && roadSide >= 0 && t < 0.24) { commercePod(ctx, k, px, py, P, roadSide, pr); var loop0 = roundRect(px + 70, py + 70, px + P - 30, py + P - 30, 12); street(ctx, k, loop0, 9); lotsAlong(ctx, k, loop0, 4.5, lot, gap, build, pr); }
+    else if (!est && t > 0.95) civicPod(ctx, k, px, py, P, pr);
+    else if (!est && t > 0.86) townPod(ctx, k, px, py, P, pr);
     else if (t < 0.5) {
       var m = est ? 46 : 36, loop = roundRect(px + m, py + m, px + P - m, py + P - m, 16);
       street(ctx, k, loop, est ? 8 : 9);
@@ -143,14 +146,38 @@ function lake(ctx, k, x0, y0, x1, y1, r) {
   }
 }
 function suburbHouse(ctx, k, x0, y0, x1, y1, r) {
-  var sc = ctx.sc, seed = Math.floor(r() * 1e6);
-  if (r() < 0.62) ranchHouse(sc, x0, y0, x1, y1, { seed: seed, pool: r() < 0.35 });
+  var sc = ctx.sc, seed = Math.floor(r() * 1e6), t = r();
+  if (t < 0.45) ranchHouse(sc, x0, y0, x1, y1, { seed: seed, pool: r() < 0.35 });
+  else if (t < 0.65) mimo(sc, x0, y0, x1, y1, { seed: seed });
+  else if (t < 0.8) bungalow(sc, x0, y0, x1, y1, { seed: seed, palette: SOFT });
   else havanaHouse(sc, x0, y0, x1, y1, { seed: seed, wall: RANCH[Math.floor(r() * RANCH.length)] });
 }
 function estateHouse(ctx, k, x0, y0, x1, y1, r) {
   var sc = ctx.sc;
-  villa(sc, x0, y0, x1, y1, { seed: Math.floor(r() * 1e6), big: r() < 0.6 });
+  if (r() < 0.5) villa(sc, x0, y0, x1, y1, { seed: Math.floor(r() * 1e6), big: r() < 0.6 });
+  else medHouse(sc, x0, y0, x1, y1, { seed: Math.floor(r() * 1e6) });
   for (var n = 0; n < 3; n++) addTree(sc, x0 + 2 + r() * 6, y0 + 3 + r() * (y1 - y0 - 6), 6 + Math.floor(r() * 3), Math.floor(r() * 100));
+}
+// A pod of townhouse rows along short parallel streets.
+function townPod(ctx, k, px, py, P, r) {
+  for (var y = py + 20; y < py + P - 30; y += 62) {
+    street(ctx, k, [[px, y], [px + P, y]], 9);
+    lotsAlong(ctx, k, [[px, y], [px + P, y]], 4.5, 30, 36, function (x0, y0, x1, y1) { townhouses(ctx.sc, x0, y0, x1 + 8, y1, { seed: Math.floor(r() * 1e6) }); }, r);
+  }
+}
+// A pod given over to a school and a church, with a field between.
+function civicPod(ctx, k, px, py, P, r) {
+  var m = 12;
+  if (openRect(ctx, k, px + m, py + m, px + P - m, py + P * 0.62)) { school(ctx.sc, px + m, py + m, px + P - m, py + P * 0.62, { seed: Math.floor(r() * 1e6) }); claim(ctx, px + m, py + m, px + P - m, py + P * 0.62); }
+  if (openRect(ctx, k, px + m, py + P * 0.66, px + P * 0.5, py + P - m)) { church(ctx.sc, px + m, py + P * 0.66, px + P * 0.5, py + P - m, { seed: Math.floor(r() * 1e6) }); claim(ctx, px + m, py + P * 0.66, px + P * 0.5, py + P - m); }
+}
+// A commercial corner on a main road: a gas station, fast food and a store.
+function commercePod(ctx, k, px, py, P, side, r) {
+  var sc = ctx.sc, m = 8, slots = side === 0 || side === 2 ? [[px + m, py + m, px + 60, py + 52], [px + m, py + 60, px + 60, py + 100], [px + m, py + 108, px + 74, py + P - m]]
+    : [[px + m, py + m, px + 52, py + 60], [px + 60, py + m, px + 100, py + 60], [px + 108, py + m, px + P - m, py + 74]];
+  if (side === 2) slots = slots.map(function (s) { return [px + P - (s[2] - px), s[1], px + P - (s[0] - px), s[3]]; });
+  if (side === 3) slots = slots.map(function (s) { return [s[0], py + P - (s[3] - py), s[2], py + P - (s[1] - py)]; });
+  [gasStation, fastFood, bigBox].forEach(function (fn, n) { var s = slots[n]; if (openRect(ctx, k, s[0], s[1], s[2], s[3])) { fn(sc, s[0], s[1], s[2], s[3], { seed: Math.floor(r() * 1e6) }); claim(ctx, s[0], s[1], s[2], s[3]); } });
 }
 // A one-storey Florida ranch house: stucco, a tiled hip roof, a garage, sometimes a pool under a screen cage.
 function ranchHouse(sc, x0, y0, x1, y1, p) {
@@ -319,6 +346,12 @@ function paintBlob(ctx, k, cx, cy, rx, ry, code) {
     if (x < 0 || y < 0 || x >= ctx.W || y >= ctx.H) continue; var dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry, i = y * ctx.W + x;
     if (dx * dx + dy * dy < 0.75 + vnoise(x / 6, y / 6, 9) * 0.5 && ctx.dmap[i] === k && ctx.g[i] === 21) ctx.g[i] = code;
   }
+}
+
+// ---- the bay keys: hardwood hammock under a canopy, a trail down the middle ----
+function hammock(ctx, d, k, st, r) {
+  var box = dBox(ctx, d);
+  greenery(ctx, k, box[0], box[1], box[2], box[3], 6, 0.8, r, 0.12);
 }
 
 // ---- mangroves: dark, dense and low along the shore ----
