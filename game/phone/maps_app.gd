@@ -207,19 +207,22 @@ func _floating_button(id: String, at: Vector2, glyph: Callable, action: Callable
 	return b
 
 
-## Maps opens where the player left it. The first tutorial visit opens the city
-## so the highlighted pin can lead into the first job.
+## Maps opens where the player left it. On first opening, resume an accepted
+## job or start on the city so the tutorial pin can lead into the first job.
 func opened(payload: Dictionary) -> void:
 	_trail.clear()
 	_jobs_open = false
 	var place: String = payload.get("place", "")
 	var job: String = payload.get("job", "")
 	var deal := _contract(str(payload.get("uid", "")))
+	if place.is_empty() and deal.is_empty() and selected.is_empty() and not _opened_once:
+		var next: Dictionary = phone.next_step(phone.now())
+		deal = _contract(str(next.get("uid", "")))
+		if deal.is_empty() and phone.tutorial_lead().is_empty():
+			place = str(next.place)
 	if not deal.is_empty():
 		place = str(deal.place)
 		job = str(deal.job)
-	if place.is_empty() and selected.is_empty() and not _opened_once and phone.tutorial_lead().is_empty():
-		place = phone.next_step(phone.now()).place
 	if not place.is_empty() or not deal.is_empty():
 		select(place, job, not _opened_once, str(deal.get("uid", "")))
 	_opened_once = true
