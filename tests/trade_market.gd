@@ -250,6 +250,7 @@ func _phone(folder: String) -> void:
 	await _phone_upgrade(ui)
 	await _supplier_link(ui)
 	await _static_offer_after_save(ui)
+	await _production_entry(ui)
 	await _nested_supplier_links(ui)
 	_pin_status(ui.apps["maps"].board.markers["palm_arcade"])
 	ui.queue_free()
@@ -349,11 +350,86 @@ func _static_offer_after_save(ui) -> void:
 		and maps.notice.is_empty(), "the first tap starts a regular sale after an unrelated save")
 
 
-func _nested_supplier_links(ui) -> void:
-	ui.runner.market = TradeMarket.shared()
+func _production_entry(ui) -> void:
+	ui.follow("maps:stack_calle_ocho")
+	await process_frame
+	var maps = ui.apps["maps"]
+	var pay := maps.sheet_content.find_child("PayValue", true, false) as Label
+	check(pay != null and pay.get_parent().get_parent() is HBoxContainer
+		and pay.text.contains("milkshake"), "the compact quote gives a long product name a full row")
+	check(maps.route_button != null and maps.route_button.text == "Find a den",
+		"a finished-product order can point a player without property to a den")
+	if not maps.route_button:
+		return
+	var cash_before: int = ui.state.cash
+	maps.route_button.pressed.emit()
+	await process_frame
+	check(ui.current == "estate" and ui.apps["estate"].highlight == "buy_stash_flat"
+		and ui.state.cash == cash_before and ui.state.assets.is_empty(),
+		"the order opens the den listing for inspection")
+	check(ui.back() and maps.selected == "stack_calle_ocho", "Back returns from the listing to the buyer")
+
+	ui.state.add_asset((ui.catalog["buy_safe_house"] as AcquireJob).asset, "safe_house")
+	ui.state.den_at("safe_house")["station"] = "confectionery"
+	ui.state.den_at("safe_house")["batches"] = 2
+	maps.refresh(ui.now())
+	await process_frame
+	if not maps.route_button:
+		check(false, "the buyer can show a station switch if all dens are equipped")
+		return
+	maps.route_button.pressed.emit()
+	await process_frame
+	var brief: Label = maps.sheet_content.get_node_or_null("JobBrief")
+	check(maps.focus_job == "setup~safe_house~drinks~1" and maps.action_button != null
+		and maps.action_button.text == "Switch station" and brief != null and brief.text.contains("batch upgrade"),
+		"the switch quote explains which equipment investment it replaces")
+	check(ui.back() and maps.selected == "stack_calle_ocho", "Back returns from the station quote to the buyer")
+
 	ui.state.add_asset((ui.catalog["buy_stash_flat"] as AcquireJob).asset, "stash_flat")
-	ui.state.den_at("stash_flat")["station"] = "drinks"
-	ui.state.flags["ingredient:milk"] = true
+	maps.refresh(ui.now())
+	await process_frame
+	if not maps.route_button:
+		check(false, "the buyer can open station setup at the newly available flat")
+		return
+	maps.route_button.pressed.emit()
+	await process_frame
+	check(maps.focus_job == "setup~stash_flat~drinks~1" and maps.action_button != null
+		and maps.action_button.text == "Install station", "the order prefers an idle, unfitted den")
+	if not maps.action_button:
+		return
+	maps.action_button.pressed.emit()
+	await process_frame
+	var installation: Dictionary = {}
+	for deal: Dictionary in ui.state.contracts:
+		if deal.job == "setup~stash_flat~drinks~1":
+			installation = deal
+			break
+	check(not installation.is_empty(), "installation starts only after taking the setup action")
+	if installation.is_empty():
+		return
+	ui.follow("maps:stack_calle_ocho")
+	await process_frame
+	check(maps.route_button != null and maps.route_button.text == "View station installation",
+		"the buyer leads back to an installation already underway")
+	if not maps.route_button:
+		return
+	maps.route_button.pressed.emit()
+	await process_frame
+	check(maps.focus_job == installation.job and maps.selected == "stash_flat",
+		"the shortcut brings the paid installation into view")
+	ui.now_override = int(installation.due)
+	maps.tick(ui.now_override)
+	await process_frame
+	if maps.action_button and maps.action_button.text == "Collect":
+		maps.action_button.pressed.emit()
+		await process_frame
+	check(ui.state.den_at("stash_flat").get("station", "") == "drinks" and ui.state.knows_ingredient("milk")
+		and ui.state.den_at("safe_house").get("batches", 0) == 2,
+		"collection fits the new station and preserves the existing bench")
+	check(ui.back() and maps.selected == "stack_calle_ocho", "the buyer stays in the trail after station collection")
+
+
+func _nested_supplier_links(ui) -> void:
 	ui.follow("maps:stack_calle_ocho")
 	await process_frame
 	var maps = ui.apps["maps"]

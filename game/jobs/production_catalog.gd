@@ -39,7 +39,9 @@ func offers_at(place: String, state: GameState) -> Array[Job]:
 			var setup := _configuration(place, next_station, 1, STATION_COST)
 			setup.title = "Fit " + setup.station_title.to_lower()
 			setup.verb = "Install station" if station.is_empty() else "Switch station"
-			setup.blurb = "This replaces the equipment at this den." if not station.is_empty() else "This unlocks recipes for this station."
+			setup.blurb = "This unlocks recipes for this station."
+			if not station.is_empty():
+				setup.blurb = "This replaces the station and its batch upgrade." if batches > 1 else "This replaces the station at this den."
 			offers.append(setup)
 	if STATIONS.has(station) and batches == 1:
 		var upgrade := _configuration(place, station, 2, UPGRADE_COST)
@@ -55,6 +57,16 @@ func offer_by_id(id: String, state: GameState) -> Job:
 		if offer.id == id:
 			return offer
 	return null
+
+
+## An empty station ID means the recipe can run on a basic bench.
+func stations_for_product(item: String, state: GameState) -> Array[String]:
+	var stations: Array[String] = []
+	for recipe: ProcessJob in recipes.values():
+		var products: Dictionary = recipe.reward(state).get("items", {})
+		if int(products.get(item, 0)) > 0 and not stations.has(recipe.station):
+			stations.append(recipe.station)
+	return stations
 
 
 func reveal_ingredients(state: GameState) -> bool:

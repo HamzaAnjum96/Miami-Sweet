@@ -4,6 +4,8 @@ Buy a den and open its Maps pin to pack sugar or cook syrup. Install a Drinks St
 
 The Drinks Station reveals Moo Meadow Dairy's milk pickup. The Confectionery Bench reveals Kernell Nut Co.'s peanut pickup. Both recipes use syrup. Stack Shack buys milkshakes, and Glaze Catering Supply buys peanut brittle. The recipe and equipment prices are prototype values.
 
+A buyer's shortcut opens a producer, the station setup, or a den listing. It can reopen a matching installation or property closing already underway. A new setup prefers an idle property with no station installed. Replacing a station also replaces its batch upgrade, as shown in the switch quote.
+
 ## Resources and saves
 
 - `data/recipes/` holds `ProcessJob` templates. Each template can declare ingredient and product bundles, a station, and legal ingredients to discover. `ProductionCatalog` offers the applicable templates at each owned den. The older single-input job resources continue to load.

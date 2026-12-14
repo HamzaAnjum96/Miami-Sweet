@@ -1030,16 +1030,6 @@ func _facts(deal: Dictionary, width: float) -> Control:
 	var stock: Dictionary = deal.cost.get("items", {})
 	var mixed := stock.size() > 1
 	var cell_width := (width - 6.0) / (3.45 if mixed else 3.2)
-	var reading_size := int(StreetStyle.face(StreetStyle.BODY, 16)[1])
-	var action := int(deal.action)
-	var stacked := (mixed and action == ActionContract.Kind.PRODUCTION) or action == ActionContract.Kind.DEN_CONFIGURATION
-	for bundle: Dictionary in [deal.cost, reward]:
-		if bundle.has("cash"):
-			var amount := Ledger.money(int(bundle.cash))
-			if StreetStyle.BODY.get_string_size(amount, HORIZONTAL_ALIGNMENT_LEFT, -1, reading_size).x > cell_width - 16.0:
-				stacked = true
-	var facts: BoxContainer = StreetStyle.column(0) if stacked else StreetStyle.row(0)
-	strip.add_child(StreetStyle.margin(facts, 2, 5, 2, 5))
 	var pay := Ledger.describe(deal.cost, "", "\n" if mixed else "  /  ")
 	var got := Ledger.describe(reward, "")
 	var takes := Ledger.duration(int(deal.seconds)) if int(deal.seconds) > 0 else "Now"
@@ -1052,9 +1042,25 @@ func _facts(deal: Dictionary, width: float) -> Control:
 			takes_note = "usually " + Ledger.duration(int(usual.seconds))
 	var pay_icon := "banknote" if deal.cost.has("cash") else "bag"
 	var get_icon := "banknote" if reward.has("cash") else ("house" if reward.has("asset") else "pickup")
-	for fact in [["PAY", pay_icon, pay if not pay.is_empty() else "Nothing", "", StreetStyle.VIOLET, StreetStyle.PAPER, deal.cost],
-			["GET", get_icon, got if not got.is_empty() else "—", got_note, StreetStyle.MINT, StreetStyle.MINT, reward],
-			["TIME", "clock", takes, takes_note, StreetStyle.GOLD, StreetStyle.PAPER, {}]]:
+	var fields := [
+		["PAY", pay_icon, pay if not pay.is_empty() else "Nothing", "", StreetStyle.VIOLET, StreetStyle.PAPER, deal.cost, 1.45 if mixed else 1.0],
+		["GET", get_icon, got if not got.is_empty() else "—", got_note, StreetStyle.MINT, StreetStyle.MINT, reward, 1.0 if mixed else 1.20],
+		["TIME", "clock", takes, takes_note, StreetStyle.GOLD, StreetStyle.PAPER, {}, 1.0],
+	]
+	var action := int(deal.action)
+	var stacked := (mixed and action == ActionContract.Kind.PRODUCTION) or action == ActionContract.Kind.DEN_CONFIGURATION
+	var face := StreetStyle.face(StreetStyle.BODY, 16)
+	var font: Font = face[0]
+	# Use full-width rows when a column would break a product name or an amount.
+	for fact: Array in fields:
+		var column_width: float = cell_width * fact[7] - 16.0
+		for word in str(fact[2]).replace("\n", " ").split(" ", false):
+			if font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, face[1]).x > column_width:
+				stacked = true
+				break
+	var facts: BoxContainer = StreetStyle.column(0) if stacked else StreetStyle.row(0)
+	strip.add_child(StreetStyle.margin(facts, 2, 5, 2, 5))
+	for fact: Array in fields:
 		if facts.get_child_count() > 0:
 			var divider := ColorRect.new()
 			divider.color = StreetStyle.LINE
@@ -1071,7 +1077,7 @@ func _facts(deal: Dictionary, width: float) -> Control:
 		cell.add_child(label_row)
 		var value := StreetStyle.label(fact[2], 16, fact[5])
 		value.name = str(fact[0]).capitalize() + "Value"
-		var ratio := (1.45 if fact[0] == "PAY" else 1.0) if mixed else (1.20 if fact[0] == "GET" else 1.0)
+		var ratio: float = fact[7]
 		StreetStyle.wrap(value, width - 80.0 if stacked else cell_width * ratio - 16.0)
 		var values := StreetStyle.column(1)
 		values.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1352,6 +1358,7 @@ func _route(job: Job, reason: String) -> Dictionary:
 		return {}
 	if reason.begins_with("Needs "):
 		var items: Dictionary = job.cost(state).get("items", {})
+		var production_route := {}
 		for item: String in items:
 			if state.count(item) >= int(items[item]):
 				continue
@@ -1359,6 +1366,49 @@ func _route(job: Job, reason: String) -> Dictionary:
 			if supplier:
 				return {"label": "Get %s at %s" % [Ledger.item_name(item, 2), city.place(supplier.place).title],
 					"link": "maps:%s:%s" % [supplier.place, supplier.id]}
+			if production_route.is_empty():
+				production_route = _production_route(item)
+		return production_route
+	return {}
+
+
+## Preview a suitable station or den when no supplier can already provide the product.
+func _production_route(item: String) -> Dictionary:
+	var state: GameState = phone.state
+	var production: ProductionCatalog = phone.runner.production
+	var stations := production.stations_for_product(item, state)
+	if stations.is_empty():
+		return {}
+	for deal in state.contracts:
+		var configuration: Dictionary = deal.reward.get("den_configuration", {})
+		if not configuration.is_empty() and str(configuration.station) in stations and board.city.place(deal.place):
+			return {"label": "View station installation", "link": phone.contract_link(deal)}
+	var best: DenConfigurationJob
+	var best_priority := -1
+	for asset in state.assets:
+		if int(asset.kind) != AssetDef.Kind.DEN or not board.city.place(asset.place):
+			continue
+		# Prefer an idle den, then a bench with no existing station to replace.
+		var priority := 2 if state.active_at(asset.place) == 0 else 0
+		if str(asset.get("station", "")).is_empty():
+			priority += 1
+		if priority <= best_priority:
+			continue
+		for offer in production.offers_at(asset.place, state):
+			var setup := offer as DenConfigurationJob
+			if setup and setup.batches == 1 and setup.station in stations:
+				best = setup
+				best_priority = priority
+				break
+	if best:
+		return {"label": "View " + best.station_title.to_lower(), "link": "maps:%s:%s" % [best.place, best.id]}
+	for deal in state.contracts:
+		var purchase: Dictionary = deal.get("purchase", {})
+		if int(purchase.get("kind", -1)) == AssetDef.Kind.DEN and phone.catalog.has(deal.job):
+			return {"label": "View den closing", "link": "estate:" + str(deal.job)}
+	for listing: AcquireJob in phone.apps["estate"].listings():
+		if listing.asset.kind == AssetDef.Kind.DEN and board.city.place(listing.place) and listing.lock(state).is_empty():
+			return {"label": "Find a den", "link": "estate:" + listing.id}
 	return {}
 
 
