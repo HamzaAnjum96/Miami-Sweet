@@ -32,16 +32,18 @@ func _run() -> void:
 	root.add_child(camera)
 	camera.view_size = Vector2(359, 589)
 	camera.zoom_level = 1.0
-	camera.center = Vector2(3000.25, 1700.8)
-	var point := Vector2(2950, 1650)
+	camera.center = Vector2(10140.25, 4500.8)
+	var point := Vector2(10090, 4450)
 	var screen := camera.to_screen(point)
 	check(camera.zoom_level == 1.0 and screen == screen.round(), "base zoom and whole pixel offset")
 	check(screen == camera.transform * point and camera.to_view(screen) == point, "pins align with the city")
-	var ground := Vector2(450, 900)
+	var ground := Vector2(1400, 1370)
 	check(camera.screen_to_map(camera.map_to_screen(ground)).distance_to(ground) < 0.001, "map units round trip")
-	check(camera.map_to_screen(ground + Vector2(1, 0)) - camera.map_to_screen(ground) == Vector2(2, 1)
-		and camera.map_to_screen(ground + Vector2(0, 1)) - camera.map_to_screen(ground) == Vector2(-2, 1),
-		"east runs right and down the screen, south runs left and down")
+	var east := camera.map_to_screen(ground + Vector2(1, 0)) - camera.map_to_screen(ground)
+	var south := camera.map_to_screen(ground + Vector2(0, 1)) - camera.map_to_screen(ground)
+	check(east.distance_to(camera.projection.x) < 0.001 and south.distance_to(camera.projection.y) < 0.001
+		and east.x > 0 and east.y > 0 and south.x < 0 and south.y > 0 and is_equal_approx(east.x, east.y * 2.0),
+		"east runs right and down the screen, south runs left and down, at the map's 2:1")
 
 	var drag := InputEventScreenDrag.new()
 	drag.relative = Vector2(15, 20)
@@ -85,7 +87,7 @@ func _run() -> void:
 	wheel.position = Vector2(164, 190)
 	wheel.pressed = true
 	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
-	camera.focus(camera.projection * Vector2(600, 1300))
+	camera.focus(camera.projection * Vector2(1550, 1770))
 	anchor = camera.to_view(wheel.position)
 	var before := camera.zoom_level
 	camera.handle(wheel)
@@ -100,10 +102,10 @@ func _run() -> void:
 	await create_timer(MapCamera.NOTCH_SECONDS + 0.1).timeout
 	check(camera.zoom_level == 0.25, "wheel stops at overview")
 
-	# The south-west corner of the city, still clear of a tall or short sheet.
+	# Florida City, down in the south-west, still clear of a tall or short sheet.
 	for inset in [260, 70]:
 		camera.inset_bottom = inset
-		var pin := camera.projection * Vector2(60, 1826)
+		var pin := camera.projection * Vector2(720, 3370)
 		camera.snap_to(pin + Vector2(0, inset * 0.5 / camera.zoom_level))
 		var at := camera.to_screen(pin)
 		check(at.x >= 44 and at.y + 38 <= camera.view_size.y - inset, "edge pin clears sheet %d" % inset)
@@ -112,6 +114,18 @@ func _run() -> void:
 	camera.snap_to(camera.projection * Vector2(-900, -900))
 	var middle := camera.screen_to_map(camera.view_size * 0.5)
 	check(middle.x > -MapCamera.MARGIN - 1 and middle.y > -MapCamera.MARGIN - 1, "the middle of the view stays over the city")
+	# Land carries on past the west and north edges, so the view never shows where the map ends
+	# there, at any zoom; over the sea to the east the middle of the view keeps to the margin.
+	for zoom in ZOOMS:
+		camera.zoom_level = zoom
+		for at in [Vector2(-900, 1800), Vector2(1000, -900), Vector2(-900, -900)]:
+			camera.snap_to(camera.projection * at)
+			var top_left := camera.screen_to_map(Vector2.ZERO)
+			var top_right := camera.screen_to_map(Vector2(camera.view_size.x, 0))
+			check(top_left.x > -0.5 and top_right.y > -0.5, "the map's west and north edges stay off screen at %s from %s" % [zoom, at])
+		camera.snap_to(camera.projection * Vector2(5000, 1800))
+		var sea := camera.screen_to_map(camera.view_size * 0.5)
+		check(sea.x <= camera.bounds.end.x + MapCamera.MARGIN + 0.5, "over the sea the middle of the view keeps near the city at %s" % zoom)
 
 	camera.zoom_level = 1.0
 	camera.focus(point)
@@ -180,6 +194,19 @@ func check_map() -> void:
 	check(board.view.clock == clock, "reduced motion stills the flicker, clouds and water")
 	var places: Dictionary = IsoCityView.manifest().places
 	check(places.size() == board.city.places.size(), "every place has a building in the baked city")
+	# data/city/LOCATIONS.md is the list other work agrees IDs against: it names exactly the city's places.
+	var listed := {}
+	for line in FileAccess.get_file_as_string("res://data/city/LOCATIONS.md").split("\n"):
+		if line.begins_with("| `"):
+			listed[line.get_slice("`", 1)] = true
+	var in_city := {}
+	for p in board.city.places:
+		in_city[p.id] = true
+	var networks := ["stack_shack", "scouts", "hotel_group"]
+	for id: String in listed:
+		check(in_city.has(id) or networks.has(id), "LOCATIONS.md lists %s, which the city has" % id)
+	for id: String in in_city:
+		check(listed.has(id), "LOCATIONS.md lists %s" % id)
 	for zoom in ZOOMS:
 		board.camera.zoom_level = zoom
 		check(board.view.lod == (0 if zoom > IsoCityView.NEAR_FROM else 1), "the right pictures are drawn at %s" % zoom)

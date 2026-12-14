@@ -10,26 +10,37 @@ extends RefCounted
 
 ## Boats under way: a path in map units, a speed in map units a second and the boat.
 const ROUTES := [
-	[[Vector2(470, 1140), Vector2(620, 1170), Vector2(760, 1232), Vector2(880, 1262), Vector2(990, 1290)], 2.2, "yacht"],
-	[[Vector2(610, 420), Vector2(630, 700), Vector2(612, 880), Vector2(660, 1160), Vector2(560, 1320)], 3.2, "boat"],
-	[[Vector2(760, 1470), Vector2(770, 1700), Vector2(720, 1900), Vector2(610, 1960)], 3.0, "boat"],
-	[[Vector2(20, 1010), Vector2(140, 1058), Vector2(262, 1100), Vector2(396, 1150)], 1.5, "boat"],
-	[[Vector2(700, 300), Vector2(720, 560), Vector2(690, 760)], 2.0, "yacht"],
+	[[Vector2(1420, 1610), Vector2(1570, 1640), Vector2(1710, 1702), Vector2(1830, 1732), Vector2(1940, 1760)], 2.2, "yacht"],
+	[[Vector2(1560, 890), Vector2(1580, 1170), Vector2(1562, 1350), Vector2(1610, 1630), Vector2(1510, 1790)], 3.2, "boat"],
+	[[Vector2(1710, 1940), Vector2(1720, 2170), Vector2(1670, 2370), Vector2(1560, 2430)], 3.0, "boat"],
+	[[Vector2(970, 1480), Vector2(1090, 1528), Vector2(1212, 1570), Vector2(1346, 1620)], 1.5, "boat"],
+	[[Vector2(1650, 770), Vector2(1670, 1030), Vector2(1640, 1230)], 2.0, "yacht"],
+	# the south bay: out of Matheson Hammock and Black Point, down past Stiltsville to Elliott Key
+	[[Vector2(1070, 2576), Vector2(1270, 2530), Vector2(1520, 2490), Vector2(1650, 2370)], 2.4, "boat"],
+	[[Vector2(1010, 2990), Vector2(1220, 2870), Vector2(1420, 2770), Vector2(1500, 3120)], 2.6, "yacht"],
+	# the Intracoastal from Haulover Inlet north
+	[[Vector2(1800, 140), Vector2(1750, 138), Vector2(1720, 90), Vector2(1710, 20), Vector2(1700, -90)], 1.8, "boat"],
 ]
-## Cruising speeds in map units a second: unhurried, so the city drifts rather than races.
-const HIGHWAY_SPEED := 8.0
-const MAIN_SPEED := 5.0
-const CAUSEWAY_SPEED := 6.0
-## Lane centres either side of a road's middle, in map units, and the gap between cars.
-const MAIN_LANES := [2.0]
-const HIGHWAY_LANES := [1.75, 4.75]
-const MAIN_GAP := 70.0
-const HIGHWAY_GAP := 46.0
+## Sizes below are in view pixels at 1x, the baked picture's own scale, so traffic keeps to its
+## lanes and pace whatever the map's scale; they become map units when the lanes are laid out.
+## Cruising speeds a second: unhurried, so the city drifts rather than races.
+const HIGHWAY_SPEED := 16.0
+const MAIN_SPEED := 10.0
+const CAUSEWAY_SPEED := 12.0
+## Lane centres either side of a road's middle, and the gap between cars.
+const MAIN_LANES := [4.0]
+const HIGHWAY_LANES := [3.5, 9.5]
+const MAIN_GAP := 140.0
+const HIGHWAY_GAP := 92.0
 ## A boat's wake: white water at this height, just above the sea.
 const WAKE := Color(0.93, 0.97, 1.0, 2.0 / 255.0)
-## People walk the pavements of main streets this far from the middle, about this far apart.
-const PAVEMENT := 5.0
-const WALK_GAP := 45.0
+## People walk the pavements of main streets this far from the middle, about this far apart,
+## each up and down a stretch of about this length.
+const PAVEMENT := 10.0
+const WALK_GAP := 90.0
+const WALK_STRETCH := 360.0
+## Lanes are culled a stretch at a time, about this long, so a long road costs only what's on screen.
+const STRETCH := 300.0
 
 var lanes: Array[Dictionary] = []
 var boats: Array[Dictionary] = []
@@ -38,10 +49,13 @@ var sheet: Texture2D
 ## Sprite name -> [x, y, width, height, anchor x, anchor y] in the sheet.
 var sprites: Dictionary
 var projection: Transform2D
+## View pixels at 1x per map unit, to turn the sizes above into map units.
+var _px := 2.0
 
 
 func _init(city: CityData, manifest: Dictionary, p_projection: Transform2D, p_sheet: Texture2D) -> void:
 	projection = p_projection
+	_px = p_projection.x.x
 	sheet = p_sheet
 	var movers: Dictionary = manifest.movers
 	sprites = movers.sprites
@@ -60,7 +74,7 @@ func _init(city: CityData, manifest: Dictionary, p_projection: Transform2D, p_sh
 			_add_road(bridge.path, MAIN_LANES, MAIN_GAP, CAUSEWAY_SPEED, rng, cars, vans, bridge)
 	for route: Array in ROUTES:
 		var path := PackedVector2Array(route[0])
-		boats.append({"path": path, "cum": _cumulative(path), "speed": route[1], "kind": route[2],
+		boats.append({"path": path, "cum": _cumulative(path), "speed": float(route[1]) * 2.0 / _px, "kind": route[2],
 			"phase": rng.randf(), "box": _bounds(path)})
 
 
@@ -70,30 +84,69 @@ func _add_road(path: PackedVector2Array, offsets: Array, gap: float, speed: floa
 		return
 	var cum := _cumulative(path)
 	var length: float = cum[-1]
+	var segs := _stretches(path, cum)
+	gap /= _px
 	for offset: float in offsets:
 		for dir in [1, -1]:
-			var lane_speed := speed * rng.randf_range(0.85, 1.15) * (1.15 if offset > 3.0 else 1.0)
+			var lane_speed := speed / _px * rng.randf_range(0.85, 1.15) * (1.15 if offset > 6.0 else 1.0)
 			var count := maxi(1, floori(length / gap))
-			var phases: Array[Array] = []
+			var cars_at: Array[Array] = []
 			for k in count:
 				var sprite := "van%d" % rng.randi_range(0, vans - 1) if rng.randf() < 0.15 else "car%d" % rng.randi_range(0, cars - 1)
-				phases.append([(k + rng.randf_range(0.0, 0.6)) / count * length, sprite])
-			lanes.append({"path": path, "cum": cum, "length": length, "offset": offset, "dir": dir,
-				"speed": lane_speed, "cars": phases, "box": _bounds(path), "gate": gate})
+				cars_at.append([(k + rng.randf_range(0.0, 0.6)) / count * length, sprite])
+			cars_at.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+			var phases := PackedFloat32Array()
+			var names: Array[String] = []
+			for c in cars_at:
+				phases.append(c[0])
+				names.append(c[1])
+			lanes.append({"path": path, "cum": cum, "length": length, "offset": offset / _px, "dir": dir,
+				"speed": lane_speed, "phases": phases, "names": names, "segs": segs, "box": _bounds(path), "gate": gate})
 
 
+## A road cut into stretches for culling: [from, to, view rect] along it.
+func _stretches(path: PackedVector2Array, cum: PackedFloat32Array) -> Array:
+	var out: Array = []
+	var length: float = cum[-1]
+	var step := STRETCH / _px
+	var s0 := 0.0
+	while s0 < length:
+		var s1 := minf(length, s0 + step)
+		var r := Rect2(projection * _at(path, cum, s0)[0], Vector2.ZERO)
+		for k in range(1, path.size()):
+			if cum[k] > s0 and cum[k] < s1:
+				r = r.expand(projection * path[k])
+		r = r.expand(projection * _at(path, cum, s1)[0])
+		out.append([s0, s1, r.grow(16.0)])
+		s0 = s1
+	return out
+
+
+## People walk up and down stretches of the pavement, each stretch culled on its own.
 func _add_pavements(path: PackedVector2Array, rng: RandomNumberGenerator, shirts: int, skins: int) -> void:
 	if path.size() < 2:
 		return
 	var cum := _cumulative(path)
-	var length: float = cum[-1]
-	for side in [-1.0, 1.0]:
-		var people: Array[Array] = []
-		for k in maxi(1, floori(length / WALK_GAP)):
-			people.append([rng.randf() * length * 2.0, rng.randf_range(0.45, 0.8),
-				"walker%d_%d" % [rng.randi_range(0, shirts - 1), rng.randi_range(0, skins - 1)]])
-		pavements.append({"path": path, "cum": cum, "length": length, "offset": PAVEMENT * side,
-			"people": people, "box": _bounds(path)})
+	var whole: float = cum[-1]
+	var step := WALK_STRETCH / _px
+	var s0 := 0.0
+	while s0 < whole - 1.0:
+		var s1 := minf(whole, s0 + step)
+		var piece := PackedVector2Array([_at(path, cum, s0)[0]])
+		for k in range(1, path.size()):
+			if cum[k] > s0 and cum[k] < s1:
+				piece.append(path[k])
+		piece.append(_at(path, cum, s1)[0])
+		var pc := _cumulative(piece)
+		var length: float = pc[-1]
+		for side in [-1.0, 1.0]:
+			var people: Array[Array] = []
+			for k in maxi(1, floori(length / (WALK_GAP / _px))):
+				people.append([rng.randf() * length * 2.0, rng.randf_range(0.9, 1.6) / _px,
+					"walker%d_%d" % [rng.randi_range(0, shirts - 1), rng.randi_range(0, skins - 1)]])
+			pavements.append({"path": piece, "cum": pc, "length": length, "offset": PAVEMENT / _px * side,
+				"people": people, "box": _bounds(piece)})
+		s0 = s1
 
 
 ## Draws everything that moves within a rect of view pixels at a time in
@@ -108,16 +161,28 @@ func draw(ci: CanvasItem, rect: Rect2, t: float, level := 99, has_car := true) -
 		if gate != null and not gate.is_open(level, has_car):
 			continue
 		var length: float = lane.length
-		for car: Array in lane.cars:
-			var s := fposmod(float(car[0]) + float(lane.speed) * t, length)
-			if int(lane.dir) < 0:
-				s = length - s
-			var at := _at(lane.path, lane.cum, s)
-			var d: Vector2 = at[1] * float(lane.dir)
-			var p: Vector2 = at[0] + Vector2(-d.y, d.x) * float(lane.offset)
-			var view := projection * p
-			if near.has_point(view):
-				shown.append([p.x + p.y, view, "%s_%s" % [car[1], _heading(d)]])
+		var moved := float(lane.speed) * t
+		var forward := int(lane.dir) > 0
+		var phases: PackedFloat32Array = lane.phases
+		for seg: Array in lane.segs:
+			if not near.intersects(seg[2]):
+				continue
+			# The cars on this stretch now: those whose starting point, moved on by now, falls in it.
+			var u0: float = seg[0] if forward else length - float(seg[1])
+			var a := fposmod(u0 - moved, length)
+			var span: float = float(seg[1]) - float(seg[0])
+			for part in [[a, minf(a + span, length)], [0.0, maxf(0.0, a + span - length)]]:
+				var i := phases.bsearch(part[0])
+				while i < phases.size() and phases[i] < part[1]:
+					var u := fposmod(phases[i] + moved, length)
+					var s := u if forward else length - u
+					var at := _at(lane.path, lane.cum, s)
+					var d: Vector2 = at[1] * float(lane.dir)
+					var p: Vector2 = at[0] + Vector2(-d.y, d.x) * float(lane.offset)
+					var view := projection * p
+					if near.has_point(view):
+						shown.append([p.x + p.y, view, "%s_%s" % [lane.names[i], _heading(d)]])
+					i += 1
 	for walk in pavements:
 		if not near.intersects(walk.box):
 			continue
