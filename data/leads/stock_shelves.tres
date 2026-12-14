@@ -6,10 +6,10 @@
 script = ExtResource("1_lead")
 id = "stock_shelves"
 order = 40
-title = "Hold six baggies: buy at Tide Pier"
-text = "The arcade paid up. Now build some stock: hold six baggies at once and there's $25 in it. Tide Pier sells three at a time."
+title = "Hold six baggies in Stash"
+text = "Keep six baggies in Stash at once for $25. You can buy from whichever suppliers suit you."
 link = "maps:tide_pier:pier_pickup"
-needs = Array[String](["did:arcade_sale|done:tut_sale"])
+needs = Array[String](["sold_stock"])
 done_flags = Array[String](["target:sample_run"])
 done_rep = 30
 replaces = "tut_done"

@@ -22,6 +22,7 @@ func _initialize() -> void:
 	_data()
 	_order()
 	_texts()
+	_alternate_opening()
 	print("%d checks, %d failed" % [checks, failed])
 	quit(1 if failed else 0)
 
@@ -204,6 +205,53 @@ func _texts() -> void:
 
 func _lead(state: GameState) -> Dictionary:
 	return Guide.current(state, catalog)
+
+
+func _alternate_opening() -> void:
+	var state := GameState.new()
+	var events := GameEvents.new()
+	var runner := JobRunner.new(state, catalog, events, func(_next: GameState) -> bool: return true)
+	var t := 1_800_000_000
+	for id: String in ["tut_meet", "lio_catch_up"]:
+		var started := runner.start(id, t)
+		assert(started.is_empty(), started)
+		var deal := state.contracts.back() as Dictionary
+		t = int(deal.due)
+		assert(not runner.settle(deal.uid, t).is_empty())
+
+	# Follow the same opening lead after spending part or all of Lio's pay.
+	state.cash = 0
+	var prior := state.to_dict()
+	var recovery := Guide.opening_stop(_lead(state), state, catalog, runner.market, t)
+	check(recovery.get("job") == "lio_catch_up" and recovery.get("id") == "own_stock" and state.to_dict() == prior,
+		"the stock cue offers paid work without spending or changing the opening milestone")
+	state.cash = 25
+	var pickup := Guide.opening_stop(_lead(state), state, catalog, runner.market, t)
+	check(pickup.get("job") == "window_stock", "the stock cue can suggest the cheaper two-pack")
+	assert(runner.start("window_stock", t).is_empty())
+	var lot := state.contracts.back() as Dictionary
+	var pending := Guide.opening_stop(_lead(state), state, catalog, runner.market, t)
+	check(pending.get("uid") == lot.uid and state.cash == 3, "stock already on order picks the exact pickup ticket")
+	t = int(lot.due)
+	assert(not runner.settle(lot.uid, t).is_empty())
+	_expect(state, "first_sale", "sugar from another supplier advances to selling")
+	check(not state.flags.get("did:pier_pickup", false), "an alternate pickup earns only its own job completion")
+
+	state.stock["baggie"] = 1
+	assert(runner.start("pier_counter_sale", t).is_empty())
+	var sale := state.contracts.back() as Dictionary
+	var sale_cue := Guide.opening_stop(_lead(state), state, catalog, runner.market, t)
+	check(state.count("baggie") == 0 and sale_cue.get("uid") == sale.uid and sale_cue.get("place") == "tide_pier",
+		"the active sale keeps the same cue after the last baggie has been paid")
+	t = int(sale.due)
+	assert(not runner.settle(sale.uid, t).is_empty())
+	var reopened := GameState.from_dict(state.to_dict())
+	check(reopened.has_sold_stock() and reopened.events_available() and not reopened.flags.get("did:arcade_sale", false),
+		"the first sale at any buyer is recognized after reload")
+	_expect(reopened, "stock_shelves", "a different buyer completes the opening and leads to optional stocking")
+	var stock_texts := reopened.inbox.filter(func(message: Dictionary) -> bool: return str(message.text).contains("Use your earnings"))
+	check(stock_texts.size() == 1, "changing tutorial destinations doesn't repeat the stock lesson")
+	events.free()
 
 
 func _expect(state: GameState, id: String, message: String) -> void:

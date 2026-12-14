@@ -63,8 +63,6 @@ var _choices := {}
 ## Where a link from the sheet came from, so Back can return to it.
 var _trail: Array[Dictionary] = []
 var _last_start := {}
-## Lio's next stop, offered after the player finishes the step she pointed at.
-var _next_stop := {}
 var _choice_open := false
 ## Folded down to its title and button, to give the map more room.
 var collapsed := false
@@ -85,7 +83,7 @@ func build() -> void:
 	_stage.add_child(board)
 	board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	board.camera.zoom_level = 0.68
-	board.place_pressed.connect(func(id: String) -> void: select(id))
+	board.place_pressed.connect(_select_marker)
 	sheet = PanelContainer.new()
 	sheet.name = "JobSheet"
 	_drawer_skin = StreetStyle.box(DRAWER, 8, QUIET_TRIM, 1)
@@ -143,7 +141,7 @@ func build() -> void:
 	action_box = StreetStyle.column(8)
 	action_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(action_box)
-	_floating_button("MapBack", Vector2(10, 10), func(ci: Control) -> void:
+	var back := _floating_button("MapBack", Vector2(10, 10), func(ci: Control) -> void:
 		var c := (ci.size * 0.5).floor()
 		for k in 7:
 			ci.draw_rect(Rect2(c.x - 1 + absf(k - 3.0) * 2 - 3, c.y - 7 + k * 2, 4, 3), StreetStyle.PAPER),
@@ -160,6 +158,7 @@ func build() -> void:
 	locate.anchor_left = 1.0
 	locate.anchor_right = 1.0
 	_build_jobs_button()
+	board.guide_controls.append_array([back, locate, _jobs_button])
 	# A deep link builds the sheet while the app is still hidden behind the
 	# screen transition, before its controls have widths. Fit it again once
 	# it shows and has been laid out.
@@ -208,20 +207,22 @@ func _floating_button(id: String, at: Vector2, glyph: Callable, action: Callable
 	return b
 
 
-## Maps opens where the player left it. Only the first opening, with nothing
-## to show yet, starts at the next step; links and the locate button move the
-## map because the player asked.
+## Maps opens where the player left it. On first opening, resume an accepted
+## job or start on the city so the tutorial pin can lead into the first job.
 func opened(payload: Dictionary) -> void:
 	_trail.clear()
 	_jobs_open = false
 	var place: String = payload.get("place", "")
 	var job: String = payload.get("job", "")
 	var deal := _contract(str(payload.get("uid", "")))
+	if place.is_empty() and deal.is_empty() and selected.is_empty() and not _opened_once:
+		var next: Dictionary = phone.next_step(phone.now())
+		deal = _contract(str(next.get("uid", "")))
+		if deal.is_empty() and phone.tutorial_lead().is_empty():
+			place = str(next.place)
 	if not deal.is_empty():
 		place = str(deal.place)
 		job = str(deal.job)
-	if place.is_empty() and selected.is_empty() and not _opened_once:
-		place = phone.next_step(phone.now()).place
 	if not place.is_empty() or not deal.is_empty():
 		select(place, job, not _opened_once, str(deal.get("uid", "")))
 	_opened_once = true
@@ -241,7 +242,6 @@ func reset() -> void:
 	_choices.clear()
 	_trail.clear()
 	_last_start = {}
-	_next_stop = {}
 
 
 ## Back returns to the offer a supplier or vehicle link was followed from,
@@ -270,6 +270,14 @@ func select(id: String, job := "", instant := false, uid := "") -> void:
 	_show_place(id, job, instant, uid)
 
 
+func _select_marker(id: String) -> void:
+	var lead: Dictionary = phone.tutorial_lead()
+	if id == lead.get("place", ""):
+		select(id, str(lead.job), false, str(lead.get("uid", "")))
+	else:
+		select(id)
+
+
 func _show_place(id: String, job := "", instant := false, uid := "") -> void:
 	var mapped: bool = board.city.place(id) != null
 	if not mapped and not phone.state.contracts.any(func(deal: Dictionary) -> bool: return deal.place == id):
@@ -282,7 +290,6 @@ func _show_place(id: String, job := "", instant := false, uid := "") -> void:
 	collapsed = false
 	_expanded_ticket_uid = ""
 	_offer_details = false
-	_next_stop = {}
 	phone.buzz(8)
 	if mapped:
 		phone.saw_place(id)
@@ -296,8 +303,8 @@ func refresh(now: int) -> void:
 	_offer_window_end = phone.runner.market.window_end(selected, now)
 	_sheet_revision = phone.state.revision
 	var scroll := sheet_scroll.scroll_vertical
-	_show_pins(now)
 	_update_jobs_button(now)
+	_show_pins(now)
 	_build_sheet(now)
 	_fit_sheet()
 	call_deferred("_fit_sheet")
@@ -358,12 +365,17 @@ func _show_pins(now: int) -> void:
 		for job: Job in phone.catalog.values():
 			if not boosted.has(job.place) and job.lock(state).is_empty() and not cal.boost(job, state).is_empty():
 				boosted[job.place] = true
-	board.suggested = phone.next_step(now).place
+	var guide: Dictionary = phone.tutorial_lead()
+	board.guide_place = str(guide.get("place", ""))
+	board.suggested = board.guide_place if not board.guide_place.is_empty() else phone.next_step(now).place
 	board.view.has_car = state.owns_vehicle("car")
 	board.show_state(_place_status, progress, selected, state.level(), related, boosted)
 
 
 func _locate() -> void:
+	if not board.guide_place.is_empty():
+		_select_marker(board.guide_place)
+		return
 	var step: Dictionary = phone.next_step(phone.now())
 	if not str(step.place).is_empty():
 		phone.follow(step.link)
@@ -513,15 +525,13 @@ func _build_sheet(now: int) -> void:
 	if not notice.is_empty():
 		var ink := StreetStyle.MINT if notice.begins_with("Collected") else StreetStyle.GOLD
 		sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(notice, 12, ink), width))
-	if not _next_stop.is_empty():
-		_next_sheet(now, width)
-		return
 	var rows := JobBoard.at(selected, phone.state, phone.catalog, now, phone.runner.market)
 	if not mapped:
 		rows = rows.filter(func(row: Dictionary) -> bool: return row.has("contract"))
 	if rows.is_empty():
-		if mapped:
-			sheet_content.add_child(_place_rail(place))
+		var empty_rail := _place_rail(place) if mapped else null
+		if empty_rail:
+			sheet_content.add_child(empty_rail)
 		var visit: Dictionary = phone.runner.market.visit(selected, phone.state) if mapped else {}
 		if visit.is_empty():
 			_heading(place.title.to_upper(), "Nothing here right now", "Check nearby locations for offers.", width)
@@ -590,23 +600,6 @@ func _show_market_clock(prefix: String, now: int) -> void:
 	_market_clock = StreetStyle.kicker(prefix + Ledger.duration(maxi(0, _offer_window_end - now)), StreetStyle.GOLD)
 	_market_clock.name = "MarketClock"
 	sheet_content.add_child(_market_clock)
-
-
-## After the player finishes the step Lio pointed at: her next stop is the main
-## action, with this place's other offers under it.
-func _next_sheet(now: int, width: float) -> void:
-	var stop := _next_stop
-	sheet_content.add_child(StreetStyle.kicker("Lio  ·  next stop", StreetStyle.CORAL, 13))
-	var title := StreetStyle.wrap(StreetStyle.label(str(stop.title), 16, StreetStyle.PAPER, StreetStyle.PIXEL), width)
-	title.name = "NextStopTitle"
-	sheet_content.add_child(title)
-	for row in JobBoard.at(selected, phone.state, phone.catalog, now, phone.runner.market):
-		_compact(row)
-	var link: String = stop.link
-	var target: PlaceDef = board.city.place(str(stop.place)) if not str(stop.place).is_empty() else null
-	var caption := "Go to " + target.title if link.begins_with("maps:") and target else str(stop.link_label)
-	_primary(caption, StreetStyle.CORAL, func() -> void: _take_next(link))
-	action_button.name = "NextStop"
 
 
 func _build_ticket(row: Dictionary, place: PlaceDef, width: float) -> void:
@@ -800,10 +793,14 @@ func _option_card(copy: Job, option: JobOption, terms: Dictionary, why: String, 
 	return card
 
 
-## Stable shortcuts for the three first stops. Elsewhere use the nearest places with offers.
+## Outside the opening, browse nearby places from here. A trade switch is local to this place.
 func _place_rail(place: PlaceDef, switch_to: Dictionary = {}) -> Control:
 	var stops: Array[String] = STARTER_STOPS.duplicate()
-	if not stops.has(place.id):
+	if not board.guide_place.is_empty():
+		stops.clear()
+		if switch_to.is_empty():
+			return null
+	elif not stops.has(place.id):
 		var nearby: Array[PlaceDef] = []
 		for candidate: PlaceDef in board.city.places:
 			var status := int(_place_status.get(candidate.id, -1))
@@ -1210,7 +1207,6 @@ func _focus_row(row: Dictionary) -> void:
 	focus_job = row.job.id
 	_focus_uid = str(row.get("contract", {}).get("uid", ""))
 	notice = ""
-	_next_stop = {}
 	refresh(phone.now())
 
 
@@ -1399,7 +1395,7 @@ func _start(id: String, offer: Dictionary) -> void:
 	if is_instance_valid(action_button):
 		action_button.disabled = true
 	var level_before: int = phone.state.level()
-	var lead_before: Dictionary = phone.guide_lead()
+	var on_guide: bool = phone.tutorial_lead().get("job", "") == id
 	notice = ""
 	var why: String = phone.start_job(id, offer)
 	if not why.is_empty():
@@ -1411,7 +1407,10 @@ func _start(id: String, offer: Dictionary) -> void:
 	focus_job = id
 	var deals: Array[Dictionary] = phone.state.contracts
 	_focus_uid = str(deals[-1].uid) if not deals.is_empty() and deals[-1].job == id else ""
-	_offer_next(lead_before, id)
+	if _focus_uid.is_empty() and on_guide:
+		var guide: Dictionary = phone.tutorial_lead()
+		if guide.get("place", "") == selected:
+			focus_job = str(guide.job)
 	refresh(phone.now())
 	if phone.state.level() > level_before:
 		notice = "Level %d! A perk point is waiting in Stash." % phone.state.level()
@@ -1428,31 +1427,7 @@ func _follow(link: String) -> void:
 
 
 func _collect(uid: String) -> void:
-	var job_id := str(_contract(uid).get("job", ""))
-	var lead_before: Dictionary = phone.guide_lead()
 	var outcome: Dictionary = phone.collect(uid)
 	if not outcome.is_empty():
 		notice = "Collected  ·  " + phone.state.receipt
-		_offer_next(lead_before, job_id)
 	refresh(phone.now())
-
-
-## When the player's action finishes the step Lio pointed at, the sheet offers
-## her next stop. Nothing moves until they take it; a next step at this same
-## place just comes to the front.
-func _offer_next(before: Dictionary, job_id: String) -> void:
-	_next_stop = {}
-	if before.is_empty() or str(before.get("job", "")) != job_id:
-		return
-	var after: Dictionary = phone.guide_lead()
-	if after.is_empty() or (after.id == before.id and after.job == before.job):
-		return
-	if after.place == selected and str(after.link).begins_with("maps:"):
-		focus_job = str(after.job)
-		return
-	_next_stop = after
-
-
-func _take_next(link: String) -> void:
-	_next_stop = {}
-	_follow(link)

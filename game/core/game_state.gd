@@ -59,10 +59,16 @@ func knows_ingredient(item: String) -> bool:
 	return flags.get("ingredient:" + item, false)
 
 
-## Live events open once the player has sold on their own account, or earned
-## a little street reputation. done:tut_sale is the old opening's last step.
+## Customer loyalty counts completed stock sales. Keep recognition of sales
+## in saves from before loyalty was recorded.
+func has_sold_stock() -> bool:
+	return (flags.get("did:arcade_sale", false) or flags.get("done:tut_sale", false)
+		or customer_loyalty.values().any(func(sales: int) -> bool: return sales > 0))
+
+
+## Live events open after the first independent sale or enough street reputation.
 func events_available() -> bool:
-	return rep >= LEVELS[1] or flags.get("did:arcade_sale", false) or flags.get("done:tut_sale", false)
+	return rep >= LEVELS[1] or has_sold_stock()
 
 
 ## One perk point for every level after the first, minus what's spent.

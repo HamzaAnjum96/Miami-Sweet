@@ -134,31 +134,41 @@ func _run() -> void:
 	check(not ui.wallpaper.is_processing(), "the wallpaper stops while an app covers it")
 	ui.set_setting("reduce_motion", true)
 	check(maps.board.view.reduce_motion and maps.board.view.local_hour == 21, "the map uses local light with motion off")
-	check(ui.current == "maps" and maps.selected == "night_window" and maps.action_button.text == "Meet Lio",
-		"Maps opens on the first job at the Night Window")
+	check(ui.current == "maps" and maps.selected.is_empty() and maps.action_button == null
+		and maps.board.guide_place == "night_window", "the opening starts with the cue on the map")
+	check(not ui._banner.visible, "entering Maps clears the duplicate tutorial popup")
 	check(maps.board.markers["night_window"].visible and maps.board.markers["tide_pier"].visible,
-		"the map offers the suggested stop and independent trades together")
+		"regular trade pins stay available beside the tutorial cue")
 	await create_timer(0.4).timeout
-	var rail := maps.sheet_content.get_node_or_null("PlaceRail") as HBoxContainer
-	check(rail != null and rail.get_child_count() == 3, "the first three stops have map shortcuts")
-	if rail and rail.has_node("Place_tide_pier"):
-		var balance: int = ui.state.cash
-		var point := (rail.get_node("Place_tide_pier") as Button).get_global_rect().get_center()
-		for down in [true, false]:
-			var tap := InputEventMouseButton.new()
-			tap.button_index = MOUSE_BUTTON_LEFT
-			tap.position = point
-			tap.pressed = down
-			root.push_input(tap, true)
-		await frames()
-		check(maps.selected == "tide_pier" and ui.state.cash == balance and ui.state.contracts.is_empty(),
-			"switching spots from the drawer browses the jobs without accepting a trade")
-		var night := maps.find_child("Place_night_window", true, false) as Button
-		night.pressed.emit()
-		await frames()
-		check(maps.selected == "night_window" and maps.action_button.text == "Meet Lio", "a shortcut restores the first offer")
-	# Each step ends with Lio's next stop as the main button. The map stays put
-	# until the player takes it.
+	maps.board.markers["tide_pier"].pressed.emit()
+	await frames()
+	check(maps.selected == "tide_pier" and maps.board.guide_place == "night_window" and ui.state.contracts.is_empty(),
+		"players can inspect other work with the tutorial cue still on its own stop")
+	maps.board.focus("dairy_farm", true)
+	await frames()
+	var night_arrow: EdgeArrow = maps.board.arrows["night_window"]
+	var night_pin: PinButton = maps.board.markers["night_window"]
+	check(night_arrow.visible and night_arrow.guided and not night_pin.guided,
+		"an off-screen tutorial stop has one map edge arrow")
+	var point := night_arrow.get_global_rect().get_center()
+	for down in [true, false]:
+		var tap := InputEventMouseButton.new()
+		tap.button_index = MOUSE_BUTTON_LEFT
+		tap.position = point
+		tap.pressed = down
+		root.push_input(tap, true)
+	await frames()
+	check(maps.selected == "night_window" and maps.action_button != null and maps.action_button.text == "Meet Lio",
+		"tapping the arrow opens the exact opening action")
+	check(night_pin.guided and not night_arrow.visible and not night_pin.is_processing(),
+		"Reduce Motion keeps the on-screen guide static")
+	ui.set_setting("reduce_motion", false)
+	maps.refresh(ui.now())
+	check(night_pin.is_processing(), "the highlighted pin pulses with motion enabled")
+	ui.set_setting("reduce_motion", true)
+	maps.refresh(ui.now())
+	check(maps.sheet_content.get_node_or_null("PlaceRail") == null,
+		"the tutorial uses the map for navigation between shops")
 	var aim: Vector2 = maps.board.camera.center
 	maps.action_button.pressed.emit()
 	await frames(1)
@@ -166,6 +176,7 @@ func _run() -> void:
 		"meeting Lio leaves the map where it is")
 	check(maps.action_button.text == "Run the sale" and maps.focus_job == "lio_catch_up",
 		"Lio's own sale is the next thing at the Night Window")
+	check(not ui._banner.visible, "the next tutorial text is saved without another Maps popup")
 	maps.action_button.pressed.emit()
 	await frames(1)
 	check(ui.state.contracts.size() == 1 and ui.state.cash == 0 and ui.state.stock.is_empty(),
@@ -176,9 +187,24 @@ func _run() -> void:
 	maps.action_button.pressed.emit()
 	await frames(1)
 	check(ui.state.cash == 30 and ui.state.contracts.is_empty(), "Lio's sale pays $30")
-	check(maps.action_button.name == "NextStop" and maps.action_button.text == "Go to Tide Pier",
-		"then Lio points at the pier")
-	maps.action_button.pressed.emit()
+	check(maps.selected == "night_window" and maps.notice.begins_with("Collected")
+		and not night_pin.guided and maps.board.guide_place == "tide_pier"
+		and maps.sheet_content.get_node_or_null("NextStopTitle") == null,
+		"collection keeps the receipt at the Night Window and moves the cue to Tide Pier")
+	ui.state.cash = 0
+	maps.refresh(ui.now())
+	check(maps.board.guide_place == "night_window" and ui.tutorial_lead().job == "lio_catch_up"
+		and maps.sheet_content.get_node_or_null("NextStopTitle") == null,
+		"the map cue leads to paid work when the suggested pickup is unaffordable")
+	ui.state.cash = 30
+	maps.refresh(ui.now())
+	var pier_arrow: EdgeArrow = maps.board.arrows["tide_pier"]
+	var pier_pin: PinButton = maps.board.markers["tide_pier"]
+	check(pier_arrow.visible != pier_pin.guided, "the pier has one visible tutorial cue")
+	if pier_arrow.visible:
+		pier_arrow.pressed.emit()
+	else:
+		pier_pin.pressed.emit()
 	await frames(1)
 	check(maps.selected == "tide_pier" and maps.action_button.text == "Start pickup", "the pier is suggested next")
 	maps.action_button.pressed.emit()
@@ -220,10 +246,20 @@ func _run() -> void:
 	await frames()
 	check(maps.collapsed and ui.home.icons["maps"].badge == 1, "a due job updates the badge and stays folded")
 	check(maps.action_button != null and maps.action_button.text == "Collect", "the pickup is ready to collect")
+	var pickup_uid: String = ui.state.contracts[0].uid
+	ui.go_home()
+	maps.reset()
+	ui.home.icons["maps"].pressed.emit()
+	await frames()
+	check(maps.selected == "tide_pier" and maps.showing_contract(pickup_uid)
+		and maps.action_button != null and maps.action_button.text == "Collect",
+		"reopening Maps resumes the exact ready contract while the tutorial is active")
 	maps.action_button.pressed.emit()
 	await frames(1)
 	check(ui.state.count("baggie") == 3 and ui.state.contracts.is_empty() and maps.notice.begins_with("Collected"),
 		"collecting adds 3 baggies once")
+	check(maps.selected == "tide_pier" and maps.board.guide_place == "palm_arcade",
+		"the tutorial cue advances to Palm Arcade without a trip or a drawer link")
 	maps.board.markers["palm_arcade"].pressed.emit()
 	await frames(1)
 	check(maps.action_button != null and maps.action_button.text == "Start sale", "with stock, the arcade sale can start")

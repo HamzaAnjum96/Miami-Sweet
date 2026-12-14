@@ -7,8 +7,6 @@ extends Control
 ## apps to each other.
 
 const StreetStyle = preload("res://game/skin.gd")
-## The opening: meet Lio, run her sale, buy your own sugar, sell it.
-const TUTORIAL := ["tut_meet", "lio_catch_up", "pier_pickup", "arcade_sale"]
 ## What the testing jump to the endgame leaves in the wallet and Stash.
 const ENDGAME_CASH := 50000
 const ENDGAME_STOCK := {"baggie": 18, "taffy": 8, "brick": 2}
@@ -146,15 +144,6 @@ func now() -> int:
 	return now_override if now_override >= 0 else floori(Time.get_unix_time_from_system())
 
 
-func tutorial_step() -> int:
-	if state.rep >= GameState.LEVELS[1] or state.flags.get("done:tut_sale", false):
-		return -1
-	for k in TUTORIAL.size():
-		if not state.flags.get("done:" + TUTORIAL[k], false) and not state.flags.get("did:" + TUTORIAL[k], false):
-			return k
-	return -1
-
-
 ## Redraws the phone for the current state.
 func refresh() -> void:
 	var t := now()
@@ -186,6 +175,8 @@ func open_app(id: String, payload: Dictionary = {}) -> void:
 	if not apps.has(id):
 		return
 	buzz(8)
+	if id == "maps" and _banner_link == "messages:lio" and _is_tutorial_prompt(banner_text):
+		_banner.hide()
 	var app: PhoneApp = apps[id]
 	if current != id:
 		stack.erase(id)
@@ -318,24 +309,26 @@ func _update_chrome() -> void:
 		wallpaper.animated = current == "home" and not settings.reduce_motion
 
 
-## What to do next, for the home widget and the map: {text, link, place}.
+## What to do next, for the home widget and the map. Includes the UID for a saved job.
 func next_step(t: int) -> Dictionary:
 	for deal in state.contracts:
 		if t >= int(deal.due):
 			var job := Job.of(catalog, deal)
 			return {"text": "Collect %s" % (job.title if job else "your job"), "link": contract_link(deal),
-				"place": str(deal.place)}
-	if state.perk_points() > 0 and tutorial_step() < 0:
+				"place": str(deal.place), "uid": str(deal.uid)}
+	var lead := guide_lead()
+	if state.perk_points() > 0 and not lead.get("opening", false):
 		return {"text": "Spend your perk point in Stash", "link": "stash", "place": ""}
 	# Lio's lead, or its countdown once the player has started that step.
-	var lead := guide_lead()
+	if lead.get("opening", false):
+		lead = Guide.opening_stop(lead, state, catalog, runner.market, t)
 	var running := state.contracts.filter(func(deal: Dictionary) -> bool:
 		return lead.is_empty() or deal.job == lead.job)
 	if not running.is_empty():
 		var deal: Dictionary = running[0]
 		var job := Job.of(catalog, deal)
 		return {"text": "%s · ready in %s" % [job.title if job else "Job", Ledger.duration(maxi(0, int(deal.due) - t))],
-			"link": contract_link(deal), "place": str(deal.place)}
+			"link": contract_link(deal), "place": str(deal.place), "uid": str(deal.uid)}
 	if not lead.is_empty():
 		return {"text": lead.title, "link": lead.link, "place": lead.place, "lead": lead.id}
 	var best_sale := ""
@@ -359,6 +352,15 @@ func next_step(t: int) -> Dictionary:
 ## Lio's current lead (see Guide), or {}.
 func guide_lead() -> Dictionary:
 	return Guide.current(state, catalog)
+
+
+## The opening's current stop, including an accepted job at that stop.
+func tutorial_lead() -> Dictionary:
+	return Guide.opening_stop(guide_lead(), state, catalog, runner.market, now())
+
+
+func _is_tutorial_prompt(text: String) -> bool:
+	return not text.is_empty() and text == tutorial_lead().get("text", "")
 
 
 ## The player looked at a place in Maps. Lio's "take a look" leads finish on
@@ -754,6 +756,8 @@ func _on_level(level: int) -> void:
 func _on_texts(texts: Array) -> void:
 	home.refresh(now())
 	var last: Dictionary = texts[-1]
+	if current == "maps" and last.contact == "lio" and _is_tutorial_prompt(last.text):
+		return
 	var who: ContactDef = Messenger.shared().contacts.get(last.contact)
 	if current == "messages":
 		var chat: PhoneApp = apps["messages"]

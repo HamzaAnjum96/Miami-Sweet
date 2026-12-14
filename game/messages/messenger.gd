@@ -83,7 +83,7 @@ func pitch(job: Job, state: GameState) -> String:
 func _due(m: MessageDef, state: GameState) -> bool:
 	match m.trigger:
 		MessageDef.Trigger.FLAG:
-			return state.flags.get(m.flag, false)
+			return Guide.condition_met(state, m.flag)
 		MessageDef.Trigger.REP:
 			return state.rep >= m.min_rep
 		MessageDef.Trigger.JOB_START:

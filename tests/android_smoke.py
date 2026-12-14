@@ -17,6 +17,7 @@ SCREEN_DIR = Path("build/screens")
 CORAL = (255, 159, 137)
 MINT = (133, 230, 205)
 PINK = (251, 125, 163)
+GUIDE = (255, 230, 109)
 # The main fill of the Maps and Messages tiles in assets/pixel/app_*.png.
 MAPS_TILE = (76, 214, 195)
 MESSAGES_TILE = (253, 119, 159)
@@ -215,10 +216,21 @@ def open_app(colour, trim=None):
         print(f"Opening {target} took {touches} touches.")
 
 
-def map_pins(img):
-    """Centres of solid coral map pins (about 30 px circles) in the map area."""
-    return [((x1+x2)//2, (y1+y2)//2) for _, x1, y1, x2, y2 in colour_boxes(img)
-            if 19 <= x2-x1 <= 49 and 19 <= y2-y1 <= 49 and img.height*.08 < y1 < img.height*.62]
+def tutorial_cue():
+    """Locate the gold arrow on a visible pin or on the edge of the map."""
+    img = screenshot()
+    cues = [box for box in colour_boxes(img, GUIDE, tolerance=5)
+            if 10 <= box[3]-box[1] <= 44 and 10 <= box[4]-box[2] <= 44
+            and img.height*.06 < box[2] < img.height*.87]
+    if cues:
+        _, x1, y1, x2, y2 = max(cues)
+        return (x1+x2)//2, (y1+y2)//2
+    return None
+
+
+def follow_tutorial():
+    press_at(wait_for(tutorial_cue, 45))
+    time.sleep(1)
 
 
 def press_at(point):
@@ -368,10 +380,10 @@ def main():
     wait_for(lambda: app_tile(MAPS_TILE), 90)
     screenshot().save(SCREEN_DIR / "01-home.png")
     open_app(MAPS_TILE)
-    wait_for(lambda: locate_control("button"), 30)
+    wait_for(tutorial_cue, 45)
     screenshot().save(SCREEN_DIR / "02-maps.png")
-    # The opening: meet Lio, then run her sale with nothing of your own. Each
-    # step's sheet has one coral button, and the map glides to the next stop.
+    # Follow the map cue to Lio, then run her sale with nothing of your own.
+    follow_tutorial()
     act_until("done:tut_meet", lambda: state().get("flags", {}).get("done:tut_meet"))
     act_until("Lio's sale", lambda: next((deal for deal in state().get("contracts") or [] if deal["job"] == "lio_catch_up"), None))
     begun = state()
@@ -387,44 +399,25 @@ def main():
     paid_run = act_until("Lio's pay", lio_paid, "ticket", MINT)
     assert paid_run["rep"] == 18 and not paid_run.get("stock", {}).get("baggie"), paid_run
     print("Lio's sale paid $30 with nothing of the player's own.")
-    # Tide Pier is suggested next: Lio's $30 pays for the first pickup up front.
+    # The map points to Tide Pier. Lio's $30 pays for the first pickup up front.
+    follow_tutorial()
     deal = act_until("the paid pickup", lambda: (state().get("contracts") or [None])[0])
     assert deal["job"] == "pier_pickup" and state()["cash"] == 0, deal
     adb("shell", "am", "force-stop", PACKAGE)
     remaining = int(deal["due"]) - int(adb("shell", "date", "+%s"))
     time.sleep(max(0, remaining)+1)
     launch()
-    # Back on the home screen after a restart; Maps opens on the job that is ready.
+    # After restart, the paid pickup resumes at its collection ticket and stays highlighted.
     open_app(MAPS_TILE)
+    wait_for(tutorial_cue, 45)
     wait_for(lambda: locate_control("ticket", MINT), 45)
     screenshot().save(SCREEN_DIR / "04-ready-to-collect.png")
     final = act_until("the pickup collection", lambda: state() if state().get("stock", {}).get("baggie") == 3 else None,
                       "ticket", MINT)
     assert final["cash"] == 0 and not final["contracts"] and final["rep"] == 21, final
 
-    # Tap a pin on the map. Tide Pier is centred (now waiting for cash), and
-    # Palm Arcade is the nearest coral pin to its left, ready for a sale. On
-    # the big map it starts off screen to the left, so drag the map right, a
-    # little at a time, until it comes into full view.
-    dragged = []
-
-    def arcade_pin():
-        img = screenshot()
-        left = [p for p in map_pins(img) if 40 < p[0] < img.width/2 - 40]
-        if left:
-            return max(left, key=lambda p: p[0])
-        if len(dragged) < 4:
-            # A slow drag, so the map doesn't fling past.
-            y0 = int(img.height * .3)
-            adb("shell", "input", "swipe", str(img.width//2 - 100), str(y0), str(img.width//2 + 100), str(y0), "1500")
-            dragged.append(True)
-            time.sleep(1.5)
-        else:
-            print("Coral pins on the map:", map_pins(img))
-        return None
-    x, y = wait_for(arcade_pin)
-    adb("shell", "input", "tap", str(x), str(y))
-    time.sleep(1)
+    # The cue advances to Palm Arcade as soon as the pickup is collected.
+    follow_tutorial()
     screenshot().save(SCREEN_DIR / "04A-sale-drawer.png")
     sale = act_until("the arcade sale", lambda: (state().get("contracts") or [None])[0])
     assert sale["job"] == "arcade_sale" and state()["stock"]["baggie"] == 2, sale
@@ -458,6 +451,7 @@ def main():
 
     paid = act_until("the sale collection", sale_paid, "ticket", MINT)
     assert paid["cash"] == wallet + sale["reward"]["cash"] and paid["stock"]["baggie"] == 2, paid
+    assert tutorial_cue() is None, "the tutorial cue clears after the first sale"
 
     # Android Back closes Maps and returns to the home screen, without quitting.
     adb("shell", "input", "keyevent", "4")

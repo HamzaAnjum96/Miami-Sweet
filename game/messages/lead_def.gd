@@ -6,6 +6,8 @@ extends Resource
 
 @export var id := ""
 @export var order := 0
+## This lead can highlight its current stop on the map during the opening.
+@export var opening := false
 ## The short line for the home screen and Maps. {place} is the current step's
 ## place and {job} its job title.
 @export var title := ""
@@ -18,11 +20,11 @@ extends Resource
 ## A chain of jobs: the lead points at the first one not yet done and
 ## finishes when they all are. Repeatable work counts once it's been done.
 @export var jobs: Array[String] = []
-## Opens from this much street reputation once every entry here is set. An
-## entry can list alternatives: "did:arcade_sale|done:tut_sale".
+## Opens from this much street reputation once every condition here is met.
+## An entry can list alternatives: "did:pier_pickup|stock_to_sell".
 @export var min_rep := 0
 @export var needs: Array[String] = []
-## Finished when any of these flags is set, the player owns this asset, has
+## Finished when any of these conditions is met, the player owns this asset, has
 ## looked at this place in Maps, or reaches this much street reputation.
 @export var done_flags: Array[String] = []
 @export var done_owns := ""
