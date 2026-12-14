@@ -83,7 +83,9 @@ func resolve(contract: Dictionary, _rng: RandomNumberGenerator) -> Dictionary:
 
 ## Flags are frozen when an offer starts. A false value clears a prior choice.
 func completion_flags() -> Dictionary:
-	var changes := {"did:" + id: true}
+	# Every catalog job leaves a did: flag, so Lio's leads can follow repeatable
+	# work. Rotating offers carry their time window in the ID, so they leave none.
+	var changes := {} if id.contains("~") else {"did:" + id: true}
 	if once:
 		changes["done:" + id] = true
 	if not option_id.is_empty() and follows.is_empty():
