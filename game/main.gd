@@ -7,7 +7,8 @@ extends Control
 ## apps to each other.
 
 const StreetStyle = preload("res://game/skin.gd")
-const TUTORIAL := ["tut_meet", "tut_pickup", "tut_sale"]
+## The opening: meet Lio, run her sale, buy your own sugar, sell it.
+const TUTORIAL := ["tut_meet", "lio_catch_up", "pier_pickup", "arcade_sale"]
 ## What the testing jump to the endgame leaves in the wallet and Stash.
 const ENDGAME_CASH := 50000
 const ENDGAME_STOCK := {"baggie": 18, "taffy": 8, "brick": 2}
@@ -146,10 +147,10 @@ func now() -> int:
 
 
 func tutorial_step() -> int:
-	if state.level() > 1:
+	if state.rep >= GameState.LEVELS[1] or state.flags.get("done:tut_sale", false):
 		return -1
 	for k in TUTORIAL.size():
-		if not state.flags.get("done:" + TUTORIAL[k], false):
+		if not state.flags.get("done:" + TUTORIAL[k], false) and not state.flags.get("did:" + TUTORIAL[k], false):
 			return k
 	return -1
 

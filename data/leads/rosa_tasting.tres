@@ -9,5 +9,5 @@ order = 50
 title = "{job} at {place}"
 text = "Tía Rosa runs the bake sales, and she's after a market table. Hear her out at the Night Window."
 jobs = Array[String](["sample_brief", "sample_stock", "sample_tasting"])
-min_level = 2
-done_level = 3
+min_rep = 30
+done_rep = 90

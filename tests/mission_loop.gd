@@ -107,23 +107,22 @@ func _stock_before_selling() -> void:
 	var state := GameState.new()
 	var runner := _runner(state, func(_state: GameState) -> bool: return true)
 	check(state.cash == 0 and state.level() == 1, "start from a new wallet")
-	for run in 6:
+	for run in 3:
 		_finish(runner, "lio_catch_up")
+	check(state.cash == 90 and state.stock.is_empty(), "Lio's sale pays with nothing of the player's own")
 	_finish(runner, "window_stock")
 	_finish(runner, "pier_pickup")
 	check(state.count("baggie") == 5 and not state.flags.get("target:sample_run", false),
 		"stock from two suppliers adds together before any sale")
-	_finish(runner, "tut_pickup")
-	check(state.count("baggie") == 6 and state.cash == 33 and state.flags.get("target:sample_run", false),
-		"the free sample is independent and completes the six-baggie target for $25")
-	check(not state.flags.has("done:tut_meet") and not state.flags.has("done:tut_sale"),
+	_finish(runner, "window_stock")
+	check(state.count("baggie") == 7 and state.cash == 41 and state.flags.get("target:sample_run", false),
+		"a second Night Window pickup completes the six-baggie target for $25")
+	check(not state.flags.has("done:tut_meet") and not state.flags.has("did:arcade_sale"),
 		"stockpiling needs neither a briefing nor a sale")
 	_finish(runner, "pier_counter_sale")
 	_finish(runner, "arcade_sale")
-	check(state.count("baggie") == 4 and state.cash == 72 and state.flags.get("target:sample_run", false),
+	check(state.count("baggie") == 5 and state.cash == 80 and state.flags.get("target:sample_run", false),
 		"both buyers take pooled inventory and the completed stock target stays complete")
-	_finish(runner, "tut_sale")
-	check(state.count("baggie") == 3 and state.cash == 117, "the optional $45 offer accepts existing stock")
 
 
 func _concurrent_targets(folder: String) -> void:
@@ -700,7 +699,9 @@ func _hotel_phone_animated(folder: String) -> void:
 
 
 func _expired_offer_phone(folder: String) -> void:
-	var sale := (catalog["tut_sale"] as SaleJob).duplicate() as SaleJob
+	var sale := (catalog["arcade_sale"] as SaleJob).duplicate() as SaleJob
+	sale.once = true
+	sale.price_each = 45
 	sale.id = "fixture_evening_sale"
 	sale.seconds = 20
 	sale.selling_scope = "arcade"

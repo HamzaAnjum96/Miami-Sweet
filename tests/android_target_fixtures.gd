@@ -29,10 +29,10 @@ func _stockpile(folder: String) -> void:
 	var runner := JobRunner.new(GameState.new(), catalog, events, store.save, targets)
 	# Fund both purchases through ordinary work. Leave the second pickup ready
 	# for Android to collect and complete the six-baggie target.
-	for work in 6:
+	for work in 3:
 		_finish(runner, "lio_catch_up")
 	_finish(runner, "window_stock")
-	_finish(runner, "tut_pickup")
+	_finish(runner, "window_stock")
 	_start(runner, "pier_pickup")
 
 

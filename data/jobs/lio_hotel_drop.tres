@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="ErrandJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/errand_job.gd" id="1_errand"]
+[ext_resource type="Script" path="res://game/jobs/street_rep_requirement.gd" id="2_rep"]
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="3_req"]
+
+[sub_resource type="Resource" id="trusted"]
+script = ExtResource("2_rep")
+minimum = 200
+
+[resource]
+script = ExtResource("1_errand")
+pay = 90
+id = "lio_hotel_drop"
+title = "Cover Lio's hotel drop"
+blurb = "Lio's regular at a Mid Beach hotel takes a full case. Deliver it for her and keep $90. No stock or car of your own needed."
+place = "night_window"
+min_level = 4
+seconds = 150
+rep = 6
+requirements = Array[ExtResource("3_req")]([SubResource("trusted")])
+verb = "Take the case"
+contact = "lio"
+pitch = "Short on cash? I've got a bigger run now: my hotel drop pays {pay}. Ask at the {place}."

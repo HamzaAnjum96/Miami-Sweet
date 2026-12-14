@@ -34,25 +34,26 @@ func _initialize() -> void:
 	for job: Job in catalog.values():
 		kinds[job.kind()] = true
 		check(job.quote(state).has("reward"), job.id + " quotes a reward")
-	check(kinds.size() == 6, "six card kinds on the board: " + str(kinds.keys()))
+	check(kinds.size() == 7, "seven card kinds on the board: " + str(kinds.keys()))
 
 	# The optional starter offers are available on the map together.
 	check(JobBoard.pin("night_window", state, catalog, 0) == JobBoard.Status.AVAILABLE, "Lio is available")
 	check(JobBoard.pin("tide_pier", state, catalog, 0) == JobBoard.Status.AVAILABLE, "the pier opens before meeting Lio")
 	check(run.start("tut_meet", 100) == "", "meet Lio")
 	check(not run.settle(_uid(state, "tut_meet"), 100).is_empty(), "instant meeting settles")
-	check(run.start("tut_pickup", 101) == "" and not run.settle(_uid(state, "tut_pickup"), 101).is_empty(), "fronted pickup")
-	check(state.cash == 0 and state.count("baggie") == 1, "Lio fronted one baggie")
-	check(run.start("tut_sale", 102) == "" and not run.settle(_uid(state, "tut_sale"), 102).is_empty(), "first sale")
-	check(state.cash == 45 and state.count("baggie") == 0 and state.level() == 1, "first sale pays $45")
-	check(JobBoard.pin("night_window", state, catalog, 102) == JobBoard.Status.AVAILABLE, "tutorial meet gone, catch-up open")
+	# The first paid action: a sale on Lio's behalf, with nothing of the player's own.
+	check(run.start("lio_catch_up", 101) == "" and state.cash == 0 and state.stock.is_empty(), "Lio's sale starts with nothing of your own")
+	check(run.settle(_uid(state, "lio_catch_up"), 160).is_empty(), "it isn't paid before a minute")
+	check(not run.settle(_uid(state, "lio_catch_up"), 161).is_empty(), "and pays after it")
+	check(state.cash == 30 and state.count("baggie") == 0 and state.flags.get("did:lio_catch_up", false), "Lio's sale pays $30")
+	check(JobBoard.pin("night_window", state, catalog, 161) == JobBoard.Status.AVAILABLE, "the meeting is gone, Lio's sale open again")
 
 	# Level 1: pickups cost cash and pay out stock.
 	var pier := JobBoard.at("tide_pier", state, catalog, 200)
 	check(pier.any(func(row: Dictionary) -> bool: return row.job.id == "pier_pickup" and row.status == JobBoard.Status.AVAILABLE)
-		and pier.any(func(row: Dictionary) -> bool: return row.job.id == "pier_ten" and row.reason == "Needs $45 more"),
+		and pier.any(func(row: Dictionary) -> bool: return row.job.id == "pier_ten" and row.reason == "Needs $60 more"),
 		"the pier offers the pickup and quotes the ten-pack cash shortfall")
-	check(run.start("pier_pickup", 200) == "" and state.cash == 15, "pickup costs $30 up front")
+	check(run.start("pier_pickup", 200) == "" and state.cash == 0, "Lio's $30 pays for the pickup up front")
 	check(run.start("pier_counter_sale", 201) == Job.LOCATION_BUSY, "a different action cannot use the busy pier")
 	check(run.start("arcade_sale", 201) == "Needs 1 baggie", "another location checks its own stock requirement")
 	var pickup := _uid(state, "pier_pickup")
@@ -62,7 +63,7 @@ func _initialize() -> void:
 	for i in 3:
 		check(run.start("arcade_sale", 300 + i * 20) == "", "corner sale %d" % (i + 1))
 		run.settle(_uid(state, "arcade_sale"), 320 + i * 20)
-	check(state.cash == 75 and state.count("baggie") == 0, "three sales at $20")
+	check(state.cash == 60 and state.count("baggie") == 0, "three sales at $20")
 	check(state.level() == 2 and heard.has("level 2"), "level 2 after the first loop")
 	check(run.start("arcade_sale", 400) == "Needs 1 baggie", "sale says what's missing")
 
@@ -228,26 +229,83 @@ func _location_and_recovery(catalog: Dictionary, events: GameEvents) -> void:
 	var run := JobRunner.new(state, catalog, events, _store)
 	check(run.start("lio_catch_up", 12000) == "", "paid work starts with no money, stock or assets")
 	var work := _uid(state, "lio_catch_up")
-	check(run.start("window_stock", 12030) == Job.LOCATION_BUSY, "ready work holds the site through collection")
+	check(run.start("window_stock", 12060) == Job.LOCATION_BUSY, "ready work holds the site through collection")
 	save_ok = false
-	check(run.settle(work, 12030).is_empty() and state.cash == 0 and state.active_at("night_window") == 1,
+	check(run.settle(work, 12060).is_empty() and state.cash == 0 and state.active_at("night_window") == 1,
 		"failed settlement leaves the payout and location reservation intact")
 	save_ok = true
-	check(not run.settle(work, 12030).is_empty() and state.cash == 10 and state.active_at("night_window") == 0,
+	check(not run.settle(work, 12060).is_empty() and state.cash == 30 and state.active_at("night_window") == 0,
 		"successful settlement credits the pay and releases the site")
-	check(run.settle(work, 12030).is_empty() and run.start("lio_catch_up", 12031) == "",
+	check(run.settle(work, 12060).is_empty() and run.start("lio_catch_up", 12061) == "",
 		"the recovery offer repeats without repaying its prior contract")
 	state.cash = 100
 	state.stock["baggie"] = 1
 	var pickup: Job = catalog["pier_pickup"]
 	var seen := pickup.quote(state)
-	check(run.start("arcade_sale", 12032) == "", "a sale can run during paid work elsewhere")
-	check(run.start(pickup.id, 12033, "", seen) == JobRunner.OFFER_CHANGED and state.cash == 100,
+	check(run.start("arcade_sale", 12062) == "", "a sale can run during paid work elsewhere")
+	check(run.start(pickup.id, 12063, "", seen) == JobRunner.OFFER_CHANGED and state.cash == 100,
 		"a stale quote cannot debit stock or cash")
-	check(run.start(pickup.id, 12033, "", pickup.quote(state)) == "" and state.contracts.size() == 3,
+	check(run.start(pickup.id, 12063, "", pickup.quote(state)) == "" and state.contracts.size() == 3,
 		"one sale, one pickup and one paid job can run at three locations")
-	check(run.start("pier_ten", 12034) == Job.LOCATION_BUSY and state.count("baggie") == 0,
+	check(run.start("pier_ten", 12064) == Job.LOCATION_BUSY and state.count("baggie") == 0,
 		"another pickup at the same pier waits for collection")
+	_recovery_tiers(catalog, events)
+
+
+## Recovery never needs anything the player could have lost, opens bigger runs
+## with street reputation, pays once across a restart, and stays slower than trading.
+func _recovery_tiers(catalog: Dictionary, events: GameEvents) -> void:
+	var tiers: Array[String] = ["lio_catch_up", "lio_hotel_drop", "lio_estate_run"]
+	for id in tiers:
+		var job: Job = catalog[id]
+		var quote := job.quote(GameState.new())
+		check(job is ErrandJob and not job.once and quote.cost.is_empty() and job.vehicle.is_empty(),
+			id + " is repeatable paid work that costs nothing and needs no vehicle")
+		check(not job.requirements.any(func(need: Requirement) -> bool: return not need is StreetRepRequirement),
+			id + " asks only for street reputation")
+	# A progressed save that has lost everything: no cash, stock, vehicles or property.
+	var broke := GameState.new()
+	broke.rep = 1100
+	var run := JobRunner.new(broke, catalog, events, _store)
+	for id in tiers:
+		check((catalog[id] as Job).lock(broke).is_empty(), id + " is open to a broke player with the reputation")
+	var fresh := GameState.new()
+	check((catalog["lio_hotel_drop"] as Job).lock(fresh).get("reason", "") == "Needs 200 street rep"
+		and (catalog["lio_estate_run"] as Job).lock(fresh).get("reason", "") == "Needs 1100 street rep",
+		"a new player sees what the bigger runs need")
+	check(run.start("lio_estate_run", 20000) == "" and run.start("lio_hotel_drop", 20000) == Job.LOCATION_BUSY,
+		"one run with Lio at a time")
+	# Restart mid-run: the reloaded save collects the run once.
+	var reloaded := GameState.from_dict(broke.to_dict())
+	var run2 := JobRunner.new(reloaded, catalog, events, _store)
+	var uid := _uid(reloaded, "lio_estate_run")
+	check(run2.settle(uid, 20359).is_empty(), "the estate order isn't paid early")
+	check(not run2.settle(uid, 20360).is_empty() and reloaded.cash == 300, "after a restart it pays $300")
+	check(run2.settle(uid, 20400).is_empty() and reloaded.cash == 300, "and only once")
+	# Each tier pays more but stays below the margin of the trade it supports.
+	var rate := func(id: String) -> float:
+		var job: Job = catalog[id]
+		return float(job.quote(reloaded).reward.get("cash", 0)) / float(job.seconds)
+	var pickup: PickupJob = catalog["pier_pickup"]
+	var sale: SaleJob = catalog["arcade_sale"]
+	# Three baggies bought at the pier while the last three sell at the arcade: the
+	# two sites run side by side, so the slower of the two sets the pace.
+	var margin := float(sale.price_each * pickup.amount - pickup.price) / float(maxi(pickup.seconds, sale.seconds * pickup.amount))
+	check(rate.call("lio_catch_up") < rate.call("lio_hotel_drop") and rate.call("lio_hotel_drop") < rate.call("lio_estate_run"),
+		"each tier pays more per minute than the last")
+	check(rate.call("lio_estate_run") * 60.0 < 60.0 and rate.call("lio_catch_up") <= margin,
+		"recovery stays below a dollar a second, and Lio's sale below the first trade's margin")
+	check((catalog["lio_catch_up"] as Job).quote(fresh).reward.cash >= pickup.price,
+		"one run of Lio's sale buys the first pickup")
+	# A save from before this opening, holding the old one-time sale ready to collect.
+	var legacy := GameState.new()
+	legacy.contracts.append({"uid": "old_sale", "job": "tut_sale", "place": "palm_arcade", "site": "palm_arcade",
+		"action": ActionContract.Kind.SALE, "vehicle": "", "seed": 0, "odds": 1.0, "rep": 10, "seconds": 0,
+		"started": 500, "due": 500, "cost": {"items": {"baggie": 1}}, "reward": {"cash": 45},
+		"title": "One-time arcade offer", "once": true})
+	var run5 := JobRunner.new(legacy, catalog, events, _store)
+	check(not catalog.has("tut_sale") and not run5.settle("old_sale", 600).is_empty() and legacy.cash == 45
+		and legacy.contracts.is_empty(), "a ready offer from the old opening still pays once its job is gone")
 
 
 func _scoped_reputation(catalog: Dictionary, events: GameEvents) -> void:

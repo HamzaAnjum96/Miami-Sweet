@@ -9,5 +9,5 @@ order = 140
 title = "Buy a car at Sunset Motors"
 text = "Got a garage? Then Sunset Motors in Little Havana has a car for you."
 link = "maps:sunset_motors:buy_car"
-min_level = 5
+min_rep = 400
 done_owns = "car"

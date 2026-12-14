@@ -77,16 +77,16 @@ func _run() -> void:
 	var state := store.load_state()
 	check(state.cash == 0 and not store.locked, "fresh save")
 	var run := JobRunner.new(state, catalog, events, store.save)
-	for id in ["tut_meet", "tut_pickup"]:
+	for id in ["tut_meet", "lio_catch_up"]:
 		run.start(id, 100)
-		run.settle(state.contracts[0].uid, 100)
-	check(SaveStore.new(directory).load_state().count("baggie") == 1, "progress survives a restart")
+		run.settle(state.contracts[0].uid, int(state.contracts[0].due))
+	check(SaveStore.new(directory).load_state().cash == 30, "progress survives a restart")
 	var file := FileAccess.open(directory.path_join("street-%d.save" % store.slot), FileAccess.WRITE)
 	file.store_string("interrupted")
 	file.close()
 	var reopened := SaveStore.new(directory)
 	var recovered := reopened.load_state()
-	check(not reopened.locked and recovered.flags.get("done:tut_meet", false) and recovered.count("baggie") == 0,
+	check(not reopened.locked and recovered.flags.get("done:tut_meet", false) and recovered.cash == 0,
 		"an interrupted write falls back to the previous save")
 	var v1 := {"version": 1, "revision": 4, "tutorial": 3, "cash": 45, "baggies": 0, "bricks": 0,
 		"jobs_done": 1, "receipt": "", "active": {"id": "pickup", "level": 1, "due": 1016,
@@ -164,40 +164,40 @@ func _run() -> void:
 	await frames(1)
 	check(ui.state.flags.get("done:tut_meet", false) and maps.selected == "night_window" and maps.board.camera.center == aim,
 		"meeting Lio leaves the map where it is")
-	check(maps.action_button.name == "NextStop" and maps.action_button.text == "Go to Tide Pier"
-		and maps.sheet_content.find_child("Row_lio_catch_up", true, false) != null,
-		"the sheet offers Lio's next stop, with this place's other offers under it")
-	var stops := []
-	for k in 4:
-		maps.action_button.pressed.emit()
-		await frames(1)
-		stops.append(maps.selected)
-	check(ui.state.cash == 45 and ui.state.count("baggie") == 0 and ui.state.flags.get("done:tut_sale", false),
-		"real buttons finish the tutorial with a $45 sale")
-	check(stops == ["tide_pier", "tide_pier", "palm_arcade", "palm_arcade"],
-		"the map only moves when the player takes the next stop")
+	check(maps.action_button.text == "Run the sale" and maps.focus_job == "lio_catch_up",
+		"Lio's own sale is the next thing at the Night Window")
+	maps.action_button.pressed.emit()
+	await frames(1)
+	check(ui.state.contracts.size() == 1 and ui.state.cash == 0 and ui.state.stock.is_empty(),
+		"Lio's sale runs with nothing of the player's own")
+	ui.now_override = friday + 60
+	await frames()
+	check(maps.action_button != null and maps.action_button.text == "Collect", "after a minute it can be collected")
+	maps.action_button.pressed.emit()
+	await frames(1)
+	check(ui.state.cash == 30 and ui.state.contracts.is_empty(), "Lio's sale pays $30")
 	check(maps.action_button.name == "NextStop" and maps.action_button.text == "Go to Tide Pier",
-		"after the sale, Lio points back to the pier")
+		"then Lio points at the pier")
 	maps.action_button.pressed.emit()
 	await frames(1)
 	check(maps.selected == "tide_pier" and maps.action_button.text == "Start pickup", "the pier is suggested next")
 	maps.action_button.pressed.emit()
 	await frames(1)
-	check(ui.state.cash == 15 and ui.state.contracts.size() == 1 and maps.clock_labels.size() == 1,
-		"the pickup takes $30 up front and shows its countdown")
+	check(ui.state.cash == 0 and ui.state.contracts.size() == 1 and maps.clock_labels.size() == 1,
+		"the pickup takes Lio's $30 up front and shows its countdown")
 	maps.fold(true)
-	ui.now_override = friday + 1
+	ui.now_override = friday + 61
 	await frames()
 	var timer := maps.action_box.get_child(0) as PanelContainer
 	check(timer != null and timer.name == "RunningJobStatus" and timer.is_visible_in_tree() and maps.action_button == null
 		and maps.clock_labels.values()[0].text.ends_with("19 sec"),
 		"the running status counts down while the drawer is folded")
 	ui.go_home()
-	ui.now_override = friday + 2
+	ui.now_override = friday + 62
 	await frames()
 	check(ui.home.next_label.text.ends_with("18 sec"), "Home counts down in place")
 	ui.home.icons["stash"].pressed.emit()
-	ui.now_override = friday + 3
+	ui.now_override = friday + 63
 	await frames()
 	var pending: Button = ui.apps["stash"].job_buttons.values()[0]
 	check(pending.text.ends_with("17 sec"), "Stash counts down without reopening")
@@ -216,7 +216,7 @@ func _run() -> void:
 	await frames(1)
 	check(maps.selected == "tide_pier" and ui.state.contracts.size() == 1, "following it opens the pier without starting anything")
 	maps.fold(true)
-	ui.now_override = friday + 20
+	ui.now_override = friday + 80
 	await frames()
 	check(maps.collapsed and ui.home.icons["maps"].badge == 1, "a due job updates the badge and stays folded")
 	check(maps.action_button != null and maps.action_button.text == "Collect", "the pickup is ready to collect")

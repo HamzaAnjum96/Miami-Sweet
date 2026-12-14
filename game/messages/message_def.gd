@@ -4,14 +4,15 @@ extends Resource
 ## It arrives once, when its trigger is met, in the same save as the change
 ## that caused it.
 
-enum Trigger { START, FLAG, LEVEL, JOB_START }
+## REP: the text arrives once street reputation reaches min_rep.
+enum Trigger { START, FLAG, REP, JOB_START }
 
 @export var id := ""
 @export var contact := ""
 @export_multiline var text := ""
 @export var trigger: Trigger = Trigger.START
 @export var flag := ""
-@export var level := 1
+@export var min_rep := 0
 ## JOB_START: the text arrives with the start of this job, on this option
 ## if one is named, in the same save.
 @export var job := ""

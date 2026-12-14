@@ -9,5 +9,5 @@ order = 190
 title = "{job} at {place}"
 text = "Nico's taking beach orders, a club and a hotel. Meet him at Club Azul."
 jobs = Array[String](["round_brief", "round_club", "round_hotel"])
-min_level = 7
-done_level = 8
+min_rep = 1100
+done_rep = 1700

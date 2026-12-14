@@ -59,8 +59,10 @@ func knows_ingredient(item: String) -> bool:
 	return flags.get("ingredient:" + item, false)
 
 
+## Live events open once the player has sold on their own account, or earned
+## a little street reputation. done:tut_sale is the old opening's last step.
 func events_available() -> bool:
-	return level() >= 2 or flags.get("done:tut_sale", false)
+	return rep >= LEVELS[1] or flags.get("did:arcade_sale", false) or flags.get("done:tut_sale", false)
 
 
 ## One perk point for every level after the first, minus what's spent.
