@@ -13,15 +13,18 @@ signal moved
 const NOTCH := 1.3
 ## How long a wheel notch takes to ease in, in seconds.
 const NOTCH_SECONDS := 0.16
-## How far past the city's edge, in map units, the middle of the view may go.
+## How far past the city's edge, in map units, the middle of the view may go
+## over the sea to the east and south.
 const MARGIN := 60.0
 
 @export var min_zoom := 0.25
 @export var max_zoom := 2.0
-## The city in map units. The middle of the view stays over it.
-@export var bounds := Rect2(0, 0, 1000, 2000)
+## The city in map units. Land carries on past its west and north edges, so
+## there the whole view stays on the map; over the sea to the east and south
+## only the middle of the view has to.
+@export var bounds := Rect2(0, 0, 1950, 3620)
 ## Map units to view pixels at ground level.
-var projection := Transform2D(Vector2(2, 1), Vector2(-2, 1), Vector2(4000, 210)):
+var projection := Transform2D(Vector2(3, 1.5), Vector2(-3, 1.5), Vector2(10860, 210)):
 	set(value):
 		projection = value
 		_unproject = value.affine_inverse()
@@ -38,7 +41,7 @@ var inset_bottom := 0.0:
 			inset_bottom = value
 			center = center
 ## The view pixel in the middle of the screen.
-var center := Vector2(3000, 1710):
+var center := Vector2(10140, 4500):
 	set(value):
 		center = _clamped(value)
 		_apply()
@@ -217,12 +220,19 @@ func _stop() -> void:
 ## Keeps the ground under the middle of the view over the city. Moving the
 ## view down by d pixels moves the ground point d / 2 map units along both
 ## axes, so the part of the screen behind the job sheet buys that much more.
+## To the west and north the view's top corners stay on the map too: the top
+## left corner is the furthest west on the ground and the top right the
+## furthest north, so the map's edge never comes on screen there.
 func _clamped(point: Vector2) -> Vector2:
 	var covered := clampf(inset_bottom, 0.0, view_size.y) / zoom_level * 0.5
-	var area := bounds.grow(MARGIN)
-	area.end += Vector2(covered, covered)
+	var hi := bounds.end + Vector2(MARGIN + covered, MARGIN + covered)
+	var half := view_size * 0.5 / zoom_level
+	# A map unit and a half of slack, for the whole-pixel rounding of the view.
+	var west := -_unproject.basis_xform(Vector2(-half.x, -half.y)).x + 1.5
+	var north := -_unproject.basis_xform(Vector2(half.x, -half.y)).y + 1.5
+	var lo := Vector2(maxf(bounds.position.x - MARGIN, bounds.position.x + west), maxf(bounds.position.y - MARGIN, bounds.position.y + north)).min(hi)
 	var ground := _unproject * point
-	var kept := ground.clamp(area.position, area.end)
+	var kept := ground.clamp(lo, hi)
 	return point if kept == ground else projection * kept
 
 

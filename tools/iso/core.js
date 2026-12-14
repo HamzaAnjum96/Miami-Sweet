@@ -34,6 +34,17 @@ var P = {
   warm: C('#ffd27e'), cool: C('#d4ecff'), sodium: C('#ffae48'), pink: C('#ff4fa6'), cyan: C('#40f0ff'), violet: C('#b86dff'), mint: C('#5fffc1'), red: C('#ff3b3b'), blue: C('#3b6bff'), fire: C('#ff7a22'), fire2: C('#ffd45a'),
   soot: C('#2b2428'), char: C('#3b3337'), wood: C('#b48a5a'), wood2: C('#8c6941'), concrete: C('#aaa49c'), concrete2: C('#8e8880'), iron: C('#33303a'), tag: C('#a6ff3a'), tag2: C('#ff3d8e')
 };
+// The ground of the farms, the Everglades and the mangrove shore.
+var G2 = {
+  crop: C('#5c9a3c'), crop2: C('#4f8a34'), soil: C('#8b6d4c'), soil2: C('#7d6244'), plow: C('#9a7650'), furrow: C('#6e5238'),
+  pot: C('#3d7a3a'), pot2: C('#4c8c42'), grove: C('#4e8a3e'), grove2: C('#457c37'),
+  saw: C('#a3a062'), saw2: C('#919a5a'), saw3: C('#b8b075'), marsh: C('#7c8a55'), marsh2: C('#6c7d4c'),
+  dirt: C('#c2a57c'), dirt2: C('#b0946c'), fair: C('#82c45e'), fair2: C('#74b552'), mud: C('#4a5636'), mud2: C('#56603c'),
+  ycrop: C('#9fb64e'), ycrop2: C('#8fa646'), lcrop: C('#8fca66'), lcrop2: C('#7fba5a'),
+  mangrove: C('#2f5a2e'), mangrove2: C('#3d6b34'), mangrove3: C('#4f7d3c'),
+  turf: C('#5fae4a'), turf2: C('#55a043'), track: C('#b4553e'), track2: C('#a84d38'), infield: C('#c98a55'), infield2: C('#bd7f4c'),
+  court: C('#3f7fae')
+};
 
 // ---- scene ----
 function Scene(wt, ht, name) {
@@ -127,7 +138,7 @@ function Raster(sc, vx, vy, w, h, step) {
   this.s = new Float32Array(N).fill(-1e9); this.wx = new Float32Array(N); this.wy = new Float32Array(N); this.wz = new Float32Array(N);
   this.nx = new Float32Array(N); this.ny = new Float32Array(N); this.nz = new Float32Array(N);
   this.alb = new Float32Array(N * 3); this.emi = new Float32Array(N * 3); this.ek = new Uint8Array(N); this.key = new Float32Array(N);
-  this.oid = new Uint16Array(N); this.fl = new Uint8Array(N);
+  this.oid = new Uint32Array(N); this.fl = new Uint8Array(N);
 }
 Raster.prototype.write = function (i, s, X, Y, Z, nx, ny, nz, o, oid) {
   this.s[i] = s; this.wx[i] = X; this.wy[i] = Y; this.wz[i] = Z; this.nx[i] = nx; this.ny[i] = ny; this.nz[i] = nz;
@@ -172,6 +183,24 @@ function groundShade(o, code, X, Y) {
     case 13: setA(o, n < 0.3 ? mul(P.asphalt, 1.12) : mul(P.asphalt, 1.2)); break;
     case 14: setA(o, n < 0.06 ? mul(P.walk, 0.97) : P.walk); break;
     case 15: setA(o, n < 0.07 ? C('#8b8796') : C('#9a96a4')); break;
+    // Greater Miami: fields, groves, sawgrass, tracks, fairways and mangroves (greater.js)
+    case 16: setA(o, (yi & 3) < 2 ? (n < 0.2 ? G2.crop2 : G2.crop) : (n < 0.3 ? G2.soil2 : G2.soil)); break;
+    case 17: setA(o, (xi & 3) < 2 ? (n < 0.2 ? G2.crop2 : G2.crop) : (n < 0.3 ? G2.soil2 : G2.soil)); break;
+    case 18: setA(o, yi % 3 === 0 ? G2.furrow : (n < 0.25 ? G2.soil2 : G2.plow)); break;
+    case 19: setA(o, (xi & 3) < 2 && (yi & 3) < 2 ? (n < 0.3 ? G2.pot2 : G2.pot) : (n < 0.3 ? G2.soil2 : G2.soil)); break;
+    case 20: setA(o, n < 0.35 ? G2.grove2 : G2.grove); break;
+    case 21: var sw = vnoise(X / 23, Y / 23, 3); setA(o, n < 0.03 ? G2.saw3 : (sw > 0.6 ? G2.marsh : (sw > 0.47 ? G2.saw2 : G2.saw))); break;
+    case 22: setA(o, n < 0.4 ? G2.marsh2 : G2.marsh); break;
+    case 23: setA(o, n < 0.3 ? G2.dirt2 : G2.dirt); break;
+    case 24: setA(o, ((xi + yi) >> 3) & 1 ? G2.fair : G2.fair2); break;
+    case 25: setA(o, n < 0.4 ? G2.mud2 : G2.mud); break;
+    case 26: setA(o, (xi & 3) < 2 ? (n < 0.25 ? G2.ycrop2 : G2.ycrop) : (n < 0.3 ? G2.soil2 : G2.soil)); break;
+    case 27: setA(o, (yi & 3) < 2 ? (n < 0.25 ? G2.lcrop2 : G2.lcrop) : (n < 0.3 ? G2.soil2 : G2.soil)); break;
+    // sports grounds (catalog.js): turf mown in stripes, a running track, a ball field's infield, a court
+    case 28: setA(o, ((xi >> 2) & 1) ? G2.turf : G2.turf2); break;
+    case 29: setA(o, n < 0.2 ? G2.track2 : G2.track); break;
+    case 30: setA(o, n < 0.25 ? G2.infield2 : G2.infield); break;
+    case 31: setA(o, G2.court); break;
     default: setA(o, P.walk);
   }
 }

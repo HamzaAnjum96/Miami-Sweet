@@ -10,7 +10,7 @@ signal place_pressed(id: String)
 const StreetStyle = preload("res://game/skin.gd")
 const CITY: CityData = preload("res://data/city/miami.tres")
 ## Downtown, where the first jobs are, in map units.
-const START := Vector2(360, 1080)
+const START := Vector2(1310, 1550)
 const PAPER := Color("#fff5e9")
 const MUTED := Color("#c6bbd1")
 const CORAL := Color("#ff9f89")
@@ -170,13 +170,24 @@ func _place_pins() -> void:
 	for pin in named:
 		var side := 0
 		var ready := pin.chosen and pin.status == JobBoard.Status.READY
+		var fallback := Rect2()
+		var fallback_side := 0
 		for direction in [-1, 1] if ready else [1, -1]:
 			var tag := PinLayer.tag_rect(pin.place.title, direction, ready, pin.chosen)
 			tag.position += pin.position + PinButton.ANCHOR
-			if visible_rect.encloses(tag) and not _overlaps(tag, obstacles, _mark(pin.position + PinButton.ANCHOR)):
+			if not visible_rect.encloses(tag):
+				continue
+			if not _overlaps(tag, obstacles, _mark(pin.position + PinButton.ANCHOR)):
 				side = direction
 				obstacles.append(tag)
 				break
+			if fallback_side == 0:
+				fallback = tag
+				fallback_side = direction
+		# The selected place always shows its name, over its neighbours' markers if it must.
+		if side == 0 and pin.chosen and fallback_side != 0:
+			side = fallback_side
+			obstacles.append(fallback)
 		pin.tag_side = side
 	labels.obstacles = obstacles
 	labels.queue_redraw()
@@ -257,7 +268,7 @@ func _update_area() -> void:
 			found = d.title
 			break
 	if found.is_empty():
-		found = "Atlantic Ocean" if Geometry2D.is_point_in_polygon(point, city.ocean) else "Biscayne Bay"
+		found = "Atlantic Ocean" if Geometry2D.is_point_in_polygon(point, city.ocean) else _water_at(point)
 	if found == area_name:
 		return
 	area_name = found
@@ -274,3 +285,19 @@ func _update_area() -> void:
 	_callout_fade.tween_property(_callout, "modulate:a", 1.0, 0.25)
 	_callout_fade.tween_interval(1.5)
 	_callout_fade.tween_property(_callout, "modulate:a", 0.0, 0.6)
+
+
+## The water under a point off the land: the nearest bay, or a river, inlet or
+## channel when it's right there.
+func _water_at(point: Vector2) -> String:
+	var best := "Biscayne Bay"
+	var near := INF
+	for m in city.landmarks:
+		if m.kind != LandmarkDef.Kind.WATER:
+			continue
+		var d := point.distance_to(m.position)
+		var wide := m.title.ends_with("BAY") or m.title.ends_with("OCEAN")
+		if (wide or d < 50.0) and d < near:
+			near = d
+			best = m.title.capitalize()
+	return best

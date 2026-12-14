@@ -6,8 +6,8 @@ extends Node2D
 ## them by the clock, so the city flickers, glints and drifts under clouds.
 ## Further out, pictures at a half size that the baker lit at four times of day
 ## are blended instead, and between the two the chunks fade out, so zooming
-## never pops. A quarter-size picture is always loaded underneath, so there is
-## never a hole. Chunks load in the background as the camera moves, the least
+## never pops. A picture of the whole map at 1/32 is always loaded underneath,
+## so there is never a hole while the sharper ones load. Chunks load in the background as the camera moves, the least
 ## recently seen are let go over a budget, and open water with no chunk is
 ## drawn by the same shaders from tiny made-up chunks. Over the top: gates on
 ## causeways that are closed, gulls and the lighthouse beam. Cars and boats
@@ -20,8 +20,8 @@ const NEAR := preload("res://game/world/iso_city.gdshader")
 const FAR := preload("res://game/world/iso_far.gdshader")
 const MOVERS := preload("res://assets/iso/movers.png")
 const MOVER_SHADER := preload("res://game/world/iso_movers.gdshader")
-## Chunks kept in memory close up and at half size; each is about a megabyte.
-const KEEP := [48, 28]
+## Chunks kept in memory close up, at half and at quarter size; each is about a megabyte.
+const KEEP := [48, 28, 36]
 ## The lit chunks fade in between these zooms; further out only the overviews show.
 const NEAR_FROM := 0.4
 const NEAR_FULL := 0.5
@@ -33,9 +33,10 @@ const WHITE := Color("#f4efe8")
 const POST := Color("#2b2733")
 const GULL := Color("#f4efe8")
 const GULL_SHADOW := Color(0.08, 0.06, 0.12, 0.22)
-## Where gulls wheel by day, in map units: the beaches, the bay front, the port and the keys.
-const GULL_HAUNTS := [Vector2(880, 1050), Vector2(905, 760), Vector2(400, 1070), Vector2(560, 1150),
-	Vector2(530, 1480), Vector2(860, 400)]
+## Where gulls wheel by day, in map units: the beaches, the bay front, the port, the keys and the marinas.
+const GULL_HAUNTS := [Vector2(1830, 1520), Vector2(1855, 1230), Vector2(1350, 1540), Vector2(1510, 1620),
+	Vector2(1480, 1950), Vector2(1810, 870), Vector2(1820, 160), Vector2(990, 2990), Vector2(1520, 2470),
+	Vector2(1045, 2570)]
 
 @export var city: CityData
 ## The player's level, for the causeway gates and the traffic over them.
@@ -98,6 +99,9 @@ var _dyn_vp: SubViewport
 var _dyn: Layer
 var _sea_near: ImageTexture
 var _sea_far: ImageTexture
+## The whole map at 1/32, under everything.
+var _whole: Texture2D
+var _whole_scale := 32.0
 ## How brightly the street lights burn now (the lighthouse turns with them),
 ## and how strong the sun is (gulls fly by day).
 var _lamp := 0.0
@@ -188,10 +192,10 @@ func _ready() -> void:
 	_dyn.material = movers
 	_dyn_vp.add_child(_dyn)
 	_near_mat.set_shader_parameter("dyn_tex", _dyn_vp.get_texture())
-	# The quarter-size overview is small enough to keep: it loads in the background now
-	# (Maps is not open yet) and is always there to fall back on.
-	for cell: Vector2i in _have[2]:
-		_want(2, cell)
+	# The whole map at 1/32 is small enough to keep, and always there to fall back on.
+	if m.has("lod3"):
+		_whole_scale = float(m.lod3)
+		_whole = load(DIR + "l3.png")
 	_apply_light()
 
 
@@ -319,7 +323,7 @@ func _stream() -> void:
 		return
 	_frame += 1
 	var rect := _visible()
-	for cell in cells(2, rect):
+	for cell in cells(2, rect.grow(1024.0)):
 		_want(2, cell)
 	if camera.zoom_level < 1.0:
 		for cell in cells(1, rect):
@@ -337,7 +341,7 @@ func _stream() -> void:
 			_store(entry[0], entry[1], ResourceLoader.load_threaded_get(path))
 		else:
 			_have[entry[0]].erase(entry[1])
-	for k in 2:
+	for k in 3:
 		var held: Dictionary = _tex[k]
 		if held.size() <= KEEP[k]:
 			continue
@@ -398,7 +402,8 @@ func _paint_far(ci: CanvasItem) -> void:
 		_far_region(ci, Rect2(Vector2(cell) * half, Vector2(half, half)))
 
 
-## One region, whole chunks of a level, from the sharpest overview loaded.
+## One region, whole chunks of a level, from the sharpest overview loaded,
+## else the whole map at 1/32, or open water where nothing was baked.
 func _far_region(ci: CanvasItem, at: Rect2) -> void:
 	for k in [1, 2]:
 		var size := float(CHUNK << k)
@@ -410,6 +415,9 @@ func _far_region(ci: CanvasItem, at: Rect2) -> void:
 			return
 		if k == 2 and not _have[2].has(cell):
 			ci.draw_texture_rect_region(_sea_far, at, Rect2(0, 0, 1, 1))
+			return
+	if _whole:
+		ci.draw_texture_rect_region(_whole, at, Rect2(at.position / _whole_scale, at.size / _whole_scale))
 
 
 func _paint_near(ci: CanvasItem) -> void:
