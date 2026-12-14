@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="TradeLocation" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/trade_location.gd" id="1_place"]
+[ext_resource type="Script" path="res://game/jobs/job.gd" id="2_job"]
+[ext_resource type="Script" path="res://game/jobs/sale_job.gd" id="job_sale"]
+
+[sub_resource type="Resource" id="Offer_0"]
+script = ExtResource("job_sale")
+id = "desk_taffy"
+title = "Courtyard taffy order"
+item = "taffy"
+amount = 3
+price_each = 27
+seconds = 55
+rep = 3
+selling_rep_gain = 1
+
+[sub_resource type="Resource" id="Offer_1"]
+script = ExtResource("job_sale")
+id = "cream_service"
+title = "Milk for room service"
+item = "milk"
+amount = 2
+price_each = 14
+seconds = 40
+rep = 3
+selling_rep_gain = 1
+reveals_ingredient = "milk"
+
+[resource]
+script = ExtResource("1_place")
+id = "deco_hotel"
+public_greeting = "Good evening. Reception is through the courtyard."
+trade_greeting = "Mirage sent you? The kitchen can take a delivery."
+selling_scope = "hotel_group"
+minimum_selling_rep = 2
+offers = Array[ExtResource("2_job")]([SubResource("Offer_0"), SubResource("Offer_1")])

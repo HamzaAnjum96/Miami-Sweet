@@ -41,9 +41,11 @@ extends Resource
 
 ## The option this copy runs on. Only copies made by variant() have one.
 var option_id := ""
+## Set by the market for an offer with a fixed acceptance window.
+var market_window: Dictionary = {}
 
 const TERMS := ["job", "place", "site", "action", "cost", "reward", "rep", "seconds", "odds", "vehicle_type", "purchase",
-	"selling_scope", "selling_rep_gain"]
+	"selling_scope", "selling_rep_gain", "customer", "market_window"]
 const LOCATION_BUSY := "Work is already active here"
 
 
@@ -155,6 +157,8 @@ func quote(state: GameState) -> Dictionary:
 		"cost": cost(state), "reward": reward(state), "odds": odds(state)}
 	if not option_id.is_empty():
 		deal["option"] = option_id
+	if not market_window.is_empty():
+		deal["market_window"] = market_window
 	var boost := EventCalendar.shared().boost(self, state)
 	if boost.is_empty():
 		return deal
@@ -213,6 +217,7 @@ func variant(wanted: String) -> Job:
 	if option == null:
 		return null
 	var copy: Job = duplicate()
+	copy.market_window = market_window
 	copy.option_id = option.id
 	copy.apply_option(option)
 	return copy

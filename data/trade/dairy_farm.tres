@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="TradeLocation" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/trade_location.gd" id="1_place"]
+[ext_resource type="Script" path="res://game/jobs/job.gd" id="2_job"]
+[ext_resource type="Script" path="res://game/jobs/pickup_job.gd" id="job_pickup"]
+
+[sub_resource type="Resource" id="Offer_0"]
+script = ExtResource("job_pickup")
+id = "milk_crate"
+title = "Pick up fresh milk"
+item = "milk"
+amount = 3
+price = 20
+seconds = 30
+rep = 3
+
+[resource]
+script = ExtResource("1_place")
+id = "dairy_farm"
+public_greeting = "Morning. We supply the restaurants around Redland."
+trade_greeting = "Fresh milk crates are set aside at the cooler."
+legal_supplier = true
+unlock_ingredient = "milk"
+offers = Array[ExtResource("2_job")]([SubResource("Offer_0")])

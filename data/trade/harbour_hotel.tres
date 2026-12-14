@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="TradeLocation" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/trade_location.gd" id="1_place"]
+[ext_resource type="Script" path="res://game/jobs/job.gd" id="2_job"]
+[ext_resource type="Script" path="res://game/jobs/sale_job.gd" id="job_sale"]
+
+[sub_resource type="Resource" id="Offer_0"]
+script = ExtResource("job_sale")
+id = "harbour_taffy"
+title = "Harbour welcome trays"
+item = "taffy"
+amount = 4
+price_each = 26
+seconds = 65
+rep = 3
+selling_rep_gain = 1
+
+[resource]
+script = ExtResource("1_place")
+id = "harbour_hotel"
+public_greeting = "Welcome to the Harbour Grand. Luggage service is on the left."
+trade_greeting = "Our sister hotels mentioned your deliveries. We have a small order."
+selling_scope = "hotel_group"
+minimum_selling_rep = 2
+offers = Array[ExtResource("2_job")]([SubResource("Offer_0")])

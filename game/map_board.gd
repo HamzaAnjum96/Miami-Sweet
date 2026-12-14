@@ -41,7 +41,6 @@ var area_name := ""
 var _states: Dictionary = {}
 var _callout: CenterContainer
 var _callout_title: Label
-var _callout_sub: Label
 var _callout_fade: Tween
 
 
@@ -94,7 +93,7 @@ func show_state(states: Dictionary, progress: Dictionary, selected: String, leve
 	_states = states
 	if view.level != level:
 		view.level = level
-	labels.level = level
+	labels.has_car = view.has_car
 	labels.related = related
 	view.focus_place = selected
 	for id: String in markers:
@@ -254,9 +253,6 @@ func _build_callout() -> void:
 	_callout_title = StreetStyle.label("", 8, StreetStyle.PAPER, StreetStyle.SMALL)
 	_callout_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text.add_child(_callout_title)
-	_callout_sub = StreetStyle.label("", 8, StreetStyle.CORAL, StreetStyle.SMALL)
-	_callout_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	text.add_child(_callout_sub)
 
 
 ## Names the neighbourhood or water under the middle of the visible map,
@@ -266,23 +262,16 @@ func _update_area() -> void:
 		return
 	var point := camera.screen_to_map(Vector2(size.x * 0.5, (size.y - inset_bottom) * 0.5))
 	var found := ""
-	var sub := ""
 	for area: Array in view.areas:
 		if Geometry2D.is_point_in_polygon(point, area[1]):
 			var d := city.districts[area[0]]
 			found = d.title
-			sub = "" if d.unlock_level <= labels.level else "Locked  ·  reach level %d" % d.unlock_level
 			break
 	if found.is_empty():
 		found = "Atlantic Ocean" if Geometry2D.is_point_in_polygon(point, city.ocean) else _water_at(point)
-	if found == area_name and sub == _callout_sub.text:
+	if found == area_name:
 		return
-	var changed := found != area_name
 	area_name = found
-	_callout_sub.text = sub
-	_callout_sub.visible = not sub.is_empty()
-	if not changed:
-		return
 	_callout_title.text = found.to_upper()
 	if _callout_fade and _callout_fade.is_valid():
 		_callout_fade.kill()

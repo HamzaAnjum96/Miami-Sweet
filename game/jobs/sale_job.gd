@@ -11,7 +11,10 @@ extends Job
 @export var order_price := 0
 ## A business or network can award selling reputation when a sale settles.
 @export var selling_scope := ""
-@export var selling_rep_gain := 0
+@export var selling_rep_gain := 1
+@export var customer := ""
+## This demand can introduce a legal ingredient source.
+@export var reveals_ingredient := ""
 
 
 func apply_option(option: JobOption) -> void:
@@ -39,7 +42,11 @@ func reward(_state: GameState) -> Dictionary:
 
 func quote(state: GameState) -> Dictionary:
 	var deal := super(state)
-	if not selling_scope.is_empty() and selling_rep_gain > 0:
-		deal["selling_scope"] = selling_scope
+	var scope := selling_scope if not selling_scope.is_empty() else place
+	if not scope.is_empty() and selling_rep_gain > 0:
+		deal["selling_scope"] = scope
 		deal["selling_rep_gain"] = selling_rep_gain
+	var buyer := customer if not customer.is_empty() else place
+	if not buyer.is_empty():
+		deal["customer"] = buyer
 	return deal

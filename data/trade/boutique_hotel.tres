@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="TradeLocation" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/trade_location.gd" id="1_place"]
+[ext_resource type="Script" path="res://game/jobs/job.gd" id="2_job"]
+[ext_resource type="Script" path="res://game/jobs/sale_job.gd" id="job_sale"]
+
+[sub_resource type="Resource" id="Offer_0"]
+script = ExtResource("job_sale")
+id = "terrace_sample"
+title = "Terrace sample order"
+item = "taffy"
+amount = 1
+price_each = 25
+seconds = 26
+rep = 3
+selling_rep_gain = 1
+
+[resource]
+script = ExtResource("1_place")
+id = "boutique_hotel"
+public_greeting = "Welcome. The terrace is open until sunset."
+trade_greeting = "A guest wants a taste of the local taffy."
+offers = Array[ExtResource("2_job")]([SubResource("Offer_0")])

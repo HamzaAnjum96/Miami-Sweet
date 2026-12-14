@@ -2,7 +2,7 @@ class_name ActionContract
 extends RefCounted
 ## The persisted action discriminator. Append new kinds to keep saved values stable.
 
-enum Kind { WORK, PICKUP, SALE, PRODUCTION, ACQUISITION }
+enum Kind { WORK, PICKUP, SALE, PRODUCTION, ACQUISITION, ROUTE_UPGRADE }
 
 const RETIRED_JOBS := ["violet_stash", "violet_lookout", "violet_van"]
 

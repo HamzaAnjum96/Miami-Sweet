@@ -6,7 +6,14 @@ extends Button
 
 ## Where the marker's centre sits inside the button.
 const ANCHOR := Vector2(28, 22)
-const SPOKEN := ["ready to collect", "job available", "job running", "busy", "locked"]
+const SPOKEN := {
+	JobBoard.Status.READY: "ready to collect",
+	JobBoard.Status.RUNNING: "job running",
+	JobBoard.Status.AVAILABLE: "job available",
+	JobBoard.Status.BLOCKED: "job unavailable",
+	JobBoard.Status.LOCKED: "locked",
+	JobBoard.Status.IDLE: "no current offers",
+}
 
 var place: PlaceDef
 var status := -1
