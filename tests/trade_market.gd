@@ -250,6 +250,7 @@ func _phone(folder: String) -> void:
 	await _phone_upgrade(ui)
 	await _supplier_link(ui)
 	await _static_offer_after_save(ui)
+	_pin_status(ui.apps["maps"].board.markers["palm_arcade"])
 	ui.queue_free()
 	await process_frame
 
@@ -345,3 +346,13 @@ func _static_offer_after_save(ui) -> void:
 		await process_frame
 	check(ui.state.contracts.any(func(deal: Dictionary) -> bool: return deal.job == "arcade_sale")
 		and maps.notice.is_empty(), "the first tap starts a regular sale after an unrelated save")
+
+
+func _pin_status(pin: PinButton) -> void:
+	pin.show_state(JobBoard.Status.IDLE, 0.0, false)
+	check(pin.visible and pin.accessibility_name.ends_with("no current offers"),
+		"a business with a claimed offer still has a readable and visitable pin")
+	pin.show_state(JobBoard.Status.AVAILABLE, 0.0, false)
+	check(pin.accessibility_name.ends_with("job available"), "an available pin announces its offer")
+	pin.show_state(JobBoard.Status.RUNNING, 0.0, false)
+	check(pin.accessibility_name.ends_with("job running"), "a running pin announces the active job")
