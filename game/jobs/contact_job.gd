@@ -10,6 +10,10 @@ func kind() -> String:
 	return "MEETING"
 
 
+func action_type() -> ActionContract.Kind:
+	return ActionContract.Kind.WORK
+
+
 func reward(_state: GameState) -> Dictionary:
 	return {"cash": pay} if pay > 0 else {}
 

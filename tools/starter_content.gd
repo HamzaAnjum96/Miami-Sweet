@@ -73,7 +73,6 @@ func _initialize() -> void:
 	_save_job(j)
 	j = _job(SaleJob.new(), "arcade_sale", "Corner sale", "palm_arcade", 1, 15, 3)
 	j.price_each = 20
-	j.turf = "violet"
 	_save_job(j)
 	j = _job(PickupJob.new(), "window_stock", "Night Window two-pack", "night_window", 1, 15, 2)
 	j.price = 22
@@ -85,32 +84,23 @@ func _initialize() -> void:
 	j.placement_notes = "A small resale counter close to the public pier entrance."
 	_save_job(j)
 
-	# Level 2-3: bigger buys and sales, and the first street jobs.
+	# Optional recommendations for bigger buys and additional buyers.
 	j = _job(PickupJob.new(), "pier_ten", "Ten-pack", "tide_pier", 2, 60, 8)
 	j.price = 90
 	j.amount = 10
 	j.contact = "lio"
 	j.pitch = "Ten-pack at {place}: {pay} for {get}. Fewer trips."
 	_save_job(j)
-	j = _job(StealJob.new(), "violet_stash", "Lift the Violet stash", "violet_yard", 2, 45, 8)
-	j.amount = 3
-	j.base_odds = 0.75
+	j = _job(SaleJob.new(), "violet_counter", "Supply the yard counter", "violet_yard", 2, 30, 3)
+	j.price_each = 22
 	j.contact = "nico"
-	j.pitch = "The Violet crew left a stash at {place}. Lift it. Odds are {odds} it goes clean."
+	j.pitch = "I can take {pay} at the counter for {get}."
 	_save_job(j)
 	j = _job(SaleJob.new(), "halo_bundle", "Office bundle", "halo_lobby", 3, 90, 10)
 	j.amount = 5
 	j.price_each = 22
 	j.contact = "lio"
 	j.pitch = "Office crowd at {place} wants {need}. Pays {get}."
-	_save_job(j)
-	j = _job(AttackJob.new(), "violet_lookout", "Rattle the Violet lookout", "violet_yard", 3, 60, 12)
-	j.target = "violet"
-	j.pay = 60
-	j.base_odds = 0.65
-	j.bust_fine = 25
-	j.contact = "nico"
-	j.pitch = "Rattle the Violet lookout at {place}. Their corner goes quiet and the arcade pays more."
 	_save_job(j)
 
 	# Level 4: bricks and the first den.
@@ -149,16 +139,7 @@ func _initialize() -> void:
 	j.contact = "marco"
 	j.pitch = "A buyer at {place} takes a whole brick for {get}."
 	_save_job(j)
-	j = _job(StealJob.new(), "violet_van", "Hit the Violet van", "violet_yard", 6, 360, 40)
-	j.item = "brick"
-	j.amount = 1
-	j.base_odds = 0.55
-	j.bust_fine = 100
-	j.vehicle = "car"
-	j.contact = "nico"
-	j.pitch = "The Violet van parks at {place} overnight. There's a brick in the back."
-	_save_job(j)
-	_save_job(_pitched(_buy("buy_safe_house", "Buy the Safe House", "safe_house", 7, 3000, 120, safe_house, true), "dina", "Safe house in Allapattah. Two rooms and more stash space. {pay}."))
+	_save_job(_pitched(_buy("buy_safe_house", "Buy the Safe House", "safe_house", 7, 3000, 120, safe_house, true), "dina", "Safe house in Allapattah. A production site with more inventory space. {pay}."))
 	_save_job(_split("split_safe", "safe_house", 7, 300))
 	j = _job(SaleJob.new(), "hotel_supply", "Hotel Mirage supply", "hotel_mirage", 7, 720, 45)
 	j.amount = 15
@@ -186,7 +167,7 @@ func _initialize() -> void:
 	j.contact = "lio"
 	j.pitch = "Party at {place} on Star Island. They want {need}. Pays {get}."
 	_save_job(j)
-	_save_job(_pitched(_buy("buy_warehouse", "Buy the Dodge Island warehouse", "warehouse", 10, 15000, 300, warehouse, true), "dina", "The big one: a warehouse on Dodge Island. Four rooms. {pay}."))
+	_save_job(_pitched(_buy("buy_warehouse", "Buy the Dodge Island warehouse", "warehouse", 10, 15000, 300, warehouse, true), "dina", "The big one: a warehouse on Dodge Island. A production site with bulk storage. {pay}."))
 	_save_job(_split("split_warehouse", "warehouse", 10, 240))
 
 	_contacts()

@@ -133,8 +133,8 @@ func refresh(now: int) -> void:
 			var name_label := StreetStyle.wrap(StreetStyle.label(str(asset.get("title", asset.def)),
 				16, StreetStyle.PAPER, StreetStyle.PIXEL), width - 24.0)
 			tool_row.add_child(name_label)
-			var what: String = ["%d den room%s", "%d garage bay%s", "Vehicle"][int(asset.kind)]
-			if int(asset.kind) != AssetDef.Kind.VEHICLE:
+			var what: String = ["Production site", "%d garage bay%s", "Vehicle"][int(asset.kind)]
+			if int(asset.kind) == AssetDef.Kind.GARAGE:
 				what = what % [int(asset.capacity), "" if int(asset.capacity) == 1 else "s"]
 			var def: AssetDef = inv.assets.get(asset.def)
 			if def and not def.inventory_effect().is_empty():

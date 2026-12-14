@@ -11,4 +11,3 @@ place = "warehouse"
 min_level = 10
 seconds = 240
 rep = 10
-slot = 1

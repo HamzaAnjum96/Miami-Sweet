@@ -11,7 +11,7 @@ enum Kind { DEN, GARAGE, VEHICLE }
 ## night), so Real Estate shows the property in the light the map has now.
 @export var listing_times: Array[Texture2D] = []
 @export var kind: Kind = Kind.DEN
-## Dens: jobs at once. Garages: vehicles stored. Vehicles: unused.
+## Garage bays. Dens reserve one production site each.
 @export var capacity := 1
 ## Vehicles only: the type jobs ask for ("car", "van").
 @export var vehicle_type := ""
@@ -19,6 +19,11 @@ enum Kind { DEN, GARAGE, VEHICLE }
 @export var inventory_rows := 0
 ## Dens: item id -> how many more share a block while you own it.
 @export var stack_bonus: Dictionary = {}
+
+
+func owned_at(place: String) -> Dictionary:
+	return {"def": id, "title": title, "kind": kind, "place": place,
+		"capacity": capacity, "vehicle_type": vehicle_type}
 
 
 ## "+1 row of blocks, +1 baggie per block", or "".

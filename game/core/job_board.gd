@@ -1,8 +1,8 @@
 class_name JobBoard
 extends RefCounted
-## What each place offers right now, including the next level's teasers.
+## What each place offers right now, including requirements it can reveal.
 
-enum Status { READY, AVAILABLE, RUNNING, BLOCKED, LOCKED }
+enum Status { READY, RUNNING, AVAILABLE, BLOCKED, LOCKED }
 
 
 static func at(place: String, state: GameState, catalog: Dictionary, now: int) -> Array[Dictionary]:

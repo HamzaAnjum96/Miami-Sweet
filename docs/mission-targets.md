@@ -5,7 +5,7 @@ Targets give players a goal while they trade. Every target at the player's level
 ## Trading and progression
 
 - A new player can take paid work from Lio and buy baggies before making a sale. The free sample and the one-time arcade offer are available separately. The arcade accepts a baggie from any source.
-- Each trade uses its advertised stock, cash, time and equipment. Targets use no job slots and reserve no stock. Normal trades and one-time offers are available according to level, equipment and the usual job capacity.
+- Each trade uses its advertised stock, cash, time and equipment. Targets reserve no location or stock. Normal trades and one-time offers check their requirements and reserve their own locations.
 - A stock target reads the amount currently in Stash. Sales count when payment is collected. Production counts when its output is collected from a den. One trade can advance every matching target at the current level. Partial deliveries from different buyers add up.
 - Stash has a Targets view with progress for each sweet, a completion marker and the cash bonus. Completion and its bonus are saved with the action that earned them.
 

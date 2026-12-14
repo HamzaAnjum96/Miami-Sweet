@@ -7,12 +7,12 @@ extends Job
 @export var price := 600
 
 
-func _init() -> void:
-	slot = Slot.BACKGROUND
-
-
 func kind() -> String:
 	return "BUY"
+
+
+func action_type() -> ActionContract.Kind:
+	return ActionContract.Kind.ACQUISITION
 
 
 func cost(_state: GameState) -> Dictionary:
@@ -29,11 +29,13 @@ func lock(state: GameState) -> Dictionary:
 	return super(state)
 
 
-func blocked_reason(state: GameState) -> String:
+func blocked_reason(state: GameState, terms: Dictionary = {}) -> String:
 	if asset.kind == AssetDef.Kind.VEHICLE and state.free_bays() <= 0:
 		return "Needs a free garage bay"
-	return super(state)
+	return super(state, terms)
 
 
-func after_settle(state: GameState, _contract: Dictionary, _outcome: Dictionary) -> void:
-	state.add_asset(asset, place)
+func quote(state: GameState) -> Dictionary:
+	var deal := super(state)
+	deal["purchase"] = asset.owned_at(place)
+	return deal

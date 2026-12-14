@@ -25,14 +25,13 @@ func _init(p_state: GameState, p_catalog: Dictionary, p_events: GameEvents, p_st
 	events = p_events
 	store = p_store
 	targets = p_targets
-	# Reattach authored offers when a provisional pin is relocated.
-	# The frozen quote, timer and assigned vehicle still come from the save.
+	# Reattach relocated pins without moving the reserved activity site.
+	# Older purchases get their ownership record from the retained catalog.
 	for deal in state.contracts:
 		var job: Job = catalog.get(deal.job)
+		if job is AcquireJob and not deal.has("purchase"):
+			deal["purchase"] = (job as AcquireJob).asset.owned_at(ActionContract.site(deal))
 		if job and not job.placement_notes.is_empty():
-			if int(deal.slot) == Job.Slot.DEN:
-				var site := job.work_site(state)
-				deal["work_site"] = site if not site.is_empty() else str(deal.get("work_site", deal.place))
 			deal.place = job.place
 
 
@@ -53,26 +52,19 @@ func start(job_id: String, now: int, option := "", offer: Dictionary = {}) -> St
 	var deal := job.quote(state)
 	if not offer.is_empty() and not Job.same_terms(offer, deal):
 		return OFFER_CHANGED
-	var why := job.blocked_reason(state)
+	var why := job.blocked_reason(state, deal)
 	if not why.is_empty():
 		return why
 	var before := state.to_dict()
-	deal["uid"] = state.take_uid()
-	deal["started"] = now
-	deal["due"] = now + int(deal.seconds)
-	if job is SaleJob:
-		deal["sale"] = true
-	if job.slot == Job.Slot.DEN:
-		deal["work_site"] = job.work_site(state)
-	deal["vehicle"] = state.free_vehicle(job.vehicle) if not job.vehicle.is_empty() else ""
-	deal["seed"] = dice.randi()
-	state.pay(deal.cost)
-	state.contracts.append(deal)
+	var vehicle := state.free_vehicle(job.vehicle) if not job.vehicle.is_empty() else ""
+	var contract := ActionContract.start(deal, state.take_uid(), now, vehicle, dice.randi())
+	state.pay(contract.cost)
+	state.contracts.append(contract)
 	var texts := messenger.deliver(state, catalog, now)
 	if not _commit(before):
 		return "Couldn't save. Nothing was spent."
 	_announce(before)
-	events.job_started.emit(deal)
+	events.job_started.emit(contract)
 	_tell(texts)
 	return ""
 
@@ -86,16 +78,23 @@ func settle(uid: String, now: int) -> Dictionary:
 	if now < int(deal.due):
 		return {}
 	var job := Job.of(catalog, deal)
+	var action := int(deal.action)
+	var purchase: Dictionary = deal.get("purchase", {})
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(deal.seed)
-	# A job removed from the data since it started still pays what it promised.
+	# Removed jobs can still pay the frozen terms. Old property purchases
+	# without an ownership record return their cost instead.
 	var outcome := job.resolve(deal, rng) if job else {"result": "clean", "gain": deal.reward, "rep": int(deal.rep)}
+	if action == ActionContract.Kind.ACQUISITION and purchase.is_empty():
+		outcome = {"result": "refunded", "gain": deal.cost, "rep": 0}
 	state.clock = now
 	var before := state.to_dict()
 	state.contracts.remove_at(index)
 	state.receive(outcome.gain)
 	state.lose(outcome.get("loss", {}))
 	state.rep += int(outcome.rep)
+	if action == ActionContract.Kind.ACQUISITION and outcome.result == "clean":
+		state.receive_asset(purchase)
 	if job:
 		if job.once:
 			state.flags["done:" + job.id] = true
@@ -109,9 +108,12 @@ func settle(uid: String, now: int) -> Dictionary:
 	var sold: Dictionary = {}
 	var produced: Dictionary = {}
 	if outcome.result == "clean":
-		if deal.get("sale", job is SaleJob):
+		if action == ActionContract.Kind.SALE:
 			sold = deal.cost.get("items", {})
-		elif int(deal.slot) == Job.Slot.DEN:
+			var scope := str(deal.get("selling_scope", ""))
+			if not scope.is_empty() and not sold.is_empty():
+				state.selling_reputation[scope] = state.selling_rep(scope) + int(deal.get("selling_rep_gain", 0))
+		elif action == ActionContract.Kind.PRODUCTION:
 			produced = outcome.gain.get("items", {})
 	_advance_targets(sold, produced)
 	var texts := messenger.deliver(state, catalog, now)
