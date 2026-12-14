@@ -58,6 +58,8 @@ jobs:
           chmod +x "$RUNNER_TEMP/bin/godot"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Check the baked map against the city data
+        env:
+          NODE_OPTIONS: --max-old-space-size=8000
         run: |
           godot --headless --editor --import
           godot --headless --script res://tools/export_city.gd

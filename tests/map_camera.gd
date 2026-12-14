@@ -194,6 +194,19 @@ func check_map() -> void:
 	check(board.view.clock == clock, "reduced motion stills the flicker, clouds and water")
 	var places: Dictionary = IsoCityView.manifest().places
 	check(places.size() == board.city.places.size(), "every place has a building in the baked city")
+	# data/city/LOCATIONS.md is the list other work agrees IDs against: it names exactly the city's places.
+	var listed := {}
+	for line in FileAccess.get_file_as_string("res://data/city/LOCATIONS.md").split("\n"):
+		if line.begins_with("| `"):
+			listed[line.get_slice("`", 1)] = true
+	var in_city := {}
+	for p in board.city.places:
+		in_city[p.id] = true
+	var networks := ["stack_shack", "scouts", "hotel_group"]
+	for id: String in listed:
+		check(in_city.has(id) or networks.has(id), "LOCATIONS.md lists %s, which the city has" % id)
+	for id: String in in_city:
+		check(listed.has(id), "LOCATIONS.md lists %s" % id)
 	for zoom in ZOOMS:
 		board.camera.zoom_level = zoom
 		check(board.view.lod == (0 if zoom > IsoCityView.NEAR_FROM else 1), "the right pictures are drawn at %s" % zoom)
