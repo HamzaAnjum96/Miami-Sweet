@@ -911,12 +911,16 @@ func _lead(row: Dictionary, place: PlaceDef, deal: Dictionary, now: int, width: 
 	caption.add_child(StreetStyle.wrap(StreetStyle.label(where, 8, StreetStyle.MUTED, StreetStyle.PIXEL), width))
 	sheet_content.add_child(caption)
 	var den_site := ActionContract.site(deal) if not deal.is_empty() else job.work_site(state)
-	if state.owns_den_at(den_site):
+	var den := state.den_at(den_site)
+	if not den.is_empty():
 		var busy := state.active_at(den_site)
-		var slots := StreetStyle.label("Production site  ·  " + ("%d active" % busy if busy > 0 else "Free"), 8,
+		var equipment: String = ProductionCatalog.STATIONS.get(den.get("station", ""), "Production site")
+		if int(den.get("batches", 1)) > 1:
+			equipment += "  ·  %d× batches" % int(den.batches)
+		var slots := StreetStyle.label(equipment + "  ·  " + ("%d active" % busy if busy > 0 else "Free"), 8,
 			StreetStyle.MUTED, StreetStyle.PIXEL)
 		slots.name = "DenSlots"
-		sheet_content.add_child(slots)
+		sheet_content.add_child(StreetStyle.wrap(slots, width))
 	if status == JobBoard.Status.LOCKED:
 		sheet_content.add_child(StreetStyle.wrap(StreetStyle.label(str(row.reason), 13, StreetStyle.MUTED), width))
 		if not job.blurb.is_empty():
@@ -1368,6 +1372,9 @@ func _stock_source(for_job: Job, item: String) -> Job:
 		var pickup := market.offer_at(place, state, now) as PickupJob
 		if pickup:
 			suppliers.append(pickup)
+	for asset in state.assets:
+		if int(asset.kind) == AssetDef.Kind.DEN:
+			suppliers.append_array(phone.runner.production.offers_at(asset.place, state))
 	var fallback: Job
 	for supplier in suppliers:
 		if supplier.id == for_job.id or supplier.once or not board.city.place(supplier.place):
@@ -1419,12 +1426,15 @@ func _start(id: String, offer: Dictionary) -> void:
 
 ## Follows a link from the sheet. Back from a place it opens in Maps returns here.
 func _follow(link: String) -> void:
-	var here := {"place": selected, "job": focus_job, "uid": _focus_uid}
+	if not link.begins_with("maps:") or selected.is_empty():
+		phone.follow(link)
+		return
+	var trail: Array[Dictionary] = _trail.duplicate()
+	trail.append({"place": selected, "job": focus_job, "uid": _focus_uid})
+	if trail.size() > 8:
+		trail.pop_front()
 	phone.follow(link)
-	if link.begins_with("maps:") and not here.place.is_empty():
-		_trail.append(here)
-		if _trail.size() > 8:
-			_trail.pop_front()
+	_trail = trail
 
 
 func _collect(uid: String) -> void:

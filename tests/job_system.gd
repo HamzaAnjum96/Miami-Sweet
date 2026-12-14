@@ -219,6 +219,7 @@ func _initialize() -> void:
 
 	_location_and_recovery(catalog, events)
 	_scoped_reputation(catalog, events)
+	_den_production(catalog, events)
 	print("%d checks, %d failed, %d saves" % [checks, failed, saves])
 	events.free()
 	quit(1 if failed else 0)
@@ -337,6 +338,111 @@ func _scoped_reputation(catalog: Dictionary, events: GameEvents) -> void:
 	var reopened := GameState.from_dict(JSON.parse_string(JSON.stringify(state.to_dict())))
 	check(second.lock(reopened).is_empty() and reopened.selling_rep("cafe") == 0,
 		"the network record survives restart and does not spill into independent businesses")
+
+
+func _den_production(catalog: Dictionary, events: GameEvents) -> void:
+	const FLAT := "stash_flat"
+	const SAFE := "safe_house"
+	const FIT_DRINKS := "setup~stash_flat~drinks~1"
+	const FIT_BENCH := "setup~safe_house~confectionery~1"
+	const SWITCH_BENCH := "setup~stash_flat~confectionery~1"
+	const UPGRADE := "setup~stash_flat~drinks~2"
+	const PACK := "recipe~stash_flat~pack_brick"
+	const SYRUP := "recipe~stash_flat~sugar_syrup"
+	const SHAKE := "recipe~stash_flat~milkshake"
+	const BRITTLE := "recipe~safe_house~peanut_brittle"
+	var folder := "user://den-production-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
+	var store := SaveStore.new(folder)
+	var state := GameState.new()
+	state.cash = 1200
+	state.stock["baggie"] = 20
+	var run := JobRunner.new(state, catalog, events, store.save)
+	var now := 30000
+	check(run.start(FIT_DRINKS, now) == JobRunner.OFFER_CHANGED, "equipment requires an owned den")
+	state.add_asset((catalog["buy_stash_flat"] as AcquireJob).asset, FLAT)
+	state.add_asset((catalog["buy_safe_house"] as AcquireJob).asset, SAFE)
+	check(run.production.offer_by_id(SHAKE, state) == null and not state.knows_ingredient("milk"),
+		"an unconfigured den offers neither milkshakes nor recipe discovery")
+	check(run.start(FIT_DRINKS, now).is_empty() and run.start(FIT_BENCH, now).is_empty()
+		and state.cash == 840 and state.contracts.size() == 2, "two independent dens can fit different equipment")
+	check(run.start(PACK, now) == Job.LOCATION_BUSY and not state.den_at(FLAT).has("station"),
+		"fitting equipment reserves the site and activates only on collection")
+	state = store.load_state()
+	run = JobRunner.new(state, catalog, events, store.save)
+	now += 45
+	var fitting := _uid(state, FIT_DRINKS)
+	var before := state.to_dict()
+	run.store = func(_next: GameState) -> bool: return false
+	check(run.settle(fitting, now).is_empty() and state.to_dict() == before,
+		"a failed equipment collection keeps the paid contract and previous configuration")
+	run.store = store.save
+	check(not run.settle(fitting, now).is_empty() and run.settle(fitting, now).is_empty()
+		and not run.settle(_uid(state, FIT_BENCH), now).is_empty(),
+		"saved installations collect once and release both dens")
+	check(state.den_at(FLAT).station == "drinks" and state.den_at(SAFE).station == "confectionery"
+		and state.knows_ingredient("milk") and state.knows_ingredient("peanut"),
+		"each den activates one station and reveals its legal ingredient")
+
+	check(run.start(PACK, now).is_empty() and state.count("baggie") == 0, "packing reserves twenty baggies")
+	now += 20
+	check(not run.settle(_uid(state, PACK), now).is_empty() and state.count("brick") == 1,
+		"one brick is collected from the packed sugar")
+	check(run.start("split_flat", now).is_empty(), "the regular unpacking job remains available")
+	now += 20
+	check(not run.settle(_uid(state, "split_flat"), now).is_empty() and state.count("baggie") == 20
+		and state.count("brick") == 0 and state.rep == 0, "packing and unpacking conserve stock and reputation")
+
+	var dairy := run.market.offer_at("dairy_farm", state, now)
+	var nuts := run.market.offer_at("nut_merchant", state, now)
+	check(dairy is PickupJob and nuts is PickupJob, "recipes reveal real legal pickup offers")
+	assert(dairy != null and nuts != null)
+	check(run.start(dairy.id, now).is_empty() and run.start(nuts.id, now).is_empty()
+		and run.start(SYRUP, now).is_empty() and run.start("recipe~safe_house~sugar_syrup", now).is_empty(),
+		"ingredients can be sourced while both dens prepare syrup")
+	now += 30
+	for job_id: String in [dairy.id, nuts.id, SYRUP, "recipe~safe_house~sugar_syrup"]:
+		check(not run.settle(_uid(state, job_id), now).is_empty(), "collect the accepted supply or syrup batch")
+	var small := run.production.offer_by_id(SHAKE, state)
+	assert(small != null)
+	var old_quote := small.quote(state)
+	check(run.start(UPGRADE, now).is_empty(), "only a fitted den offers a batch upgrade")
+	now += 45
+	check(not run.settle(_uid(state, UPGRADE), now).is_empty()
+		and run.start(SHAKE, now, "", old_quote) == JobRunner.OFFER_CHANGED,
+		"equipment upgrades invalidate prior recipe quotes")
+	var larger := run.production.offer_by_id(SHAKE, state)
+	assert(larger != null)
+	check(larger.cost(state).items == {"milk": 2, "sugar_syrup": 2}
+		and larger.reward(state).items == {"milkshake": 2},
+		"the upgraded batch doubles both ingredients and finished products")
+	check(run.start(SHAKE, now).is_empty() and run.start(BRITTLE, now).is_empty()
+		and run.start(SWITCH_BENCH, now) == Job.LOCATION_BUSY,
+		"two multi-ingredient recipes run together while a busy den cannot switch")
+	state = store.load_state()
+	run = JobRunner.new(state, catalog, events, store.save)
+	now += 45
+	check(not run.settle(_uid(state, SHAKE), now).is_empty() and not run.settle(_uid(state, BRITTLE), now).is_empty()
+		and state.count("milkshake") == 2 and state.count("peanut_brittle") == 1
+		and state.count("milk") == 1 and state.count("sugar_syrup") == 1 and state.count("peanut") == 2,
+		"restart preserves paid inputs and frozen results for both recipes")
+	var shakes := run.market.offer_at("stack_calle_ocho", state, now)
+	var brittle := run.market.offer_at("catering_wholesale", state, now)
+	assert(shakes != null and brittle != null)
+	check(run.start(shakes.id, now).is_empty() and run.start(brittle.id, now).is_empty(),
+		"both specialties have real buyers on the map")
+	check(run.start(SWITCH_BENCH, now).is_empty(), "an idle den can pay to change station")
+	now += 45
+	check(not run.settle(_uid(state, shakes.id), now).is_empty() and not run.settle(_uid(state, brittle.id), now).is_empty()
+		and not run.settle(_uid(state, SWITCH_BENCH), now).is_empty(), "buyers and the paid switch collect")
+	state = store.load_state()
+	check(state.den_at(FLAT).station == "confectionery" and int(state.den_at(FLAT).batches) == 1
+		and run.production.offer_by_id(SHAKE, state) == null
+		and state.count("milkshake") == 1 and state.count("peanut_brittle") == 0,
+		"the replacement removes the old recipes and equipment tier in the saved state")
+	for file: String in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(file))
+	DirAccess.remove_absolute(folder)
 
 
 func _store(_state: GameState) -> bool:

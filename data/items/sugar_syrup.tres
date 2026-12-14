@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://game/inventory/item_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "sugar_syrup"
+title = "syrup bottle"
+plural = "syrup bottles"
+icon = "inventory"
+stack = 6

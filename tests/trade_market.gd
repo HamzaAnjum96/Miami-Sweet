@@ -250,6 +250,7 @@ func _phone(folder: String) -> void:
 	await _phone_upgrade(ui)
 	await _supplier_link(ui)
 	await _static_offer_after_save(ui)
+	await _nested_supplier_links(ui)
 	_pin_status(ui.apps["maps"].board.markers["palm_arcade"])
 	ui.queue_free()
 	await process_frame
@@ -346,6 +347,31 @@ func _static_offer_after_save(ui) -> void:
 		await process_frame
 	check(ui.state.contracts.any(func(deal: Dictionary) -> bool: return deal.job == "arcade_sale")
 		and maps.notice.is_empty(), "the first tap starts a regular sale after an unrelated save")
+
+
+func _nested_supplier_links(ui) -> void:
+	ui.runner.market = TradeMarket.shared()
+	ui.state.add_asset((ui.catalog["buy_stash_flat"] as AcquireJob).asset, "stash_flat")
+	ui.state.den_at("stash_flat")["station"] = "drinks"
+	ui.state.flags["ingredient:milk"] = true
+	ui.follow("maps:stack_calle_ocho")
+	await process_frame
+	var maps = ui.apps["maps"]
+	check(maps.route_button != null and maps.route_button.text.begins_with("Get milkshakes"),
+		"an order with missing products can open the equipped den")
+	if not maps.route_button:
+		return
+	maps.route_button.pressed.emit()
+	await process_frame
+	check(maps.focus_job == "recipe~stash_flat~milkshake" and maps.route_button != null
+		and maps.route_button.text.begins_with("Get milk cartons"), "the recipe can link onward to its own ingredient")
+	if not maps.route_button:
+		return
+	maps.route_button.pressed.emit()
+	await process_frame
+	check(maps.selected == "dairy_farm", "the ingredient shortcut opens the dairy")
+	check(ui.back() and maps.focus_job == "recipe~stash_flat~milkshake", "Back returns to the recipe")
+	check(ui.back() and maps.selected == "stack_calle_ocho", "a second Back returns to the original buyer")
 
 
 func _pin_status(pin: PinButton) -> void:

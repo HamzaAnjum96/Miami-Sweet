@@ -9,5 +9,5 @@ id = "split_flat"
 title = "Split a brick"
 place = "stash_flat"
 min_level = 4
-seconds = 360
-rep = 10
+seconds = 20
+rep = 0

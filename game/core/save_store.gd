@@ -143,6 +143,8 @@ static func _valid_state(r: Dictionary) -> bool:
 		if not asset is Dictionary or not asset.get("uid") is String or not _number(asset.get("kind")) \
 				or not _number(asset.get("capacity")) or not asset.get("place") is String:
 			return false
+		if not asset.get("station", "") is String or not _number(asset.get("batches", 1)):
+			return false
 	for deal: Variant in r.contracts:
 		if not deal is Dictionary or not deal.get("uid") is String or not deal.get("job") is String \
 				or not deal.get("place") is String or not deal.get("reward") is Dictionary \

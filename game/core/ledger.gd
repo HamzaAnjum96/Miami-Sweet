@@ -73,6 +73,10 @@ static func describe(bundle: Dictionary, prefix := "+", separator := "  /  ") ->
 		parts.append(str(bundle.asset))
 	if bundle.has("route_capacity"):
 		parts.append("%d× stock" % int(bundle.route_capacity))
+	if bundle.has("den_configuration"):
+		var configuration: Dictionary = bundle.den_configuration
+		var batches := int(configuration.batches)
+		parts.append("%d× batches" % batches if batches > 1 else str(configuration.title))
 	return separator.join(parts)
 
 

@@ -9,5 +9,5 @@ id = "split_safe"
 title = "Split a brick"
 place = "safe_house"
 min_level = 7
-seconds = 300
-rep = 10
+seconds = 20
+rep = 0

@@ -15,6 +15,7 @@ var store: Callable
 var dice := RandomNumberGenerator.new()
 var messenger := Messenger.shared()
 var market: TradeMarket
+var production := ProductionCatalog.shared()
 
 const OFFER_CHANGED := "Offer changed. Check the new terms and tap again."
 
@@ -45,6 +46,10 @@ func start(job_id: String, now: int, option := "", offer: Dictionary = {}) -> St
 	var listed: Job = catalog.get(job_id)
 	if job_id.begins_with(TradeMarket.PREFIX) or job_id.begins_with(TradeMarket.UPGRADE_PREFIX):
 		listed = market.offer_by_id(job_id, state, now)
+		if listed == null:
+			return OFFER_CHANGED
+	elif job_id.begins_with(ProductionCatalog.RECIPE_PREFIX) or job_id.begins_with(ProductionCatalog.SETUP_PREFIX):
+		listed = production.offer_by_id(job_id, state)
 		if listed == null:
 			return OFFER_CHANGED
 	if listed == null:
@@ -91,6 +96,7 @@ func settle(uid: String, now: int) -> Dictionary:
 		return {}
 	var job := Job.of(catalog, deal)
 	var action := int(deal.action)
+	var site := ActionContract.site(deal)
 	var purchase: Dictionary = deal.get("purchase", {})
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(deal.seed)
@@ -98,6 +104,8 @@ func settle(uid: String, now: int) -> Dictionary:
 	# without an ownership record return their cost instead.
 	var outcome := job.resolve(deal, rng) if job else {"result": "clean", "gain": deal.reward, "rep": int(deal.rep)}
 	if action == ActionContract.Kind.ACQUISITION and purchase.is_empty():
+		outcome = {"result": "refunded", "gain": deal.cost, "rep": 0}
+	if action == ActionContract.Kind.DEN_CONFIGURATION and not state.owns_den_at(site):
 		outcome = {"result": "refunded", "gain": deal.cost, "rep": 0}
 	state.clock = now
 	var before := state.to_dict()
@@ -131,10 +139,15 @@ func settle(uid: String, now: int) -> Dictionary:
 		elif action == ActionContract.Kind.PRODUCTION:
 			produced = outcome.gain.get("items", {})
 		elif action == ActionContract.Kind.ROUTE_UPGRADE:
-			var site := ActionContract.site(deal)
 			state.trade_capacity[site] = maxi(state.trade_capacity.get(site, 1), int(outcome.gain.route_capacity))
+		elif action == ActionContract.Kind.DEN_CONFIGURATION:
+			var den := state.den_at(site)
+			var configuration: Dictionary = outcome.gain.den_configuration
+			den["station"] = configuration.station
+			den["batches"] = int(configuration.batches)
 	_advance_targets(sold, produced)
 	market.reveal_ingredients(state, now)
+	production.reveal_ingredients(state)
 	var texts := messenger.deliver(state, catalog, now)
 	if not _commit(before):
 		return {}
@@ -171,6 +184,8 @@ func tick(now: int) -> Array[Dictionary]:
 	var before := state.to_dict()
 	var completed := _advance_targets({}, {})
 	var discovered := market.reveal_ingredients(state, now)
+	if production.reveal_ingredients(state):
+		discovered = true
 	var texts := messenger.deliver(state, catalog, now)
 	if (texts.is_empty() and not completed and not discovered) or not _commit(before):
 		return []

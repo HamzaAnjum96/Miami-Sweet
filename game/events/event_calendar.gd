@@ -11,7 +11,7 @@ const DAY := 86400
 ## Boosts from events that overlap add up, to at most these.
 const MAX_PRICE := 0.6
 const MAX_CUT := 0.5
-const NO_BOOST := ["BUY", "MEETING", "WORK"]
+const NO_BOOST := ["BUY", "MEETING", "WORK", "SETUP"]
 const DAYS := ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
 const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 

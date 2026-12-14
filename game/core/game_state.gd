@@ -95,7 +95,14 @@ func _apply(bundle: Dictionary, direction: int) -> void:
 
 
 func owns_den_at(place: String) -> bool:
-	return assets.any(func(asset: Dictionary) -> bool: return int(asset.kind) == AssetDef.Kind.DEN and asset.place == place)
+	return not den_at(place).is_empty()
+
+
+func den_at(place: String) -> Dictionary:
+	for asset in assets:
+		if int(asset.kind) == AssetDef.Kind.DEN and asset.place == place:
+			return asset
+	return {}
 
 
 ## Ready actions still hold their location until collection is saved.
