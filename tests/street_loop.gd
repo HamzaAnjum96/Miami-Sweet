@@ -239,6 +239,14 @@ func _run() -> void:
 	await frames()
 	check(maps.collapsed and ui.home.icons["maps"].badge == 1, "a due job updates the badge and stays folded")
 	check(maps.action_button != null and maps.action_button.text == "Collect", "the pickup is ready to collect")
+	var pickup_uid: String = ui.state.contracts[0].uid
+	ui.go_home()
+	maps.reset()
+	ui.home.icons["maps"].pressed.emit()
+	await frames()
+	check(maps.selected == "tide_pier" and maps.showing_contract(pickup_uid)
+		and maps.action_button != null and maps.action_button.text == "Collect",
+		"reopening Maps resumes the exact ready contract while the tutorial is active")
 	maps.action_button.pressed.emit()
 	await frames(1)
 	check(ui.state.count("baggie") == 3 and ui.state.contracts.is_empty() and maps.notice.begins_with("Collected"),

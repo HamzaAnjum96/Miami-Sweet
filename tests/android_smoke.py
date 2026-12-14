@@ -407,9 +407,9 @@ def main():
     remaining = int(deal["due"]) - int(adb("shell", "date", "+%s"))
     time.sleep(max(0, remaining)+1)
     launch()
-    # After restart, the map cue leads to the paid pickup's collection ticket.
+    # After restart, the paid pickup resumes at its collection ticket and stays highlighted.
     open_app(MAPS_TILE)
-    follow_tutorial()
+    wait_for(tutorial_cue, 45)
     wait_for(lambda: locate_control("ticket", MINT), 45)
     screenshot().save(SCREEN_DIR / "04-ready-to-collect.png")
     final = act_until("the pickup collection", lambda: state() if state().get("stock", {}).get("baggie") == 3 else None,

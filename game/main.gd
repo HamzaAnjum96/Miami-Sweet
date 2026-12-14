@@ -320,13 +320,13 @@ func _update_chrome() -> void:
 		wallpaper.animated = current == "home" and not settings.reduce_motion
 
 
-## What to do next, for the home widget and the map: {text, link, place}.
+## What to do next, for the home widget and the map. Includes the UID for a saved job.
 func next_step(t: int) -> Dictionary:
 	for deal in state.contracts:
 		if t >= int(deal.due):
 			var job := Job.of(catalog, deal)
 			return {"text": "Collect %s" % (job.title if job else "your job"), "link": contract_link(deal),
-				"place": str(deal.place)}
+				"place": str(deal.place), "uid": str(deal.uid)}
 	if state.perk_points() > 0 and tutorial_step() < 0:
 		return {"text": "Spend your perk point in Stash", "link": "stash", "place": ""}
 	# Lio's lead, or its countdown once the player has started that step.
@@ -337,7 +337,7 @@ func next_step(t: int) -> Dictionary:
 		var deal: Dictionary = running[0]
 		var job := Job.of(catalog, deal)
 		return {"text": "%s · ready in %s" % [job.title if job else "Job", Ledger.duration(maxi(0, int(deal.due) - t))],
-			"link": contract_link(deal), "place": str(deal.place)}
+			"link": contract_link(deal), "place": str(deal.place), "uid": str(deal.uid)}
 	if not lead.is_empty():
 		return {"text": lead.title, "link": lead.link, "place": lead.place, "lead": lead.id}
 	var best_sale := ""
