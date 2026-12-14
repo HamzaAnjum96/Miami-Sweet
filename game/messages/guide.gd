@@ -1,9 +1,8 @@
 class_name Guide
 extends RefCounted
 ## Lio's leads. The current lead is the first, in order, that has opened and
-## isn't finished. Lio texts it once, the home screen names it, and Maps
-## offers it as the next stop once the player finishes the step it pointed at.
-## The game never moves the map to it on its own.
+## isn't finished. Lio texts it once and the home screen names it. Maps marks
+## the current tutorial stop on the city, where the player can tap it.
 
 const LEADS := "res://data/leads"
 
