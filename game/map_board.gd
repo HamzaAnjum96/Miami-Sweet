@@ -10,7 +10,7 @@ signal place_pressed(id: String)
 const StreetStyle = preload("res://game/skin.gd")
 const CITY: CityData = preload("res://data/city/miami.tres")
 ## Downtown, where the first jobs are, in map units.
-const START := Vector2(360, 1080)
+const START := Vector2(1310, 1550)
 const PAPER := Color("#fff5e9")
 const MUTED := Color("#c6bbd1")
 const CORAL := Color("#ff9f89")
@@ -41,7 +41,6 @@ var area_name := ""
 var _states: Dictionary = {}
 var _callout: CenterContainer
 var _callout_title: Label
-var _callout_sub: Label
 var _callout_fade: Tween
 
 
@@ -94,7 +93,7 @@ func show_state(states: Dictionary, progress: Dictionary, selected: String, leve
 	_states = states
 	if view.level != level:
 		view.level = level
-	labels.level = level
+	labels.has_car = view.has_car
 	labels.related = related
 	view.focus_place = selected
 	for id: String in markers:
@@ -171,13 +170,24 @@ func _place_pins() -> void:
 	for pin in named:
 		var side := 0
 		var ready := pin.chosen and pin.status == JobBoard.Status.READY
+		var fallback := Rect2()
+		var fallback_side := 0
 		for direction in [-1, 1] if ready else [1, -1]:
 			var tag := PinLayer.tag_rect(pin.place.title, direction, ready, pin.chosen)
 			tag.position += pin.position + PinButton.ANCHOR
-			if visible_rect.encloses(tag) and not _overlaps(tag, obstacles, _mark(pin.position + PinButton.ANCHOR)):
+			if not visible_rect.encloses(tag):
+				continue
+			if not _overlaps(tag, obstacles, _mark(pin.position + PinButton.ANCHOR)):
 				side = direction
 				obstacles.append(tag)
 				break
+			if fallback_side == 0:
+				fallback = tag
+				fallback_side = direction
+		# The selected place always shows its name, over its neighbours' markers if it must.
+		if side == 0 and pin.chosen and fallback_side != 0:
+			side = fallback_side
+			obstacles.append(fallback)
 		pin.tag_side = side
 	labels.obstacles = obstacles
 	labels.queue_redraw()
@@ -243,9 +253,6 @@ func _build_callout() -> void:
 	_callout_title = StreetStyle.label("", 8, StreetStyle.PAPER, StreetStyle.SMALL)
 	_callout_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	text.add_child(_callout_title)
-	_callout_sub = StreetStyle.label("", 8, StreetStyle.CORAL, StreetStyle.SMALL)
-	_callout_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	text.add_child(_callout_sub)
 
 
 ## Names the neighbourhood or water under the middle of the visible map,
@@ -255,23 +262,16 @@ func _update_area() -> void:
 		return
 	var point := camera.screen_to_map(Vector2(size.x * 0.5, (size.y - inset_bottom) * 0.5))
 	var found := ""
-	var sub := ""
 	for area: Array in view.areas:
 		if Geometry2D.is_point_in_polygon(point, area[1]):
 			var d := city.districts[area[0]]
 			found = d.title
-			sub = "" if d.unlock_level <= labels.level else "Locked  ·  reach level %d" % d.unlock_level
 			break
 	if found.is_empty():
-		found = "Atlantic Ocean" if Geometry2D.is_point_in_polygon(point, city.ocean) else "Biscayne Bay"
-	if found == area_name and sub == _callout_sub.text:
+		found = "Atlantic Ocean" if Geometry2D.is_point_in_polygon(point, city.ocean) else _water_at(point)
+	if found == area_name:
 		return
-	var changed := found != area_name
 	area_name = found
-	_callout_sub.text = sub
-	_callout_sub.visible = not sub.is_empty()
-	if not changed:
-		return
 	_callout_title.text = found.to_upper()
 	if _callout_fade and _callout_fade.is_valid():
 		_callout_fade.kill()
@@ -285,3 +285,19 @@ func _update_area() -> void:
 	_callout_fade.tween_property(_callout, "modulate:a", 1.0, 0.25)
 	_callout_fade.tween_interval(1.5)
 	_callout_fade.tween_property(_callout, "modulate:a", 0.0, 0.6)
+
+
+## The water under a point off the land: the nearest bay, or a river, inlet or
+## channel when it's right there.
+func _water_at(point: Vector2) -> String:
+	var best := "Biscayne Bay"
+	var near := INF
+	for m in city.landmarks:
+		if m.kind != LandmarkDef.Kind.WATER:
+			continue
+		var d := point.distance_to(m.position)
+		var wide := m.title.ends_with("BAY") or m.title.ends_with("OCEAN")
+		if (wide or d < 50.0) and d < near:
+			near = d
+			best = m.title.capitalize()
+	return best

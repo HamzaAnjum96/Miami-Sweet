@@ -27,7 +27,8 @@ func _run() -> void:
 	catalog = Catalog.load_jobs()
 	targets = Catalog.load_targets()
 	var folder := "user://targets-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
-	var folders := ["trade", "legacy", "phone", "den", "pool_cart", "welcome_desk", "old_hotel", "hotel_phone", "hotel_animated"]
+	var folders := ["trade", "legacy", "pivot_save", "phone", "den", "pool_cart", "welcome_desk", "old_hotel",
+		"hotel_phone", "hotel_animated", "expired_offers"]
 	for name in folders:
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder.path_join(name)))
 	_catalogue()
@@ -35,12 +36,14 @@ func _run() -> void:
 	_concurrent_targets(folder.path_join("trade"))
 	_den_pin(folder.path_join("den"))
 	_legacy_save(folder.path_join("legacy"))
+	_pivot_save(folder.path_join("pivot_save"))
 	_pool_cart(folder.path_join("pool_cart"))
 	_welcome_desk(folder.path_join("welcome_desk"))
 	_old_hotel_saves(folder.path_join("old_hotel"))
 	await _phone(folder.path_join("phone"))
 	await _hotel_phone(folder.path_join("hotel_phone"))
 	await _hotel_phone_animated(folder.path_join("hotel_animated"))
+	await _expired_offer_phone(folder.path_join("expired_offers"))
 	for name in folders:
 		_clear(folder.path_join(name))
 	_clear(folder)
@@ -104,23 +107,22 @@ func _stock_before_selling() -> void:
 	var state := GameState.new()
 	var runner := _runner(state, func(_state: GameState) -> bool: return true)
 	check(state.cash == 0 and state.level() == 1, "start from a new wallet")
-	for run in 6:
+	for run in 3:
 		_finish(runner, "lio_catch_up")
+	check(state.cash == 90 and state.stock.is_empty(), "Lio's sale pays with nothing of the player's own")
 	_finish(runner, "window_stock")
 	_finish(runner, "pier_pickup")
 	check(state.count("baggie") == 5 and not state.flags.get("target:sample_run", false),
 		"stock from two suppliers adds together before any sale")
-	_finish(runner, "tut_pickup")
-	check(state.count("baggie") == 6 and state.cash == 33 and state.flags.get("target:sample_run", false),
-		"the free sample is independent and completes the six-baggie target for $25")
-	check(not state.flags.has("done:tut_meet") and not state.flags.has("done:tut_sale"),
+	_finish(runner, "window_stock")
+	check(state.count("baggie") == 7 and state.cash == 41 and state.flags.get("target:sample_run", false),
+		"a second Night Window pickup completes the six-baggie target for $25")
+	check(not state.flags.has("done:tut_meet") and not state.flags.has("did:arcade_sale"),
 		"stockpiling needs neither a briefing nor a sale")
 	_finish(runner, "pier_counter_sale")
 	_finish(runner, "arcade_sale")
-	check(state.count("baggie") == 4 and state.cash == 72 and state.flags.get("target:sample_run", false),
+	check(state.count("baggie") == 5 and state.cash == 80 and state.flags.get("target:sample_run", false),
 		"both buyers take pooled inventory and the completed stock target stays complete")
-	_finish(runner, "tut_sale")
-	check(state.count("baggie") == 3 and state.cash == 117, "the optional $45 offer accepts existing stock")
 
 
 func _concurrent_targets(folder: String) -> void:
@@ -217,11 +219,11 @@ func _den_pin(folder: String) -> void:
 		return
 	var batch: Dictionary = state.contracts[0]
 	check(batch.uid == pending.uid and int(batch.due) == int(pending.due)
-		and batch.place == moved.place and batch.work_site == "stash_flat", "the moved pin keeps the original room and timer")
-	check(runner.start("split_flat", clock) == "Every slot in this den is busy", "the moved offer still reserves its physical room")
+		and batch.place == moved.place and ActionContract.site(batch) == "stash_flat", "the moved pin keeps the original room and timer")
+	check(runner.start("split_flat", clock) == Job.LOCATION_BUSY, "the moved offer still reserves its physical room")
 	check(runner.settle(batch.uid, int(batch.due) - 1).is_empty(), "a relocated batch is due at the original time")
 	_collect(runner, batch)
-	check(state.used(Job.Slot.DEN, "stash_flat") == 0 and state.count("baggie") == 23, "the batch pays its frozen stock and releases its room")
+	check(state.active_at("stash_flat") == 0 and state.count("baggie") == 23, "the batch pays its frozen stock and releases its room")
 
 
 func _legacy_save(folder: String) -> void:
@@ -235,6 +237,10 @@ func _legacy_save(folder: String) -> void:
 	old.contracts.append(deal)
 	var record := old.to_dict()
 	record.version = 2
+	var contract: Dictionary = record.contracts[0]
+	contract.erase("action")
+	contract.erase("site")
+	contract["slot"] = 0
 	record.erase("target_progress")
 	var payload := JSON.stringify(record)
 	var file := FileAccess.open(folder.path_join("street-0.save"), FileAccess.WRITE)
@@ -249,6 +255,56 @@ func _legacy_save(folder: String) -> void:
 	check(loaded.cash == 60 and _count(loaded, "hotel_round", "baggie") == 1,
 		"an old paid sale collects at its frozen price and contributes once")
 	check(store.load_state().to_dict().version == GameState.VERSION, "a legacy save writes back in the current format")
+
+
+func _pivot_save(folder: String) -> void:
+	var old := GameState.new()
+	old.revision = 8
+	old.cash = 25
+	old.stock["baggie"] = 1
+	old.add_asset((catalog["buy_safe_house"] as AcquireJob).asset, "safe_house")
+	var first := old.take_uid()
+	var second := old.take_uid()
+	var retired := old.take_uid()
+	var sample := {"job": "split_safe", "place": "safe_house", "work_site": "safe_house", "slot": 1,
+		"cost": {"items": {"brick": 1}}, "reward": {"items": {"baggie": 20}}, "rep": 10,
+		"started": clock, "seconds": 300, "due": clock + 300, "odds": 1.0, "seed": 1, "vehicle": ""}
+	old.contracts.append(sample.merged({"uid": first}))
+	old.contracts.append(sample.merged({"uid": second}))
+	old.contracts.append(sample.merged({"uid": retired, "job": "violet_van", "work_site": "violet_yard",
+		"place": "violet_yard", "cost": {"cash": 15, "items": {"baggie": 2}}}, true))
+	var record := old.to_dict()
+	record.version = 3
+	record["street_slots"] = 2
+	record["pressure"] = {"violet": clock + 600}
+	var payload := JSON.stringify(record)
+	var file := FileAccess.open(folder.path_join("street-0.save"), FileAccess.WRITE)
+	file.store_string(JSON.stringify({"payload": payload, "hash": payload.sha256_text()}))
+	file.close()
+
+	var store := SaveStore.new(folder)
+	var loaded := store.load_state()
+	var stale_store := SaveStore.new(folder)
+	var stale := stale_store.load_state()
+	var runner := JobRunner.new(loaded, catalog, events, store.save)
+	check(not store.locked and loaded.cash == 40 and loaded.count("baggie") == 3,
+		"the v3 save returns paid inputs from retired work")
+	check(loaded.active_at("safe_house") == 2 and loaded.active_at("violet_yard") == 0,
+		"both old batches survive and the retired location is released")
+	var due := clock + 300
+	check(runner.start("split_safe", due) == Job.LOCATION_BUSY, "legacy batches occupy the site even when ready")
+	check(runner.settle(retired, due).is_empty() and not runner.settle(first, due).is_empty(),
+		"old production can collect and retired work cannot pay again")
+	var stale_runner := JobRunner.new(stale, catalog, events, stale_store.save)
+	check(stale_runner.settle(second, due).is_empty() and stale.count("baggie") == 3 and stale.contracts.size() == 2,
+		"a stale writer rolls back its settlement")
+	var reopened_store := SaveStore.new(folder)
+	loaded = reopened_store.load_state()
+	runner = JobRunner.new(loaded, catalog, events, reopened_store.save)
+	check(loaded.cash == 40 and loaded.count("baggie") == 23 and loaded.active_at("safe_house") == 1,
+		"restart preserves the refund and one successful collection")
+	check(not runner.settle(second, due).is_empty() and loaded.count("baggie") == 43 and loaded.active_at("safe_house") == 0,
+		"the remaining legacy batch settles once and frees the production site")
 
 
 ## The plan's first check: 6 baggies and no taffy. The pool cart is the order
@@ -300,7 +356,8 @@ func _pool_cart(folder: String) -> void:
 	state = store.load_state()
 	runner = JobRunner.new(state, moved_catalog, events, store.save, targets)
 	var resumed: Dictionary = state.contracts[0] if state.contracts.size() == 1 else {}
-	check(resumed.get("option") == "pool_cart" and resumed.get("place") == "night_window" and int(resumed.get("due", 0)) == int(deal.due),
+	check(resumed.get("option") == "pool_cart" and resumed.get("place") == "night_window"
+		and resumed.get("site") == "hotel_mirage" and int(resumed.get("due", 0)) == int(deal.due),
 		"after a restart the order keeps its spot and timer at the moved pin")
 	if resumed.is_empty():
 		return
@@ -637,6 +694,96 @@ func _hotel_phone_animated(folder: String) -> void:
 	var picked: Control = maps.sheet_content.get_node_or_null("JobQuote")
 	check(desk != null and picked != null and view.encloses(desk.get_global_rect()) and view.encloses(picked.get_global_rect())
 		and maps.board.is_visible_on_map("hotel_mirage"), "after an animated deep link both offers and the pin are in view")
+	ui.queue_free()
+	await process_frame
+
+
+func _expired_offer_phone(folder: String) -> void:
+	var sale := (catalog["arcade_sale"] as SaleJob).duplicate() as SaleJob
+	sale.once = true
+	sale.price_each = 45
+	sale.id = "fixture_evening_sale"
+	sale.seconds = 20
+	sale.selling_scope = "arcade"
+	sale.selling_rep_gain = 2
+	var option := JobOption.new()
+	option.id = "side_counter"
+	option.title = "Evening counter sale"
+	option.order_items = {"baggie": 1}
+	option.order_price = 49
+	sale.options = [option]
+	var listing := (catalog["buy_stash_flat"] as AcquireJob).duplicate() as AcquireJob
+	listing.id = "fixture_old_listing"
+	listing.place = "former_leasing_office"
+	listing.price = 30
+	listing.seconds = 25
+
+	var state := GameState.new()
+	state.cash = 80
+	state.stock["baggie"] = 2
+	var offers := catalog.duplicate()
+	offers[sale.id] = sale
+	offers[listing.id] = listing
+	var store := SaveStore.new(folder)
+	var runner := JobRunner.new(state, offers, events, store.save)
+	check(runner.start(sale.id, clock, option.id).is_empty() and runner.start(listing.id, clock).is_empty(),
+		"two accepted offers save before the catalog changes")
+	if state.contracts.size() != 2:
+		return
+	var sale_deal := state.contracts[0]
+	var listing_deal := state.contracts[1]
+	for field in ["title", "blurb", "card_kind", "purchase", "completion_flags"]:
+		listing_deal.erase(field)
+	state.revision += 1
+	check(store.save(state), "a legacy closing can lack its ownership snapshot")
+
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	root.size = Vector2i(320, 568)
+	var ui = PHONE.instantiate()
+	ui.save_dir = folder
+	ui.now_override = clock + 10
+	ui.settings.reduce_motion = true
+	root.add_child(ui)
+	await process_frame
+	ui.follow(ui.contract_link(sale_deal))
+	await process_frame
+	var maps = ui.apps["maps"]
+	var jobs := maps.find_child("ActiveJobs", true, false) as Button
+	check(maps.showing_contract(str(sale_deal.uid)) and maps.action_button == null and jobs != null and jobs.is_visible_in_tree(),
+		"a removed running offer is still visible at its pin and in Jobs")
+	if jobs:
+		jobs.pressed.emit()
+		await process_frame
+		var saved_sale := maps.find_child("ActiveJob_" + str(sale_deal.uid), true, false) as Button
+		var saved_listing := maps.find_child("ActiveJob_" + str(listing_deal.uid), true, false) as Button
+		check(saved_sale != null and saved_sale.accessibility_name.contains(option.title) and saved_listing != null,
+			"Jobs retains the accepted choice title and shows the closing after its location was removed")
+
+	ui.now_override = clock + 25
+	ui.follow(ui.contract_link(sale_deal))
+	await process_frame
+	var payout := maps.find_child("TicketPayout", true, false) as Label
+	check(payout != null and payout.text == "$49" and maps.action_button != null and maps.action_button.text == "Collect",
+		"a retired offer shows its frozen payout and standard collection action")
+	if maps.action_button:
+		maps.action_button.pressed.emit()
+	await process_frame
+	check(ui.state.cash == 99 and ui.state.count("baggie") == 1 and ui.state.selling_rep("arcade") == 2
+		and ui.state.flags.get("done:" + sale.id, false) and ui.state.flags.get(Job.choice_flag(sale.id, option.id), false),
+		"collection applies the accepted cash, reputation and choice exactly once")
+	ui.catalog[sale.id] = sale
+	check(ui.start_job(sale.id) == "Done", "restoring a completed one-time offer keeps it closed")
+	ui.follow(ui.contract_link(listing_deal))
+	await process_frame
+	payout = maps.find_child("TicketPayout", true, false) as Label
+	check(payout != null and payout.text == "$30" and maps.action_button != null and maps.action_button.text == "Collect",
+		"a missing property and listing expose the original deposit refund")
+	if maps.action_button:
+		maps.action_button.pressed.emit()
+	await process_frame
+	var reopened := SaveStore.new(folder).load_state()
+	check(reopened.cash == 129 and reopened.assets.is_empty() and reopened.contracts.is_empty(),
+		"the refund frees the location and survives reload")
 	ui.queue_free()
 	await process_frame
 

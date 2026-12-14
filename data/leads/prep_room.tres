@@ -9,5 +9,5 @@ order = 110
 title = "{job} at {place}"
 text = "Rosa's vendor wants a bulk order. Buy a brick from Marco, split it at your den and deliver at Palm Arcade."
 jobs = Array[String](["prep_brick", "prep_split", "prep_bulk"])
-min_level = 4
-done_level = 5
+min_rep = 200
+done_rep = 400

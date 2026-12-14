@@ -18,26 +18,34 @@ func _init(where := "user://") -> void:
 
 
 func load_state() -> GameState:
-	var best: Dictionary = {}
-	var found := false
-	for index in 2:
-		var path := _path(index)
-		if not FileAccess.file_exists(path):
-			continue
-		found = true
-		var record := _read(path)
-		if not record.is_empty() and int(record.revision) > int(best.get("revision", -1)):
-			best = record
-			slot = index
-	if found and best.is_empty():
+	var best := _latest()
+	if best.is_empty() and (FileAccess.file_exists(_path(0)) or FileAccess.file_exists(_path(1))):
 		locked = true
 		error = "Your save could not be opened. Your existing files have been preserved."
 	return GameState.new() if best.is_empty() else GameState.from_dict(best)
 
 
+func _latest() -> Dictionary:
+	var best: Dictionary = {}
+	slot = -1
+	for index in 2:
+		var path := _path(index)
+		if not FileAccess.file_exists(path):
+			continue
+		var record := _read(path)
+		if not record.is_empty() and int(record.revision) > int(best.get("revision", -1)):
+			best = record
+			slot = index
+	return best
+
+
 ## JobRunner's store: write, verify, then report success.
 func save(state: GameState) -> bool:
 	if locked:
+		return false
+	var best := _latest()
+	if state.revision <= int(best.get("revision", -1)):
+		error = "A newer save is already on disk. Reopen the game to load it."
 		return false
 	var target := 1 if slot == 0 else 0
 	var file := FileAccess.open(_path(target), FileAccess.WRITE)
@@ -74,7 +82,7 @@ func _read(path: String) -> Dictionary:
 	match int(record.get("version", 0)):
 		1:
 			return record if _valid_v1(record) else {}
-		2, GameState.VERSION:
+		2, 3, GameState.VERSION:
 			return record if _valid_state(record) else {}
 	return {}
 
@@ -99,10 +107,10 @@ static func _valid_v1(r: Dictionary) -> bool:
 
 
 static func _valid_state(r: Dictionary) -> bool:
-	for key in ["revision", "cash", "rep", "street_slots", "next_uid"]:
+	for key in ["revision", "cash", "rep", "next_uid"]:
 		if not _number(r.get(key)):
 			return false
-	for key in ["stock", "flags", "pressure"]:
+	for key in ["stock", "flags"]:
 		if not r.get(key) is Dictionary:
 			return false
 	if not r.get("receipt") is String or not r.get("assets") is Array or not r.get("contracts") is Array:
@@ -127,6 +135,10 @@ static func _valid_state(r: Dictionary) -> bool:
 	for item: Variant in r.stock.values():
 		if not _number(item):
 			return false
+	for key in ["selling_reputation", "customer_loyalty", "trade_windows", "trade_capacity"]:
+		var counts: Variant = r.get(key, {})
+		if not counts is Dictionary or not counts.values().all(_number):
+			return false
 	for asset: Variant in r.assets:
 		if not asset is Dictionary or not asset.get("uid") is String or not _number(asset.get("kind")) \
 				or not _number(asset.get("capacity")) or not asset.get("place") is String:
@@ -136,7 +148,24 @@ static func _valid_state(r: Dictionary) -> bool:
 				or not deal.get("place") is String or not deal.get("reward") is Dictionary \
 				or not deal.get("cost") is Dictionary:
 			return false
-		for key in ["slot", "due", "seconds", "rep", "odds", "seed", "started"]:
+		for key in ["due", "seconds", "rep", "odds", "seed", "started"]:
 			if not _number(deal.get(key)):
 				return false
+		for key in ["title", "blurb", "card_kind"]:
+			if not deal.get(key, "") is String:
+				return false
+		var completion: Variant = deal.get("completion_flags", {})
+		if not completion is Dictionary or not completion.values().all(func(value: Variant) -> bool: return value is bool):
+			return false
+		if deal.has("market_window"):
+			var window: Variant = deal.market_window
+			if not window is Dictionary or not _number(window.get("starts")) or not _number(window.get("ends")):
+				return false
+			if int(window.ends) <= int(window.starts):
+				return false
+		if int(r.version) == GameState.VERSION:
+			if not _number(deal.get("action")) or not int(deal.action) in ActionContract.Kind.values() or not deal.get("site") is String:
+				return false
+		elif not _number(deal.get("slot", deal.get("action"))):
+			return false
 	return true

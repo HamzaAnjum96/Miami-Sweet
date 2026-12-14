@@ -77,16 +77,16 @@ func _run() -> void:
 	var state := store.load_state()
 	check(state.cash == 0 and not store.locked, "fresh save")
 	var run := JobRunner.new(state, catalog, events, store.save)
-	for id in ["tut_meet", "tut_pickup"]:
+	for id in ["tut_meet", "lio_catch_up"]:
 		run.start(id, 100)
-		run.settle(state.contracts[0].uid, 100)
-	check(SaveStore.new(directory).load_state().count("baggie") == 1, "progress survives a restart")
+		run.settle(state.contracts[0].uid, int(state.contracts[0].due))
+	check(SaveStore.new(directory).load_state().cash == 30, "progress survives a restart")
 	var file := FileAccess.open(directory.path_join("street-%d.save" % store.slot), FileAccess.WRITE)
 	file.store_string("interrupted")
 	file.close()
 	var reopened := SaveStore.new(directory)
 	var recovered := reopened.load_state()
-	check(not reopened.locked and recovered.flags.get("done:tut_meet", false) and recovered.count("baggie") == 0,
+	check(not reopened.locked and recovered.flags.get("done:tut_meet", false) and recovered.cash == 0,
 		"an interrupted write falls back to the previous save")
 	var v1 := {"version": 1, "revision": 4, "tutorial": 3, "cash": 45, "baggies": 0, "bricks": 0,
 		"jobs_done": 1, "receipt": "", "active": {"id": "pickup", "level": 1, "due": 1016,
@@ -164,40 +164,40 @@ func _run() -> void:
 	await frames(1)
 	check(ui.state.flags.get("done:tut_meet", false) and maps.selected == "night_window" and maps.board.camera.center == aim,
 		"meeting Lio leaves the map where it is")
-	check(maps.action_button.name == "NextStop" and maps.action_button.text == "Go to Tide Pier"
-		and maps.sheet_content.find_child("Row_lio_catch_up", true, false) != null,
-		"the sheet offers Lio's next stop, with this place's other offers under it")
-	var stops := []
-	for k in 4:
-		maps.action_button.pressed.emit()
-		await frames(1)
-		stops.append(maps.selected)
-	check(ui.state.cash == 45 and ui.state.count("baggie") == 0 and ui.state.flags.get("done:tut_sale", false),
-		"real buttons finish the tutorial with a $45 sale")
-	check(stops == ["tide_pier", "tide_pier", "palm_arcade", "palm_arcade"],
-		"the map only moves when the player takes the next stop")
+	check(maps.action_button.text == "Run the sale" and maps.focus_job == "lio_catch_up",
+		"Lio's own sale is the next thing at the Night Window")
+	maps.action_button.pressed.emit()
+	await frames(1)
+	check(ui.state.contracts.size() == 1 and ui.state.cash == 0 and ui.state.stock.is_empty(),
+		"Lio's sale runs with nothing of the player's own")
+	ui.now_override = friday + 60
+	await frames()
+	check(maps.action_button != null and maps.action_button.text == "Collect", "after a minute it can be collected")
+	maps.action_button.pressed.emit()
+	await frames(1)
+	check(ui.state.cash == 30 and ui.state.contracts.is_empty(), "Lio's sale pays $30")
 	check(maps.action_button.name == "NextStop" and maps.action_button.text == "Go to Tide Pier",
-		"after the sale, Lio points back to the pier")
+		"then Lio points at the pier")
 	maps.action_button.pressed.emit()
 	await frames(1)
 	check(maps.selected == "tide_pier" and maps.action_button.text == "Start pickup", "the pier is suggested next")
 	maps.action_button.pressed.emit()
 	await frames(1)
-	check(ui.state.cash == 15 and ui.state.contracts.size() == 1 and maps.clock_labels.size() == 1,
-		"the pickup takes $30 up front and shows its countdown")
+	check(ui.state.cash == 0 and ui.state.contracts.size() == 1 and maps.clock_labels.size() == 1,
+		"the pickup takes Lio's $30 up front and shows its countdown")
 	maps.fold(true)
-	ui.now_override = friday + 1
+	ui.now_override = friday + 61
 	await frames()
 	var timer := maps.action_box.get_child(0) as PanelContainer
 	check(timer != null and timer.name == "RunningJobStatus" and timer.is_visible_in_tree() and maps.action_button == null
 		and maps.clock_labels.values()[0].text.ends_with("19 sec"),
 		"the running status counts down while the drawer is folded")
 	ui.go_home()
-	ui.now_override = friday + 2
+	ui.now_override = friday + 62
 	await frames()
 	check(ui.home.next_label.text.ends_with("18 sec"), "Home counts down in place")
 	ui.home.icons["stash"].pressed.emit()
-	ui.now_override = friday + 3
+	ui.now_override = friday + 63
 	await frames()
 	var pending: Button = ui.apps["stash"].job_buttons.values()[0]
 	check(pending.text.ends_with("17 sec"), "Stash counts down without reopening")
@@ -216,7 +216,7 @@ func _run() -> void:
 	await frames(1)
 	check(maps.selected == "tide_pier" and ui.state.contracts.size() == 1, "following it opens the pier without starting anything")
 	maps.fold(true)
-	ui.now_override = friday + 20
+	ui.now_override = friday + 80
 	await frames()
 	check(maps.collapsed and ui.home.icons["maps"].badge == 1, "a due job updates the badge and stays folded")
 	check(maps.action_button != null and maps.action_button.text == "Collect", "the pickup is ready to collect")
@@ -292,14 +292,14 @@ func _run() -> void:
 	ui.follow("maps:stash_flat:split_flat")
 	await frames()
 	var slots = maps.sheet_content.get_node_or_null("DenSlots")
-	check(slots != null and slots.text == "Den slots  ·  0 busy  ·  1 free", "owned den shows its free slot")
+	check(slots != null and slots.text == "Production site  ·  Free", "owned production site shows availability")
 	ui.state.stock["brick"] = 1
 	check(ui.start_job("split_flat").is_empty(), "den work starts in the flat")
 	await frames()
 	slots = maps.sheet_content.get_node_or_null("DenSlots")
-	check(slots != null and slots.text == "Den slots  ·  1 busy  ·  0 free", "running job occupies the den slot")
+	check(slots != null and slots.text == "Production site  ·  1 active", "running job occupies the production site")
 	ui.now_override += int(ui.catalog["split_flat"].seconds)
-	check(not ui.collect(ui.state.contracts[0].uid).is_empty(), "collect the split to release the den slot")
+	check(not ui.collect(ui.state.contracts[0].uid).is_empty(), "collect the split to release the production site")
 	ui.state.stock["baggie"] = 0
 	ui.state.rep = GameState.LEVELS[4]
 	ui.follow("maps:sunset_motors:buy_car")
@@ -682,10 +682,12 @@ func _check_active_jobs(ui: Control, now: int) -> void:
 	ui.set_setting("large_text", true)
 	ui.now_override = now
 	ui.state.add_asset((ui.catalog["buy_safe_house"] as AcquireJob).asset, "safe_house")
+	if not ui.state.owns_def("stash_flat"):
+		ui.state.add_asset((ui.catalog["buy_stash_flat"] as AcquireJob).asset, "stash_flat")
 	ui.state.stock["brick"] = 2
 	ui.state.stock["baggie"] = 1
 	var deals: Array[Dictionary] = []
-	for id in ["arcade_sale", "split_safe", "split_safe"]:
+	for id in ["arcade_sale", "split_safe", "split_flat"]:
 		var why: String = ui.start_job(id)
 		check(why.is_empty(), "start an active jobs fixture: %s %s" % [id, why])
 		if not why.is_empty():
@@ -723,12 +725,12 @@ func _check_active_jobs(ui: Control, now: int) -> void:
 	ui.refresh()
 	await frames(3)
 	var second_row := maps.find_child("ActiveJob_" + str(later.uid), true, false) as Button
-	check(second_row != null, "both copies of a job at one place appear in the drawer")
+	check(second_row != null, "the drawer lists both production sites")
 	if second_row != null:
 		second_row.pressed.emit()
 		await frames(3)
 		var running_status := maps.find_child("RunningJobStatus", true, false) as Control
-		check(maps.selected == "safe_house" and maps.showing_contract(str(later.uid)) and maps.action_button == null
+		check(maps.selected == "stash_flat" and maps.showing_contract(str(later.uid)) and maps.action_button == null
 			and running_status != null and running_status.is_visible_in_tree() and ui.state.contracts.size() == 3,
 			"the later row opens its running status without starting or collecting a job")
 		check(ui.back() and ui.current == "maps" and maps.sheet_content.has_node("ActiveJobsTitle"),
@@ -736,7 +738,7 @@ func _check_active_jobs(ui: Control, now: int) -> void:
 	ui.follow("maps:%s:%s:%s" % [earlier.place, earlier.job, earlier.uid])
 	await frames(3)
 	check(maps.showing_contract(str(earlier.uid)) and maps.action_button != null and maps.action_button.text == "Collect",
-		"a saved job deep link opens the earlier copy's collection ticket")
+		"a saved job deep link opens the earlier action's collection ticket")
 	if maps.action_button != null:
 		maps.action_button.pressed.emit()
 		await frames(3)

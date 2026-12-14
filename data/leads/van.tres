@@ -9,5 +9,5 @@ order = 220
 title = "Buy a van at Sunset Motors"
 text = "Freight runs need a van. Sunset Motors has one, if you've got a free garage bay."
 link = "maps:sunset_motors:buy_van"
-min_level = 8
+min_rep = 1700
 done_owns = "van"

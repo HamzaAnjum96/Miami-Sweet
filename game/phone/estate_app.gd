@@ -104,7 +104,7 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 		content.add_child(StreetStyle.wrap(StreetStyle.label("  ·  ".join(location), 8, StreetStyle.MUTED, StreetStyle.PIXEL), width))
 	var feature := ""
 	if asset.kind == AssetDef.Kind.DEN:
-		feature = "%d room%s for den work" % [asset.capacity, "" if asset.capacity == 1 else "s"]
+		feature = "Production site"
 	else:
 		feature = "%d bay%s for vehicles" % [asset.capacity, "" if asset.capacity == 1 else "s"]
 	if not asset.inventory_effect().is_empty():

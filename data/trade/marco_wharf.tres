@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="TradeLocation" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/trade_location.gd" id="1_place"]
+[ext_resource type="Script" path="res://game/jobs/job.gd" id="2_job"]
+[ext_resource type="Script" path="res://game/jobs/pickup_job.gd" id="job_pickup"]
+
+[sub_resource type="Resource" id="Offer_0"]
+script = ExtResource("job_pickup")
+id = "wharf_lot"
+title = "Six from the wharf"
+item = "baggie"
+amount = 6
+price = 58
+seconds = 42
+rep = 3
+
+[sub_resource type="Resource" id="Offer_1"]
+script = ExtResource("job_pickup")
+id = "brick_lot"
+title = "Wholesale wharf brick"
+item = "brick"
+amount = 1
+price = 145
+seconds = 120
+rep = 3
+
+[resource]
+script = ExtResource("1_place")
+id = "marco_wharf"
+public_greeting = "Dispatch is through the side gate."
+trade_greeting = "A fresh lot just came off the boat. Check what dispatch has."
+offers = Array[ExtResource("2_job")]([SubResource("Offer_0"), SubResource("Offer_1")])
+route_upgrade_costs = Array[int]([240, 650])

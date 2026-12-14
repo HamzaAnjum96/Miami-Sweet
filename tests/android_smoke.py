@@ -327,11 +327,11 @@ def save_app(name, colour, trim=None):
 
 def play_targets(folder):
     stock = install_fixture(folder / "stockpile")
-    assert stock["stock"]["baggie"] == 3 and not stock["flags"].get("done:tut_sale")
+    assert stock["stock"]["baggie"] == 4 and not stock["flags"].get("did:arcade_sale")
     assert len(stock["contracts"]) == 1 and stock["contracts"][0]["job"] == "pier_pickup"
     held = collect_ready(stock["contracts"][0])
-    assert held["stock"]["baggie"] == 6 and held["flags"].get("target:sample_run")
-    assert held["cash"] == stock["cash"] + 25 and not held["flags"].get("done:tut_sale"), held
+    assert held["stock"]["baggie"] == 7 and held["flags"].get("target:sample_run")
+    assert held["cash"] == stock["cash"] + 25 and not held["flags"].get("did:arcade_sale"), held
     print("Stock from Night Window and Tide Pier completed Stock the Shelves before the first sale.")
     save_targets_screen("08-targets-stockpile.png")
 
@@ -370,16 +370,26 @@ def main():
     open_app(MAPS_TILE)
     wait_for(lambda: locate_control("button"), 30)
     screenshot().save(SCREEN_DIR / "02-maps.png")
-    # The tutorial: each step's sheet has one coral button, and the map glides to the next stop.
-    for flag in ("done:tut_meet", "done:tut_pickup", "done:tut_sale"):
-        act_until(flag, lambda: state().get("flags", {}).get(flag))
-    result = state()
-    assert (result["cash"], result["stock"].get("baggie"), result["rep"]) == (45, 0, 20), result
-    assert any(text["contact"] == "lio" for text in result.get("inbox", [])), "Lio's texts are saved"
-    screenshot().save(SCREEN_DIR / "03-first-sale.png")
-    # Tide Pier is suggested next: a pickup now costs cash up front.
+    # The opening: meet Lio, then run her sale with nothing of your own. Each
+    # step's sheet has one coral button, and the map glides to the next stop.
+    act_until("done:tut_meet", lambda: state().get("flags", {}).get("done:tut_meet"))
+    act_until("Lio's sale", lambda: next((deal for deal in state().get("contracts") or [] if deal["job"] == "lio_catch_up"), None))
+    begun = state()
+    assert (begun["cash"], begun.get("stock", {}).get("baggie", 0), begun["rep"]) == (0, 0, 10), begun
+    assert any(text["contact"] == "lio" for text in begun.get("inbox", [])), "Lio's texts are saved"
+    screenshot().save(SCREEN_DIR / "03-lio-sale.png")
+    wait_for(lambda: locate_control("ticket", MINT), 90)
+
+    def lio_paid():
+        record = state()
+        return record if record and not record["contracts"] and record["cash"] == 30 else None
+
+    paid_run = act_until("Lio's pay", lio_paid, "ticket", MINT)
+    assert paid_run["rep"] == 18 and not paid_run.get("stock", {}).get("baggie"), paid_run
+    print("Lio's sale paid $30 with nothing of the player's own.")
+    # Tide Pier is suggested next: Lio's $30 pays for the first pickup up front.
     deal = act_until("the paid pickup", lambda: (state().get("contracts") or [None])[0])
-    assert deal["job"] == "pier_pickup" and state()["cash"] == 15, deal
+    assert deal["job"] == "pier_pickup" and state()["cash"] == 0, deal
     adb("shell", "am", "force-stop", PACKAGE)
     remaining = int(deal["due"]) - int(adb("shell", "date", "+%s"))
     time.sleep(max(0, remaining)+1)
@@ -390,23 +400,23 @@ def main():
     screenshot().save(SCREEN_DIR / "04-ready-to-collect.png")
     final = act_until("the pickup collection", lambda: state() if state().get("stock", {}).get("baggie") == 3 else None,
                       "ticket", MINT)
-    assert final["cash"] == 15 and not final["contracts"] and final["rep"] == 23, final
+    assert final["cash"] == 0 and not final["contracts"] and final["rep"] == 21, final
 
     # Tap a pin on the map. Tide Pier is centred (now waiting for cash), and
-    # Palm Arcade is the nearest coral pin to its left, ready for a sale. At
-    # this zoom it sits right at the screen's edge, so drag the map right once
-    # if it isn't in full view.
+    # Palm Arcade is the nearest coral pin to its left, ready for a sale. On
+    # the big map it starts off screen to the left, so drag the map right, a
+    # little at a time, until it comes into full view.
     dragged = []
 
     def arcade_pin():
         img = screenshot()
-        left = [p for p in map_pins(img) if p[0] < img.width/2 - 40]
+        left = [p for p in map_pins(img) if 40 < p[0] < img.width/2 - 40]
         if left:
             return max(left, key=lambda p: p[0])
-        if not dragged:
+        if len(dragged) < 4:
             # A slow drag, so the map doesn't fling past.
             y0 = int(img.height * .3)
-            adb("shell", "input", "swipe", str(img.width//2), str(y0), str(img.width//2 + 160), str(y0), "1500")
+            adb("shell", "input", "swipe", str(img.width//2 - 100), str(y0), str(img.width//2 + 100), str(y0), "1500")
             dragged.append(True)
             time.sleep(1.5)
         else:

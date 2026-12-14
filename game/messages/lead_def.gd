@@ -15,18 +15,19 @@ extends Resource
 ## "estate:<job>", "stash" or "calendar".
 @export var link := ""
 @export var link_label := ""
-## A chain of one-time jobs: the lead points at the first one not yet done
-## and finishes when they all are.
+## A chain of jobs: the lead points at the first one not yet done and
+## finishes when they all are. Repeatable work counts once it's been done.
 @export var jobs: Array[String] = []
-## Opens from this level once every flag here is set.
-@export var min_level := 1
+## Opens from this much street reputation once every entry here is set. An
+## entry can list alternatives: "did:arcade_sale|done:tut_sale".
+@export var min_rep := 0
 @export var needs: Array[String] = []
 ## Finished when any of these flags is set, the player owns this asset, has
-## looked at this place in Maps, or reaches this level.
+## looked at this place in Maps, or reaches this much street reputation.
 @export var done_flags: Array[String] = []
 @export var done_owns := ""
 @export var done_seen := ""
-@export var done_level := 0
+@export var done_rep := 0
 ## An older text with the same news. Its saved flag stands for this lead's, so
 ## a save that had it isn't told twice.
 @export var replaces := ""

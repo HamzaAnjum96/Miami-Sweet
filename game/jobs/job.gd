@@ -6,17 +6,15 @@ extends Resource
 ## Each kind of job fills in its own rules by overriding the hooks below.
 ## Cards, timers, saving and collect-once are shared and live elsewhere.
 
-enum Slot { STREET, DEN, BACKGROUND }
-
 @export var id := ""
 @export var title := ""
 @export_multiline var blurb := ""
 ## Point of interest on the city map that offers this job.
 @export var place := ""
+## Paces optional recommendations and orders existing listings.
 @export var min_level := 1
 @export var seconds := 15
 @export var rep := 5
-@export var slot := Slot.STREET
 ## Vehicle type the job borrows while it runs ("car", "van"), or empty.
 @export var vehicle := ""
 @export var requirements: Array[Requirement] = []
@@ -43,20 +41,27 @@ enum Slot { STREET, DEN, BACKGROUND }
 
 ## The option this copy runs on. Only copies made by variant() have one.
 var option_id := ""
+## Set by the market for an offer with a fixed acceptance window.
+var market_window: Dictionary = {}
 
-const TERMS := ["cost", "reward", "seconds", "odds"]
+const TERMS := ["job", "place", "site", "action", "cost", "reward", "rep", "seconds", "odds", "vehicle_type", "purchase",
+	"selling_scope", "selling_rep_gain", "customer", "market_window"]
+const LOCATION_BUSY := "Work is already active here"
 
 
-## Card kicker: "PICKUP", "SALE", "STEAL"...
+## Card kicker, for example "PICKUP" or "SALE".
 @abstract func kind() -> String
+
+
+@abstract func action_type() -> ActionContract.Kind
 
 
 ## Button text on the job card.
 func action() -> String:
 	if not verb.is_empty():
 		return verb
-	return {"MEETING": "Meet", "PICKUP": "Start pickup", "SALE": "Start sale", "DROP": "Start drop",
-		"STEAL": "Take the job", "ATTACK": "Take the job", "DEN": "Start den work", "BUY": "Buy"}.get(kind(), "Start")
+	return {"MEETING": "Meet", "WORK": "Start work", "PICKUP": "Start pickup", "SALE": "Start sale", "DROP": "Start drop",
+		"DEN": "Start den work", "BUY": "Buy"}.get(kind(), "Start")
 
 
 ## What the player is promised if the job comes off.
@@ -68,19 +73,28 @@ func cost(_state: GameState) -> Dictionary:
 	return {}
 
 
-## Chance of a clean result. Only street jobs gamble.
+## Chance of a clean result for activities with a variable outcome.
 func odds(_state: GameState) -> float:
 	return 1.0
 
 
-## What is actually paid when the timer ends. Street jobs roll for it.
+## What is actually paid when the timer ends.
 func resolve(contract: Dictionary, _rng: RandomNumberGenerator) -> Dictionary:
 	return {"result": "clean", "gain": contract.reward, "rep": int(contract.rep)}
 
 
-## Effects beyond cash and stock: story flags, new assets, rival pressure.
-func after_settle(_state: GameState, _contract: Dictionary, _outcome: Dictionary) -> void:
-	pass
+## Flags are frozen when an offer starts. A false value clears a prior choice.
+func completion_flags() -> Dictionary:
+	# Every catalog job leaves a did: flag, so Lio's leads can follow repeatable
+	# work. Rotating offers carry their time window in the ID, so they leave none.
+	var changes := {} if id.contains("~") else {"did:" + id: true}
+	if once:
+		changes["done:" + id] = true
+	if not option_id.is_empty() and follows.is_empty():
+		for option in options:
+			changes[choice_flag(id, option.id)] = option.id == option_id
+		changes[choice_flag(id, option_id)] = true
+	return changes
 
 
 ## Den jobs may reserve a room at a different place from their public pin.
@@ -96,12 +110,10 @@ func lock(state: GameState) -> Dictionary:
 	for gate in requirements:
 		if not gate.tease and not gate.is_met(state):
 			return {"reason": gate.reason(), "tease": false}
-	if state.level() < min_level:
-		return {"reason": "Reach level %d" % min_level, "tease": state.level() + 1 >= min_level}
 	for gate in requirements:
 		if gate.tease and not gate.is_met(state):
 			return {"reason": gate.reason(), "tease": true}
-	if slot == Slot.DEN and state.capacity(Slot.DEN, work_site(state)) == 0:
+	if action_type() == ActionContract.Kind.PRODUCTION and not state.owns_den_at(work_site(state)):
 		return {"reason": "Own this den first", "tease": true}
 	if not vehicle.is_empty() and not state.owns_vehicle(vehicle):
 		return {"reason": "Needs a %s" % vehicle, "tease": true}
@@ -109,7 +121,7 @@ func lock(state: GameState) -> Dictionary:
 
 
 ## Can it start right now? "" means go.
-func blocked_reason(state: GameState) -> String:
+func blocked_reason(state: GameState, terms: Dictionary = {}) -> String:
 	if choosable():
 		# A choice is open if any option can start. Otherwise the first says what it needs.
 		var first := ""
@@ -122,18 +134,16 @@ func blocked_reason(state: GameState) -> String:
 		return first
 	if once and state.contracts.any(func(deal: Dictionary) -> bool: return deal.job == id):
 		return "This job is already running"
-	var site := work_site(state)
-	if state.used(slot, site) >= state.capacity(slot, site):
-		match slot:
-			Slot.STREET: return "You're already on a job"
-			Slot.DEN: return "Every slot in this den is busy"
-		return "Finish the current purchase first"
+	if state.active_at(work_site(state)) > 0:
+		return LOCATION_BUSY
 	if not vehicle.is_empty() and state.free_vehicle(vehicle).is_empty():
 		return "Your %s is out on a job" % vehicle
-	var missing := Ledger.shortfall(state, cost(state))
+	if terms.is_empty():
+		terms = quote(state)
+	var missing := Ledger.shortfall(state, terms.cost)
 	if not missing.is_empty():
 		return missing
-	var short := state.inventory.shortage(state, cost(state), reward(state))
+	var short := state.inventory.shortage(state, terms.cost, terms.reward)
 	if short > 0:
 		return "No room · needs %d more block%s" % [short, "" if short == 1 else "s"]
 	return ""
@@ -144,10 +154,13 @@ func blocked_reason(state: GameState) -> String:
 ## player accepted. An event can raise a sale's price and cut the time; the
 ## quote then also carries the event ids and the usual figures.
 func quote(state: GameState) -> Dictionary:
-	var deal := {"job": id, "place": place, "slot": slot, "seconds": seconds, "rep": rep,
+	var deal := {"job": id, "place": place, "site": work_site(state), "action": action_type(),
+		"revision": state.revision, "seconds": seconds, "rep": rep, "vehicle_type": vehicle,
 		"cost": cost(state), "reward": reward(state), "odds": odds(state)}
 	if not option_id.is_empty():
 		deal["option"] = option_id
+	if not market_window.is_empty():
+		deal["market_window"] = market_window
 	var boost := EventCalendar.shared().boost(self, state)
 	if boost.is_empty():
 		return deal
@@ -178,6 +191,8 @@ static func of(catalog: Dictionary, deal: Dictionary) -> Job:
 
 ## True if an offer the player saw still has the live terms.
 static func same_terms(offer: Dictionary, deal: Dictionary) -> bool:
+	if offer.has("revision") and int(offer.revision) != int(deal.revision):
+		return false
 	if str(offer.get("option", deal.get("option", ""))) != str(deal.get("option", "")):
 		return false
 	for field: String in TERMS:
@@ -204,6 +219,7 @@ func variant(wanted: String) -> Job:
 	if option == null:
 		return null
 	var copy: Job = duplicate()
+	copy.market_window = market_window
 	copy.option_id = option.id
 	copy.apply_option(option)
 	return copy

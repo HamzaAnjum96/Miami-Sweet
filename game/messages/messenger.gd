@@ -84,8 +84,8 @@ func _due(m: MessageDef, state: GameState) -> bool:
 	match m.trigger:
 		MessageDef.Trigger.FLAG:
 			return state.flags.get(m.flag, false)
-		MessageDef.Trigger.LEVEL:
-			return state.level() >= m.level
+		MessageDef.Trigger.REP:
+			return state.rep >= m.min_rep
 		MessageDef.Trigger.JOB_START:
 			return state.contracts.any(func(deal: Dictionary) -> bool:
 				return deal.job == m.job and (m.option.is_empty() or str(deal.get("option", "")) == m.option))
@@ -104,8 +104,10 @@ func _recommendable(catalog: Dictionary) -> Array[Job]:
 
 ## A featured offer can explain its missing equipment in Maps.
 func _can_recommend(job: Job, state: GameState) -> bool:
+	if state.level() < job.min_level:
+		return false
 	var locked := job.lock(state)
-	return locked.is_empty() or (not job.placement_notes.is_empty() and state.level() >= job.min_level and locked.get("tease", false))
+	return locked.is_empty() or (not job.placement_notes.is_empty() and locked.get("tease", false))
 
 
 static func _job_link(job: Job) -> String:

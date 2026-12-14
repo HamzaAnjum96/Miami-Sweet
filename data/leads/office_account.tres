@@ -9,5 +9,5 @@ order = 70
 title = "{job} at {place}"
 text = "An office in Brickell wants taffy for its counter. Pick up the trial batch at Tide Pier and I'll set up the rest."
 jobs = Array[String](["account_pickup", "account_trial", "account_signoff"])
-min_level = 3
-done_level = 4
+min_rep = 90
+done_rep = 200

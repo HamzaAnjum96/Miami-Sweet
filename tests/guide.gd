@@ -1,6 +1,6 @@
 extends SceneTree
 ## Lio's leads: the data holds together, a save always has a lead from the
-## first launch to level 10, each lead finishes on the right thing, and Lio
+## first launch to the late game, each lead finishes on the right thing, and Lio
 ## texts each lead once.
 ##   godot --headless --script res://tests/guide.gd
 
@@ -39,7 +39,7 @@ func _data() -> void:
 		check(lead.jobs.is_empty() != lead.link.is_empty(), "%s points at jobs or a link, not both" % lead.id)
 		for job_id in lead.jobs:
 			var job: Job = catalog.get(job_id)
-			check(job != null and job.once, "%s's step %s is a one-time job" % [lead.id, job_id])
+			check(job != null and (job.once or lead.order < 50), "%s's step %s is a one-time job, or the opening's repeatable work" % [lead.id, job_id])
 			check(job == null or city.place(job.place) != null, "%s's step %s has a place on the map" % [lead.id, job_id])
 		var parts := lead.link.split(":")
 		match parts[0]:
@@ -54,7 +54,7 @@ func _data() -> void:
 				check(false, "%s has an unknown link %s" % [lead.id, lead.link])
 		check(lead.done_owns.is_empty() or assets.has(lead.done_owns), "%s finishes on a real asset" % lead.id)
 		check(lead.done_seen.is_empty() or city.place(lead.done_seen) != null, "%s finishes on a real place" % lead.id)
-		check(lead.done_level == 0 or lead.done_level > lead.min_level, "%s can open before it times out" % lead.id)
+		check(lead.done_rep == 0 or lead.done_rep > lead.min_rep, "%s can open before it times out" % lead.id)
 
 
 ## Plays the milestones by setting what the player has done.
@@ -64,11 +64,20 @@ func _order() -> void:
 	check(_lead(state).title == "Meet Lio at the Night Window" and _lead(state).link == "maps:night_window:tut_meet",
 		"which names the stop and links to the job")
 	state.flags["done:tut_meet"] = true
-	_expect(state, "free_baggie", "then the free baggie at Tide Pier")
-	state.flags["done:tut_pickup"] = true
-	_expect(state, "first_sale", "then the optional arcade sale")
-	state.flags["done:tut_sale"] = true
+	_expect(state, "first_run", "then running Lio's sale for cash")
+	check(_lead(state).link == "maps:night_window:lio_catch_up", "at the Night Window")
+	state.flags["did:lio_catch_up"] = true
+	_expect(state, "own_stock", "then buying sugar of your own")
+	check(_lead(state).link == "maps:tide_pier:pier_pickup", "at Tide Pier")
+	state.flags["did:pier_pickup"] = true
+	_expect(state, "first_sale", "then selling it")
+	check(_lead(state).link == "maps:palm_arcade:arcade_sale", "at Palm Arcade")
+	state.flags["did:arcade_sale"] = true
 	_expect(state, "stock_shelves", "then holding six baggies")
+	var legacy := GameState.new()
+	for job in ["tut_meet", "tut_pickup", "tut_sale"]:
+		legacy.flags["done:" + job] = true
+	_expect(legacy, "stock_shelves", "a save that finished the old opening skips the new one")
 	check(_lead(state).link == "maps:tide_pier:pier_pickup", "with the pier pickup")
 	state.flags["target:sample_run"] = true
 	_expect(state, "targets", "with nothing left at level 1, Lio points at the targets")
@@ -135,8 +144,9 @@ func _order() -> void:
 	# A save that skipped a level's work still gets that level's lead.
 	for level in range(1, GameState.LEVELS.size() + 1):
 		var fresh := GameState.new()
-		for job in ["tut_meet", "tut_pickup", "tut_sale"]:
-			fresh.flags["done:" + job] = true
+		fresh.flags["done:tut_meet"] = true
+		for job in ["lio_catch_up", "pier_pickup", "arcade_sale"]:
+			fresh.flags["did:" + job] = true
 		fresh.rep = GameState.LEVELS[level - 1]
 		var lead := _lead(fresh)
 		check(not lead.is_empty() and lead.id != "targets", "a level %d save with nothing done has a lead" % level)
@@ -158,13 +168,17 @@ func _texts() -> void:
 	check(first.size() == 1 and first[0].contact == "lio" and first[0].link == "maps:night_window:tut_meet",
 		"a new game gets Lio's first lead")
 	check(runner.tick(t + 60).is_empty(), "once")
-	for job in ["tut_meet", "tut_pickup", "tut_sale"]:
-		runner.start(job, t + 100)
-		runner.settle(state.contracts[0].uid, t + 100)
-	for flag in ["msg:welcome", "msg:tut_pickup", "msg:tut_sale", "msg:tut_done"]:
-		check(state.flags.get(flag, false), "the tutorial leads keep the saved flags of the texts they replace: " + flag)
+	var at := t + 100
+	for job in ["tut_meet", "lio_catch_up", "pier_pickup", "arcade_sale"]:
+		check(runner.start(job, at) == "", "the opening's %s starts" % job)
+		at = int(state.contracts[0].due)
+		check(not runner.settle(state.contracts[0].uid, at).is_empty(), "and collects")
+		at += 1
+	check(state.cash == 20 and state.count("baggie") == 2, "Lio's $30 bought three baggies and one sold for $20")
+	for flag in ["msg:welcome", "msg:lead:first_run", "msg:lead:own_stock", "msg:tut_sale", "msg:tut_done"]:
+		check(state.flags.get(flag, false), "each opening lead is texted once: " + flag)
 	var lio := state.inbox.filter(func(m: Dictionary) -> bool: return m.contact == "lio")
-	check(lio.size() == 4, "Lio sends one text per tutorial lead")
+	check(lio.size() == 5, "Lio sends one text per opening lead")
 
 	# Marco's introduction is Lio's own pitch: one text, not two.
 	state.rep = GameState.LEVELS[3]

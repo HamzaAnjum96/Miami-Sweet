@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="LeadDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/lead_def.gd" id="1_lead"]
+
+[resource]
+script = ExtResource("1_lead")
+id = "first_run"
+order = 20
+title = "Run Lio's sale from the {place}"
+text = "Got nothing yet? Run a sale for me. Take my bag to the buyer at Palm Arcade and keep $30. It's there whenever you're short."
+jobs = Array[String](["lio_catch_up"])
+needs = Array[String](["done:tut_meet"])
+done_flags = Array[String](["done:tut_sale"])
+done_rep = 30

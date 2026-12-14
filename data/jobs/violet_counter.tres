@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SaleJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/sale_job.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "violet_counter"
+title = "Supply the yard counter"
+place = "violet_yard"
+min_level = 2
+seconds = 30
+rep = 3
+price_each = 22
+contact = "nico"
+pitch = "I can take {pay} at the counter for {get}."

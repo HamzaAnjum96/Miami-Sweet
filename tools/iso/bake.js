@@ -15,27 +15,40 @@
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const ROOT = path.resolve(__dirname, '..', '..');
-const FILES = ['core.js', 'kit.js', 'sets.js', 'heroes.js', 'city.js', 'exports.js'];
+const FILES = ['core.js', 'kit.js', 'sets.js', 'heroes.js', 'catalog.js', 'towers.js', 'landmarks.js', 'greater.js', 'city.js', 'exports.js'];
 const M = new Function('module', FILES.map(f => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n') + '\nreturn module.exports;')({ exports: {} });
 
 const CS = 256, REGION = 1024, MARGIN = 80;
 const KEYS = [12.5, 17.8, 19.4, 22.5];           // the overviews' times of day
 const SKY = [0, 0.1, 0.3];                        // how much of the low sun's colour still water reflects, per sun height
 const SUNS = [12.5, 18.0, 19.3];                  // the three baked sun heights
+// Overview colours are rounded to steps of this much: invisible zoomed out, and a third smaller to store.
+const OVERVIEW_STEP = 6;
+function coarse(v) { return Math.min(255, Math.round(v / OVERVIEW_STEP) * OVERVIEW_STEP); }
 const NORMALS = [[0, 0, 1], [1, 0, 0], [0, 1, 0], [0.7071, 0.7071, 0], [0.447, 0, 0.894], [0, 0.447, 0.894], [-0.447, 0, 0.894], [0, -0.447, 0.894], [0.5, 0.5, 0.71]];
 
 // ---- PNG ----
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 function crc32(b) { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
 function chunk(type, data) { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(td)); return Buffer.concat([len, td, crc]); }
+function predict(f, a, b, c) {
+  if (f === 1) return a; if (f === 2) return b; if (f === 3) return (a + b) >> 1;
+  if (f === 4) { const e = a + b - c, pa = Math.abs(e - a), pb = Math.abs(e - b), pc = Math.abs(e - c); return pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+  return 0;
+}
 function writePng(file, w, h, ch, px) {
   const stride = w * ch, raw = Buffer.alloc((stride + 1) * h), prev = Buffer.alloc(stride);
   for (let y = 0; y < h; y++) {
     const row = px.subarray(y * stride, (y + 1) * stride), o = y * (stride + 1);
-    let sNone = 0, sSub = 0, sUp = 0;
-    for (let i = 0; i < stride; i++) { const v = row[i], a = i >= ch ? row[i - ch] : 0; sNone += v < 128 ? v : 256 - v; const s = (v - a) & 255; sSub += s < 128 ? s : 256 - s; const u = (v - prev[i]) & 255; sUp += u < 128 ? u : 256 - u; }
-    const f = sSub <= sNone && sSub <= sUp ? 1 : (sUp <= sNone ? 2 : 0); raw[o] = f;
-    for (let i = 0; i < stride; i++) { const v = row[i]; raw[o + 1 + i] = f === 0 ? v : f === 1 ? (v - (i >= ch ? row[i - ch] : 0)) & 255 : (v - prev[i]) & 255; }
+    // each row takes whichever filter leaves the smallest differences: none, sub, up, average or Paeth
+    const sums = [0, 0, 0, 0, 0];
+    for (let i = 0; i < stride; i++) {
+      const v = row[i], a = i >= ch ? row[i - ch] : 0, b = y ? prev[i] : 0, c = i >= ch && y ? prev[i - ch] : 0;
+      for (let f = 0; f < 5; f++) { const d = (v - predict(f, a, b, c)) & 255; sums[f] += d < 128 ? d : 256 - d; }
+    }
+    let f = 0; for (let k = 1; k < 5; k++) if (sums[k] < sums[f]) f = k;
+    raw[o] = f;
+    for (let i = 0; i < stride; i++) { const a = i >= ch ? row[i - ch] : 0, b = y ? prev[i] : 0, c = i >= ch && y ? prev[i - ch] : 0; raw[o + 1 + i] = (row[i] - predict(f, a, b, c)) & 255; }
     prev.set(row);
   }
   const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = ch === 4 ? 6 : ch === 3 ? 2 : 0;
@@ -61,6 +74,7 @@ function removeStale(dir) {
   if (!fs.existsSync(dir)) return 0; let n = 0;
   for (const name of fs.readdirSync(dir)) {
     const f = path.join(dir, name);
+    if (!fs.existsSync(f)) continue;  // an import file already removed with its picture
     if (fs.statSync(f).isDirectory()) { n += removeStale(f); continue; }
     if (name.endsWith('.png') && !written.has(path.resolve(f))) { fs.unlinkSync(f); if (fs.existsSync(f + '.import')) fs.unlinkSync(f + '.import'); n++; }
   }
@@ -193,19 +207,29 @@ function bake(opt) {
       const png = Buffer.alloc(CS * 2 * CS * 2 * 3);
       for (let q = 0; q < 4; q++) for (let y = 0; y < CS; y++) for (let x = 0; x < CS; x++) {
         const sx = gx * CS + x, sy = gy * CS + y, o = (((q >> 1) * CS + y) * CS * 2 + (q & 1) * CS + x) * 3;
-        if (sx >= Wl || sy >= Hl) continue; const s = (sy * Wl + sx) * 3, dv = f * f; png[o] = Math.round(buf[q][s] / dv); png[o + 1] = Math.round(buf[q][s + 1] / dv); png[o + 2] = Math.round(buf[q][s + 2] / dv);
+        if (sx >= Wl || sy >= Hl) continue; const s = (sy * Wl + sx) * 3, dv = f * f; png[o] = coarse(buf[q][s] / dv); png[o + 1] = coarse(buf[q][s + 1] / dv); png[o + 2] = coarse(buf[q][s + 2] / dv);
       }
       savePicture(path.join(outDir, name, `${gx}_${gy}.png`), CS * 2, CS * 2, 3, png); lists[name].push([gx, gy]);
     }
   }
-  const water = M.P.water, Lw = KEYS.map(k => { const tmp = new Uint8ClampedArray(3); shade([water[0], water[1], water[2], 255], [0, 0, 0, 255 - (14 << 4)], [Math.round(M.lightAt(12.5).S[2] * 255), Math.round(M.lightAt(18).S[2] * 255), Math.round(M.lightAt(19.3).S[2] * 255), 255], [0, 4, 0, 255], M.lightAt(k), 0, tmp, 0); return Array.from(tmp); });
+  // the whole map at 1/32, one picture the game keeps loaded, so there is never a hole while the
+  // sharper pictures stream in
+  const F3 = 32, W3 = cols * CS / F3, H3 = rows * CS / F3, l3 = Buffer.alloc(W3 * 2 * H3 * 2 * 3), per = F3 / 4;
+  for (let q = 0; q < 4; q++) for (let y = 0; y < H3; y++) for (let x = 0; x < W3; x++) {
+    let r = 0, g = 0, b = 0;
+    for (let dy = 0; dy < per; dy++) for (let dx = 0; dx < per; dx++) { const s = ((y * per + dy) * W2 + x * per + dx) * 3; r += lod2[q][s]; g += lod2[q][s + 1]; b += lod2[q][s + 2]; }
+    const o = (((q >> 1) * H3 + y) * W3 * 2 + (q & 1) * W3 + x) * 3, dv = 16 * per * per;
+    l3[o] = coarse(r / dv); l3[o + 1] = coarse(g / dv); l3[o + 2] = coarse(b / dv);
+  }
+  savePicture(path.join(outDir, 'l3.png'), W3 * 2, H3 * 2, 3, l3);
+  const water = M.P.water, Lw = KEYS.map(k => { const tmp = new Uint8ClampedArray(3); shade([water[0], water[1], water[2], 255], [0, 0, 0, 255 - (14 << 4)], [Math.round(M.lightAt(12.5).S[2] * 255), Math.round(M.lightAt(18).S[2] * 255), Math.round(M.lightAt(19.3).S[2] * 255), 255], [0, 4, 0, 255], M.lightAt(k), 0, tmp, 0); return Array.from(tmp, coarse); });
   const beacons = (sc.beacons || []).map(b => sc.screen(b[0], b[1], b[2]).map(Math.round));
   const movers = bakeMovers(outDir);
   const manifest = { version: 1, S: M.S, T: M.T, W: sc.W, H: sc.H, OX: sc.OX, OY: sc.OY, SW: sc.SW, SH: sc.SH, chunk: CS, keys: KEYS, suns: SUNS.map(h => Math.round(M.lightAt(h).el)),
-    water: Array.from(water), water_lit: Lw, sun_z: SUNS.map(h => Math.round(M.lightAt(h).S[2] * 255)), places: places, beacons: beacons, movers: movers, lod0: lists.l0, lod1: lists.l1, lod2: lists.l2, normals: NORMALS, LK: M.LK };
+    water: Array.from(water), water_lit: Lw, sun_z: SUNS.map(h => Math.round(M.lightAt(h).S[2] * 255)), places: places, beacons: beacons, movers: movers, lod0: lists.l0, lod1: lists.l1, lod2: lists.l2, lod3: F3, normals: NORMALS, LK: M.LK };
   fs.writeFileSync(path.join(outDir, 'iso.json'), JSON.stringify(manifest));
   const stale = removeStale(outDir); if (stale) console.log(`removed ${stale} pictures from an earlier bake`);
-  console.log(`baked ${lists.l0.length} chunks, ${lists.l1.length} half, ${lists.l2.length} quarter in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  console.log(`baked ${lists.l0.length} chunks, ${lists.l1.length} half, ${lists.l2.length} quarter, ${sc.blds.length} buildings in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   if (sc.warnings) console.log('warnings:', sc.warnings.join('; '));
 }
 // ---- things that move: cars, vans and boats, drawn by the game over the chunks ----

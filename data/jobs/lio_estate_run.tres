@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="ErrandJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/errand_job.gd" id="1_errand"]
+[ext_resource type="Script" path="res://game/jobs/street_rep_requirement.gd" id="2_rep"]
+[ext_resource type="Script" path="res://game/jobs/requirement.gd" id="3_req"]
+
+[sub_resource type="Resource" id="trusted"]
+script = ExtResource("2_rep")
+minimum = 1100
+
+[resource]
+script = ExtResource("1_errand")
+pay = 300
+id = "lio_estate_run"
+title = "Run Lio's estate order"
+blurb = "A Pinecrest house party wants Lio's whole table. Drive her stock out, set it up and keep $300. It takes the evening, and it's all hers."
+place = "night_window"
+min_level = 7
+seconds = 360
+rep = 10
+requirements = Array[ExtResource("3_req")]([SubResource("trusted")])
+verb = "Take the order"
+contact = "lio"
+pitch = "If a deal ever goes bad, my estate order pays {pay} and needs nothing of yours. Ask at the {place}."

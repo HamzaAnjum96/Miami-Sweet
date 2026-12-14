@@ -8,6 +8,6 @@ id = "perk_tip"
 contact = "nico"
 text = "Level 2. That's a perk point. Spend it in your Stash."
 trigger = 2
-level = 2
+min_rep = 30
 link = "stash"
 link_label = "Open Stash"

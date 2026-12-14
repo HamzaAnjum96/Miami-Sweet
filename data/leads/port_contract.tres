@@ -9,5 +9,5 @@ order = 230
 title = "{job} at {place}"
 text = "Marco's booking freight windows at the wharf: wholesale bricks to the Body Shop. Ask him how it works."
 jobs = Array[String](["freight_brief", "freight_load", "freight_delivery"])
-min_level = 8
-done_level = 9
+min_rep = 1700
+done_rep = 2500

@@ -17,7 +17,6 @@ input_item = "brick"
 input_amount = 1
 output_item = "baggie"
 output_amount = 20
-slot = 1
 contact = "dina"
 pitch = "The batch needs a brick and a free room at the Stash Flat. Open {place} to see the job or the listing if you're still looking for the keys."
 placement_notes = "The physical work belongs to the Stash Flat's production room. Its selectable pin can move, but keep the Stash Flat asset assigned so its room is reserved."

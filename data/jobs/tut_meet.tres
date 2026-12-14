@@ -11,5 +11,6 @@ title = "Meet Lio"
 blurb = "Lio knows the nearby suppliers and buyers. Ask her what's open."
 place = "night_window"
 seconds = 0
+rep = 10
 once = true
 verb = "Meet Lio"

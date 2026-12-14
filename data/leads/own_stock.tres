@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="LeadDef" format=3]
+
+[ext_resource type="Script" path="res://game/messages/lead_def.gd" id="1_lead"]
+
+[resource]
+script = ExtResource("1_lead")
+id = "own_stock"
+order = 25
+title = "Buy your own sugar at {place}"
+text = "That's $30 of your own. Tide Pier sells three baggies for $30. They wait in Stash until you sell them."
+jobs = Array[String](["pier_pickup"])
+needs = Array[String](["did:lio_catch_up"])
+done_flags = Array[String](["done:tut_sale"])
+done_rep = 30
