@@ -11,6 +11,10 @@ func kind() -> String:
 	return "PICKUP"
 
 
+func action_type() -> ActionContract.Kind:
+	return ActionContract.Kind.PICKUP
+
+
 func cost(_state: GameState) -> Dictionary:
 	return {"cash": price} if price > 0 else {}
 

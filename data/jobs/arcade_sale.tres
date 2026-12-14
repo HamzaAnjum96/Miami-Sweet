@@ -4,7 +4,6 @@
 
 [resource]
 script = ExtResource("3_nj6x1")
-turf = "violet"
 id = "arcade_sale"
 title = "Corner sale"
 place = "palm_arcade"

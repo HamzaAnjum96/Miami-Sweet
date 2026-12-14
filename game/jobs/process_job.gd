@@ -1,8 +1,7 @@
 class_name ProcessJob
 extends Job
 ## Den work: turn one stock into another, e.g. split a brick into baggies.
-## It runs in a slot of the den at this job's place, so a bigger den runs
-## more at once.
+## Its work site is the owned den, including when an offer's pin moves.
 
 @export var input_item := "brick"
 @export var input_amount := 1
@@ -12,12 +11,12 @@ extends Job
 @export var den_asset: AssetDef
 
 
-func _init() -> void:
-	slot = Slot.DEN
-
-
 func kind() -> String:
 	return "DEN"
+
+
+func action_type() -> ActionContract.Kind:
+	return ActionContract.Kind.PRODUCTION
 
 
 func work_site(state: GameState) -> String:

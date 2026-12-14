@@ -1,17 +1,17 @@
 class_name JobBoard
 extends RefCounted
-## What each place offers right now, including the next level's teasers.
+## What each place offers right now, including requirements it can reveal.
 
-enum Status { READY, AVAILABLE, RUNNING, BLOCKED, LOCKED }
+enum Status { READY, RUNNING, AVAILABLE, BLOCKED, LOCKED }
 
 
 static func at(place: String, state: GameState, catalog: Dictionary, now: int) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	var running := {}
 	for contract in state.contracts:
-		if contract.place == place and catalog.has(contract.job):
+		if contract.place == place:
 			var ready := now >= int(contract.due)
-			rows.append({"job": Job.of(catalog, contract), "contract": contract,
+			rows.append({"job": SavedJob.for_display(catalog, contract), "contract": contract,
 				"status": Status.READY if ready else Status.RUNNING})
 			running[contract.job] = true
 	for listed: Job in catalog.values():

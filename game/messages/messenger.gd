@@ -104,8 +104,10 @@ func _recommendable(catalog: Dictionary) -> Array[Job]:
 
 ## A featured offer can explain its missing equipment in Maps.
 func _can_recommend(job: Job, state: GameState) -> bool:
+	if state.level() < job.min_level:
+		return false
 	var locked := job.lock(state)
-	return locked.is_empty() or (not job.placement_notes.is_empty() and state.level() >= job.min_level and locked.get("tease", false))
+	return locked.is_empty() or (not job.placement_notes.is_empty() and locked.get("tease", false))
 
 
 static func _job_link(job: Job) -> String:

@@ -11,4 +11,3 @@ place = "safe_house"
 min_level = 7
 seconds = 300
 rep = 10
-slot = 1
