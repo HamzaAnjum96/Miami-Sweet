@@ -15,7 +15,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const ROOT = path.resolve(__dirname, '..', '..');
-const FILES = ['core.js', 'kit.js', 'sets.js', 'heroes.js', 'catalog.js', 'landmarks.js', 'greater.js', 'city.js', 'exports.js'];
+const FILES = ['core.js', 'kit.js', 'sets.js', 'heroes.js', 'catalog.js', 'towers.js', 'landmarks.js', 'greater.js', 'city.js', 'exports.js'];
 const M = new Function('module', FILES.map(f => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n') + '\nreturn module.exports;')({ exports: {} });
 
 const CS = 256, REGION = 1024, MARGIN = 80;

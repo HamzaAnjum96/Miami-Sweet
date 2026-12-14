@@ -105,4 +105,4 @@ Existing: `little_haiti`, `upper_east_side`, `design_district`, `airport`, `alla
 
 New: `hialeah`, `doral`, `westchester`, `kendall`, `pinecrest`, `cutler_bay`, `redland`, `homestead`,
 `elliott_key`, `stiltsville`, and scenery around the edges with no places: `medley`, `everglades`,
-`miami_shores`, `north_miami`, `surfside`, `sunny_isles`.
+`north_miami`, `aventura`, `bal_harbour`, `sunny_isles`.

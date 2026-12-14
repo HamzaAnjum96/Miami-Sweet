@@ -180,14 +180,25 @@ function buildCity(city, opt) {
     for (var by = Math.floor(Y0 / py); by * py <= Y1; by++) for (var bx = Math.floor(X0 / px); bx * px <= X1; bx++) {
       var bx0 = bx * px + sw, by0 = by * py + sw, bx1 = bx0 + bw, by1 = by0 + bd;
       lampAt(bx1 + 2, by1 + 2); if (!green) lampAt(bx0 - 3, by1 + 2);
-      lots(st, bx0 + 3, by0 + 3, bx1 - 3, by1 - 3, lr).forEach(function (lot0) {
-        var lot = fit(lot0, st === 'house' || st === 'deco' || st === 'deco_tall' ? 20 : 26); if (!lot) return;
-        var cxi = Math.floor((lot[0] + lot[2]) / 2), cyi = Math.floor((lot[1] + lot[3]) / 2); if (dmap[cyi * W + cxi] !== k) return;
+      var min = st === 'house' || st === 'deco' || st === 'deco_tall' ? 20 : 26;
+      var inside = function (lot, all) { var pts = all ? [[0.5, 0.5], [0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]] : [[0.5, 0.5]]; return pts.every(function (q) { return dmap[Math.floor(lot[1] + (lot[3] - lot[1]) * q[1]) * W + Math.floor(lot[0] + (lot[2] - lot[0]) * q[0])] === k; }); };
+      var place = function (lot0, depth) {
+        var lot = fit(lot0, min);
+        if (!lot || !inside(lot, depth > 0)) {
+          // cut by a road, a canal or the district's edge: try each half, so the block still fills
+          var w0 = lot0[2] - lot0[0], d0 = lot0[3] - lot0[1];
+          if (depth < 2 && Math.max(w0, d0) >= 2 * min + 8) {
+            if (w0 >= d0) { var xm = lot0[0] + Math.round(w0 / 2); place([lot0[0], lot0[1], xm - 2, lot0[3]], depth + 1); place([xm + 2, lot0[1], lot0[2], lot0[3]], depth + 1); }
+            else { var ym = lot0[1] + Math.round(d0 / 2); place([lot0[0], lot0[1], lot0[2], ym - 2], depth + 1); place([lot0[0], ym + 2, lot0[2], lot0[3]], depth + 1); }
+          }
+          return;
+        }
         var room = heroRoom(lot);
         if (room < 26) { forecourt(sc, st, lot, lr); return; }
         if (lr() < gr[5]) { openLot(sc, st, lot, lr); return; }
-        dress(sc, st, lot, lr, d.id, room, onFront(lot), lot0.big && lot[2] - lot[0] > 50 && lot[3] - lot[1] > 50);
-      });
+        dress(sc, st, lot, lr, d.id, room, onFront(lot), depth === 0 && lot0.big && lot[2] - lot[0] > 50 && lot[3] - lot[1] > 50);
+      };
+      lots(st, bx0 + 3, by0 + 3, bx1 - 3, by1 - 3, lr).forEach(function (lot0) { place(lot0, 0); });
     }
   });
 

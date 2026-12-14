@@ -1,6 +1,6 @@
 // Miami Sweet: the catalogue of ordinary buildings that gives each neighbourhood its own look.
 // Homes: Caribbean bungalows, Mediterranean houses, mid-century homes, townhouse rows, garden
-// apartments, trailer parks and condo towers. Main roads: gas stations, fast food, motels, big-box
+// apartments and trailer parks (towers are in towers.js). Main roads: gas stations, fast food, motels, big-box
 // stores, garages. Big lots: churches, schools with their fields, parking garages. Every builder
 // varies its own colours, roofs and details, so no two streets repeat.
 
@@ -147,27 +147,6 @@ function trailerPark(sc, x0, y0, x1, y1, p) {
   }
   return b;
 }
-// A beach or bay condo tower: white balconies stacked over blue glass, on a podium with a pool deck.
-function condoTower(sc, x0, y0, x1, y1, p) {
-  var b = sc.bld(Object.assign({ name: 'Condo tower' }, p), x0, y0, x1, y1), r = rngf(p.seed || b.oid * 79);
-  var fh = 5, F = Math.max(6, Math.min(p.floors || (12 + Math.floor(r() * 22)), Math.floor(((p.room || 999) - 12) / fh))), podH = 10, H = podH + F * fh;
-  var white = C('#f4f2ee'), glass = pick(r, [C('#3d6a8c'), C('#4f7f9a'), C('#365a7a'), C('#5a8aa6')]);
-  sc.add(boxP(x0 + 1, y0 + 1, 0, x1 - 1, y1 - 1, podH, windowed(b, C('#e6e1d6'), 5, { cw: 6 }), b));
-  var tx0 = x0 + 4, ty0 = y0 + 4, tx1 = x1 - 4, ty1 = y1 - 4;
-  if (tx1 - tx0 > ty1 - ty0 + 10) tx1 = tx0 + (ty1 - ty0) + 10; else if (ty1 - ty0 > tx1 - tx0 + 10) ty1 = ty0 + (tx1 - tx0) + 10;
-  sc.add(boxP(tx0, ty0, podH, tx1, ty1, H, function (o, fc, u, v) {
-    if (!fc) { setA(o, white); return; } var ui = Math.floor(u), vi = Math.floor(v - podH + 0.0001);
-    if (fc.f === 'T') { roofTop(o, fc, u, v, b, white); return; }
-    var vf = ((Math.floor(v) % fh) + fh) % fh;
-    if (vf === 0) { setA(o, white); return; }
-    if (ui % 8 === 0 || ui < 1 || ui > fc.Lu - 2) { setA(o, mul(white, 0.93)); return; }
-    setA(o, glass); o.fl |= GLASS; if (vf >= 2) { var k = hh(b.oid * 7 + (ui >> 3), Math.floor(v / fh), 11); setE(o, 1, k < 0.8 ? P.warm : P.cool, k); }
-  }, b));
-  sc.add(boxP(tx1 + 1, ty0 + 2, podH, Math.min(x1 - 1, tx1 + 12), Math.min(y1 - 1, ty0 + 10), podH + 0.5, poolMat, b));
-  sc.add(boxP(tx0 + 3, ty0 + 3, H, tx0 + 9, ty0 + 9, H + 4, topSide(C('#d8d4ce'), C('#b8b3ac')), b));
-  return b;
-}
-
 // ---- main-road frontage ----
 function gasStation(sc, x0, y0, x1, y1, p) {
   var r = rngf(p.seed || 7), brand = pick(r, [C('#d8392f'), C('#2f6fa8'), C('#2f8f6a'), C('#f2a13a')]), b = sc.bld(Object.assign({ name: 'Gas station' }, p), x0, y0, x1, y1);
@@ -376,6 +355,21 @@ function catalogue(sc, st, lot, r, did, room, front, big, seed) {
   if (!choice) return undefined;
   return buildKind(choice[0], sc, x0, y0, x1, y1, seed, room, did, r, choice[2], st);
 }
+// Builds on no more than mw by md of a big lot, in its far corner, and parks cars on the rest.
+function capped(sc, x0, y0, x1, y1, mw, md, r, build) {
+  var cx1 = Math.min(x1, x0 + mw), cy1 = Math.min(y1, y0 + md);
+  if (x1 - cx1 >= 14) parkedRows(sc, cx1, y0, x1, y1, r);
+  if (y1 - cy1 >= 14) parkedRows(sc, x0, cy1, cx1, y1, r);
+  return build(x0, y0, cx1, cy1);
+}
+// A car park: painted stalls in rows, most of them taken.
+function parkedRows(sc, x0, y0, x1, y1, r) {
+  sc.fill(x0, y0, x1, y1, 9);
+  for (var y = y0 + 3; y + 11 < y1 - 1; y += 15) for (var x = x0 + 3; x + 8 < x1 - 2; x += 8) {
+    sc.fill(x, y, x + 1, y + 11, 10);
+    if (r() < 0.65) addParked(sc, x + 4.5, y + 5.5, 'Y', r() < 0.5 ? 1 : -1, pick(r, CARS), { lights: false });
+  }
+}
 function shopFront(sc, x0, y0, x1, y1, seed, did, r) {
   var fits = (SHOP_SIGNS[did] || SHOP_SIGNS._).filter(function (t) { return t.length * 4 + 4 <= y1 - y0 - 4; });
   return havanaShop(sc, x0, y0, x1, y1, { floors: 1 + (r() < 0.3 ? 1 : 0), sign: fits.length && r() < 0.8 ? pick(r, fits) : null, seed: seed, setback: 3,
@@ -396,17 +390,17 @@ function buildKind(kind, sc, x0, y0, x1, y1, seed, room, did, r, palette, st) {
       return apartment(sc, x0, y0, x1, y1, { seed: seed, floors: fewer(2 + Math.floor(r() * 2), function (F) { return F * 8 + 9; }, room), wall: kind === 'mimoApts' ? pick(r, MIMO) : undefined });
     case 'apartment': return apartment(sc, x0, y0, x1, y1, { seed: seed, floors: fewer(3 + Math.floor(r() * 4), function (F) { return F * 8 + 9; }, room) });
     case 'trailers': return w >= 40 && d >= 30 ? trailerPark(sc, x0, y0, x1, y1, { seed: seed }) : bungalow(sc, x0, y0, x1, y1, { seed: seed, palette: SOFT });
-    case 'condo': var sk = SKYLINE[did] || [12, 34]; return condoTower(sc, x0, y0, x1, y1, { seed: seed, room: room, floors: sk[0] + Math.floor(r() * (sk[1] - sk[0])) });
-    case 'glass': var gk = SKYLINE[did] || [10, 26]; return glassTower(sc, x0, y0, x1, y1, { floors: fewer(gk[0] + Math.floor(r() * (gk[1] - gk[0])), function (F) { return 18 + F * 6; }, room), seed: seed, crownNeon: r() < 0.3 ? pick(r, CROWNS) : undefined });
+    case 'condo': var sk = SKYLINE[did] || [12, 34]; return skyTower(sc, x0, y0, x1, y1, { kind: 'condo', did: did, seed: seed, room: room, floors: sk[0] + Math.floor(r() * (sk[1] - sk[0])) });
+    case 'glass': var gk = SKYLINE[did] || [10, 26]; return skyTower(sc, x0, y0, x1, y1, { kind: 'office', did: did, seed: seed, room: room, floors: gk[0] + Math.floor(r() * (gk[1] - gk[0])), crownNeon: r() < 0.3 ? pick(r, CROWNS) : undefined });
     case 'midTower': return midTower(sc, x0, y0, x1, y1, { floors: fewer(7 + Math.floor(r() * 6), function (F) { return 8 + F * 7; }, room), seed: seed });
     case 'garage': return parkingGarage(sc, x0, y0, x1, y1, { seed: seed, room: room });
     case 'workshop': return warehouse(sc, x0, y0, x1, y1, { seed: seed, mural: r() < 0.35, height: 10 + Math.floor(r() * 5) });
     case 'shop': return shopFront(sc, x0, y0, x1, y1, seed, did, r);
-    case 'gas': return w >= 40 && d >= 30 ? gasStation(sc, x0, y0, x1, y1, { seed: seed }) : shopFront(sc, x0, y0, x1, y1, seed, did, r);
+    case 'gas': return w >= 40 && d >= 30 ? capped(sc, x0, y0, x1, y1, 64, 52, r, function (a, b2, c, e) { return gasStation(sc, a, b2, c, e, { seed: seed }); }) : shopFront(sc, x0, y0, x1, y1, seed, did, r);
     case 'food': return w >= 36 && d >= 26 ? fastFood(sc, x0, y0, x1, y1, { seed: seed }) : shopFront(sc, x0, y0, x1, y1, seed, did, r);
     case 'motel': return w >= 36 && d >= 36 ? motel(sc, x0, y0, x1, y1, { seed: seed }) : shopFront(sc, x0, y0, x1, y1, seed, did, r);
     case 'bigbox': return w >= 56 && d >= 40 ? bigBox(sc, x0, y0, x1, y1, { seed: seed }) : shopFront(sc, x0, y0, x1, y1, seed, did, r);
-    case 'auto': return w >= 26 && d >= 22 ? autoShop(sc, x0, y0, x1, y1, { seed: seed }) : shopFront(sc, x0, y0, x1, y1, seed, did, r);
+    case 'auto': return w >= 26 && d >= 22 ? capped(sc, x0, y0, x1, y1, 56, 44, r, function (a, b2, c, e) { return autoShop(sc, a, b2, c, e, { seed: seed }); }) : shopFront(sc, x0, y0, x1, y1, seed, did, r);
     case 'school': return w >= 70 && d >= 50 ? school(sc, x0, y0, x1, y1, { seed: seed }) : church(sc, x0, y0, x1, y1, { seed: seed });
     case 'church': return w >= 40 && d >= 30 ? church(sc, x0, y0, x1, y1, { seed: seed }) : shopFront(sc, x0, y0, x1, y1, seed, did, r);
     case 'deco': return undefined;

@@ -15,6 +15,20 @@ function greaterMiami(ctx) {
     var gen = GEN[STYLE[d.id]];
     if (gen) gen(ctx, d, k, STYLE[d.id], rngf(k * 104729 + 7));
   });
+  // where a main road or a canal cut a street plan short: houses backing onto the water, and
+  // trees over any stretch of ground still bare
+  ctx.city.districts.forEach(function (d, k) {
+    var st = STYLE[d.id]; if (st !== 'suburb' && st !== 'estate') return;
+    var r = rngf(k * 7349 + 11), est = st === 'estate', box = dBox(ctx, d);
+    var build = function (x0, y0, x1, y1) { if (est) estateHouse(ctx, k, x0, y0, x1, y1, r); else suburbHouse(ctx, k, x0, y0, x1, y1, r); };
+    ctx.city.waterways.forEach(function (w) { lotsAlong(ctx, k, w.path.map(function (p) { return [p[0] * S, p[1] * S]; }), w.width * S / 2 + 3, est ? 40 : 26, est ? 46 : 30, build, r); });
+    for (var y = box[1]; y < box[3]; y += 14) for (var x = box[0]; x < box[2]; x += 14) {
+      var X = x + r() * 11, Y = y + r() * 11;
+      if (r() > (est ? 0.55 : 0.4) || !openRect(ctx, k, X - 12, Y - 12, X + 12, Y + 12)) continue;
+      var gi = ctx.g[(Y | 0) * ctx.W + (X | 0)]; if (gi !== 3 && gi !== 4 && gi !== 20) continue;
+      if (r() < 0.25) addPalm(ctx.sc, X, Y, 18 + Math.floor(r() * 9), Math.floor(r() * 1000)); else addTree(ctx.sc, X, Y, 4 + Math.floor(r() * 4), Math.floor(r() * 100));
+    }
+  });
   mangroves(ctx);
 }
 
