@@ -2,6 +2,7 @@ extends PhoneApp
 ## Real Estate: dens and garages for sale. Buying works like any job: pay,
 ## wait for the closing, collect the keys. Maps opens a listing here when
 ## you tap a den or garage you don't own, and Back returns to the map.
+## Owned dens show their equipment and offer a way back to accepted work.
 
 ## The listing to bring forward (a job id), e.g. from Maps or a text.
 var highlight := ""
@@ -10,7 +11,7 @@ var cards: Dictionary = {}
 var buy_buttons: Dictionary = {}
 var _scroll: ScrollContainer
 var _content: VBoxContainer
-var _closing: Dictionary = {}
+var _countdowns: Dictionary = {}
 
 
 func build() -> void:
@@ -41,7 +42,7 @@ func refresh(now: int) -> void:
 	StreetStyle.clear(_content)
 	cards.clear()
 	buy_buttons.clear()
-	_closing.clear()
+	_countdowns.clear()
 	_content.add_child(section("Listings from Dina Reyes"))
 	for job in listings():
 		var card := _card(job, now)
@@ -58,10 +59,10 @@ func _bring_forward() -> void:
 
 
 func tick(now: int) -> void:
-	for uid: String in _closing:
-		var label: Label = _closing[uid][0]
+	for countdown: Array in _countdowns.values():
+		var label: Label = countdown[0]
 		if is_instance_valid(label):
-			label.text = "Closing  ·  ready in " + Ledger.duration(maxi(0, int(_closing[uid][1]) - now))
+			label.text = _timing(countdown[1], countdown[2], now)
 
 
 func _card(job: AcquireJob, now: int) -> PanelContainer:
@@ -70,6 +71,9 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 	var place := city.place(job.place)
 	var district := city.district(place.district) if place else null
 	var asset := job.asset
+	var owned := job.once and state.owns_def(asset.id)
+	var owned_den := state.den_at(job.place) if owned and asset.kind == AssetDef.Kind.DEN else {}
+	var activity := _den_activity(state, job.place) if not owned_den.is_empty() else {}
 	var chosen := job.id == highlight
 	var layout := StreetStyle.column(0)
 	var card := PanelContainer.new()
@@ -82,18 +86,20 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 	layout.add_child(StreetStyle.margin(content, 12, 10, 12, 12))
 	var width := text_width() - 24.0
 	var affordable := state.cash >= job.price
-	var price := StreetStyle.label(Ledger.money(job.price), 16, StreetStyle.MINT if affordable else StreetStyle.PAPER, StreetStyle.PIXEL)
-	price.name = "ListingPrice"
-	StreetStyle.fit_pixel(price, 16, width)
-	price.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var price_width := StreetStyle.PIXEL.get_string_size(price.text, HORIZONTAL_ALIGNMENT_LEFT, -1, price.get_theme_font_size("font_size")).x
-	var inline_price := price_width <= width * 0.48
-	var heading: BoxContainer = StreetStyle.row(8) if inline_price else StreetStyle.column(3)
+	var den_owned := not owned_den.is_empty()
+	var badge := StreetStyle.label("Owned" if den_owned else Ledger.money(job.price), 16,
+		StreetStyle.MINT if den_owned or affordable else StreetStyle.PAPER, StreetStyle.PIXEL)
+	badge.name = "OwnedDen" if den_owned else "ListingPrice"
+	StreetStyle.fit_pixel(badge, 16, width)
+	badge.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var badge_width := StreetStyle.PIXEL.get_string_size(badge.text, HORIZONTAL_ALIGNMENT_LEFT, -1, badge.get_theme_font_size("font_size")).x
+	var inline_badge := badge_width <= width * 0.48
+	var heading: BoxContainer = StreetStyle.row(8) if inline_badge else StreetStyle.column(3)
 	var name_label := StreetStyle.wrap(StreetStyle.label(asset.title, 16, StreetStyle.PAPER, StreetStyle.PIXEL),
-		width - (price_width + 8.0 if inline_price else 0.0))
+		width - (badge_width + 8.0 if inline_badge else 0.0))
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_child(name_label)
-	heading.add_child(price)
+	heading.add_child(badge)
 	content.add_child(heading)
 	var location := PackedStringArray()
 	if district:
@@ -103,7 +109,13 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 	if not location.is_empty():
 		content.add_child(StreetStyle.wrap(StreetStyle.label("  ·  ".join(location), 8, StreetStyle.MUTED, StreetStyle.PIXEL), width))
 	var feature := ""
-	if asset.kind == AssetDef.Kind.DEN:
+	if den_owned:
+		var station := str(owned_den.get("station", ""))
+		feature = ProductionCatalog.STATIONS.get(station, "Basic bench")
+		var batches := int(owned_den.get("batches", 1))
+		if ProductionCatalog.STATIONS.has(station) and batches > 1:
+			feature += "  ·  %d× batches" % batches
+	elif asset.kind == AssetDef.Kind.DEN:
 		feature = "Production site"
 	else:
 		feature = "%d bay%s for vehicles" % [asset.capacity, "" if asset.capacity == 1 else "s"]
@@ -111,19 +123,26 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 		feature += "  ·  " + asset.inventory_effect()
 	var facts := StreetStyle.column(5)
 	var kind_icon := "den" if asset.kind == AssetDef.Kind.DEN else "garage"
-	for fact in [[kind_icon, feature], ["clock", "Closing takes " + Ledger.duration(job.seconds)]]:
-		var line := StreetStyle.row(7)
-		line.add_child(StreetStyle.icon(fact[0], 16, StreetStyle.GOLD, 1))
-		var caption := StreetStyle.wrap(StreetStyle.label(fact[1], 13, StreetStyle.PAPER), width - 36.0)
-		caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		line.add_child(caption)
-		facts.add_child(line)
+	var equipment := StreetStyle.label(feature, 13, StreetStyle.PAPER)
+	if den_owned:
+		equipment.name = "DenEquipment"
+	facts.add_child(_fact(kind_icon, equipment, width))
+	if not den_owned:
+		facts.add_child(_fact("clock", StreetStyle.label("Closing takes " + Ledger.duration(job.seconds), 13, StreetStyle.PAPER), width))
+	elif not activity.is_empty():
+		var work := SavedJob.for_display(phone.catalog, activity)
+		var status := _countdown(work.title, activity, now)
+		status.name = "DenJob"
+		facts.add_child(_fact("clock", status, width))
 	var rule := ColorRect.new()
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rule.color = StreetStyle.PANEL.lerp(StreetStyle.LINE, 0.6)
 	rule.custom_minimum_size.y = 1
 	content.add_child(rule)
 	content.add_child(facts)
+	if den_owned:
+		content.add_child(_den_map_button(job, activity, now))
+		return card
 
 	var deal := {}
 	for c in state.contracts:
@@ -132,11 +151,11 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 	var actions := StreetStyle.row(10)
 	content.add_child(actions)
 	var main: Button
-	if state.owns_def(asset.id) and job.once:
-		var owned := StreetStyle.kicker("OWNED", StreetStyle.MINT, 15)
-		owned.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		owned.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		actions.add_child(owned)
+	if owned:
+		var ownership := StreetStyle.kicker("OWNED", StreetStyle.MINT, 15)
+		ownership.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ownership.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		actions.add_child(ownership)
 	elif not deal.is_empty() and now >= int(deal.due):
 		main = StreetStyle.button("Collect keys", StreetStyle.MINT, StreetStyle.INK, 16)
 		var uid: String = deal.uid
@@ -144,17 +163,16 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 			phone.collect(uid)
 			refresh(phone.now()))
 	elif not deal.is_empty():
-		var clock := StreetStyle.label("Closing  ·  ready in " + Ledger.duration(maxi(0, int(deal.due) - now)), 14, StreetStyle.GOLD)
+		var clock := _countdown("Closing", deal, now)
 		clock.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		clock.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		actions.add_child(clock)
-		_closing[deal.uid] = [clock, int(deal.due)]
 	else:
 		var lock := job.lock(state)
 		var why := str(lock.reason) if not lock.is_empty() else job.blocked_reason(state)
 		if why.is_empty():
 			main = StreetStyle.button("Buy", StreetStyle.GOLD, StreetStyle.INK, 16)
-			main.accessibility_name = "Buy %s for %s" % [asset.title, price.text]
+			main.accessibility_name = "Buy %s for %s" % [asset.title, badge.text]
 			var id := job.id
 			main.pressed.connect(func() -> void:
 				var result: String = phone.start_job(id)
@@ -177,6 +195,50 @@ func _card(job: AcquireJob, now: int) -> PanelContainer:
 	on_map.pressed.connect(func() -> void: phone.follow("maps:" + place_id))
 	actions.add_child(on_map)
 	return card
+
+
+func _fact(icon: String, caption: Label, width: float) -> Control:
+	var line := StreetStyle.row(7)
+	line.add_child(StreetStyle.icon(icon, 16, StreetStyle.GOLD, 1))
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(StreetStyle.wrap(caption, width - 36.0))
+	return line
+
+
+func _countdown(title: String, deal: Dictionary, now: int) -> Label:
+	var due := int(deal.due)
+	var label := StreetStyle.label(_timing(title, due, now), 13, StreetStyle.MINT if due <= now else StreetStyle.GOLD)
+	if due > now:
+		_countdowns[deal.uid] = [label, title, due]
+	return label
+
+
+func _timing(title: String, due: int, now: int) -> String:
+	var status := "Ready to collect" if due <= now else "ready in " + Ledger.duration(due - now)
+	return "%s  ·  %s" % [title, status]
+
+
+func _den_activity(state: GameState, site: String) -> Dictionary:
+	var activity := {}
+	for deal in state.contracts:
+		if ActionContract.site(deal) == site and (activity.is_empty() or int(deal.due) < int(activity.due)):
+			activity = deal
+	return activity
+
+
+func _den_map_button(listing: AcquireJob, deal: Dictionary, now: int) -> Button:
+	var idle := deal.is_empty()
+	var caption := "Open in Maps" if idle else "View job"
+	var fill := StreetStyle.MINT if not idle and int(deal.due) <= now else StreetStyle.VIOLET
+	var key := StreetStyle.button(caption, fill, StreetStyle.INK, 16)
+	key.name = "DenMap"
+	key.custom_minimum_size.y = 44
+	key.accessibility_name = ("Open %s in Maps" if idle else "View the job at %s") % listing.asset.title
+	var link: String = "maps:" + listing.place if idle else phone.contract_link(deal)
+	key.pressed.connect(func() -> void:
+		highlight = listing.id
+		phone.follow(link))
+	return key
 
 
 ## The property in its street, cut from the map in the light the map has now,
