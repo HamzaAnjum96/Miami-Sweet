@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ProcessJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/process_job.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "peanut_brittle"
+title = "Make peanut brittle"
+blurb = "Fold peanuts into the syrup and cool the slab on the bench."
+verb = "Make brittle"
+seconds = 45
+rep = 3
+ingredients = Dictionary[String, int]({"peanut": 2, "sugar_syrup": 1})
+products = Dictionary[String, int]({"peanut_brittle": 1})
+station = "confectionery"
+legal_ingredients = Array[String](["peanut"])

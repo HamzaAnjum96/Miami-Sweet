@@ -250,6 +250,10 @@ func _phone(folder: String) -> void:
 	await _phone_upgrade(ui)
 	await _supplier_link(ui)
 	await _static_offer_after_save(ui)
+	await _production_entry(ui)
+	await _nested_supplier_links(ui)
+	await _incoming_stock_link(ui)
+	await _owned_den_card(ui)
 	_pin_status(ui.apps["maps"].board.markers["palm_arcade"])
 	ui.queue_free()
 	await process_frame
@@ -346,6 +350,223 @@ func _static_offer_after_save(ui) -> void:
 		await process_frame
 	check(ui.state.contracts.any(func(deal: Dictionary) -> bool: return deal.job == "arcade_sale")
 		and maps.notice.is_empty(), "the first tap starts a regular sale after an unrelated save")
+
+
+func _production_entry(ui) -> void:
+	ui.follow("maps:stack_calle_ocho")
+	await process_frame
+	var maps = ui.apps["maps"]
+	var pay := maps.sheet_content.find_child("PayValue", true, false) as Label
+	check(pay != null and pay.get_parent().get_parent() is HBoxContainer
+		and pay.text.contains("milkshake"), "the compact quote gives a long product name a full row")
+	check(maps.route_button != null and maps.route_button.text == "Find a den",
+		"a finished-product order can point a player without property to a den")
+	if not maps.route_button:
+		return
+	var cash_before: int = ui.state.cash
+	maps.route_button.pressed.emit()
+	await process_frame
+	check(ui.current == "estate" and ui.apps["estate"].highlight == "buy_stash_flat"
+		and ui.state.cash == cash_before and ui.state.assets.is_empty(),
+		"the order opens the den listing for inspection")
+	check(ui.back() and maps.selected == "stack_calle_ocho", "Back returns from the listing to the buyer")
+
+	ui.state.add_asset((ui.catalog["buy_safe_house"] as AcquireJob).asset, "safe_house")
+	ui.state.den_at("safe_house")["station"] = "confectionery"
+	ui.state.den_at("safe_house")["batches"] = 2
+	maps.refresh(ui.now())
+	await process_frame
+	if not maps.route_button:
+		check(false, "the buyer can show a station switch if all dens are equipped")
+		return
+	maps.route_button.pressed.emit()
+	await process_frame
+	var brief: Label = maps.sheet_content.get_node_or_null("JobBrief")
+	check(maps.focus_job == "setup~safe_house~drinks~1" and maps.action_button != null
+		and maps.action_button.text == "Switch station" and brief != null and brief.text.contains("batch upgrade"),
+		"the switch quote explains which equipment investment it replaces")
+	check(ui.back() and maps.selected == "stack_calle_ocho", "Back returns from the station quote to the buyer")
+
+	ui.state.add_asset((ui.catalog["buy_stash_flat"] as AcquireJob).asset, "stash_flat")
+	maps.refresh(ui.now())
+	await process_frame
+	if not maps.route_button:
+		check(false, "the buyer can open station setup at the newly available flat")
+		return
+	maps.route_button.pressed.emit()
+	await process_frame
+	check(maps.focus_job == "setup~stash_flat~drinks~1" and maps.action_button != null
+		and maps.action_button.text == "Install station", "the order prefers an idle, unfitted den")
+	if not maps.action_button:
+		return
+	maps.action_button.pressed.emit()
+	await process_frame
+	var installation: Dictionary = {}
+	for deal: Dictionary in ui.state.contracts:
+		if deal.job == "setup~stash_flat~drinks~1":
+			installation = deal
+			break
+	check(not installation.is_empty(), "installation starts only after taking the setup action")
+	if installation.is_empty():
+		return
+	ui.follow("maps:stack_calle_ocho")
+	await process_frame
+	check(maps.route_button != null and maps.route_button.text == "View station installation",
+		"the buyer leads back to an installation already underway")
+	if not maps.route_button:
+		return
+	maps.route_button.pressed.emit()
+	await process_frame
+	check(maps.focus_job == installation.job and maps.selected == "stash_flat",
+		"the shortcut brings the paid installation into view")
+	ui.now_override = int(installation.due)
+	maps.tick(ui.now_override)
+	await process_frame
+	if maps.action_button and maps.action_button.text == "Collect":
+		maps.action_button.pressed.emit()
+		await process_frame
+	check(ui.state.den_at("stash_flat").get("station", "") == "drinks" and ui.state.knows_ingredient("milk")
+		and ui.state.den_at("safe_house").get("batches", 0) == 2,
+		"collection fits the new station and preserves the existing bench")
+	check(ui.back() and maps.selected == "stack_calle_ocho", "the buyer stays in the trail after station collection")
+
+
+func _nested_supplier_links(ui) -> void:
+	ui.follow("maps:stack_calle_ocho")
+	await process_frame
+	var maps = ui.apps["maps"]
+	check(maps.route_button != null and maps.route_button.text.begins_with("Get milkshakes"),
+		"an order with missing products can open the equipped den")
+	if not maps.route_button:
+		return
+	maps.route_button.pressed.emit()
+	await process_frame
+	check(maps.focus_job == "recipe~stash_flat~milkshake" and maps.route_button != null
+		and maps.route_button.text.begins_with("Get milk cartons"), "the recipe can link onward to its own ingredient")
+	var result: Label = maps.sheet_content.find_child("GetValue", true, false)
+	check(result != null and result.get_line_count() == 1, "the compact Large Text quote keeps the recipe result on one line")
+	if not maps.route_button:
+		return
+	maps.route_button.pressed.emit()
+	await process_frame
+	check(maps.selected == "dairy_farm", "the ingredient shortcut opens the dairy")
+	check(ui.back() and maps.focus_job == "recipe~stash_flat~milkshake", "Back returns to the recipe")
+	check(ui.back() and maps.selected == "stack_calle_ocho", "a second Back returns to the original buyer")
+
+
+func _incoming_stock_link(ui) -> void:
+	ui.state.den_at("safe_house")["station"] = "drinks"
+	ui.state.stock["milk"] = 3
+	ui.state.stock["sugar_syrup"] = 3
+	var recipe := "recipe~stash_flat~milkshake"
+	var started: String = ui.start_job(recipe)
+	check(started.is_empty(), "a milkshake batch is underway with a second kitchen free")
+	if not started.is_empty():
+		return
+	var batch: Dictionary = ui.state.contracts[-1]
+	ui.state.trade_capacity["stack_calle_ocho"] = 2
+	ui.follow("maps:stack_calle_ocho")
+	await process_frame
+	var maps = ui.apps["maps"]
+	check(maps.route_button != null and maps.route_button.text == "Get milkshakes at Safe House",
+		"the buyer can still point to another producer if the incoming batch falls short")
+
+	ui.state.stock["milkshake"] = 1
+	maps.refresh(ui.now())
+	await process_frame
+	var incoming: bool = maps.route_button != null and maps.route_button.text == "View stock at Stash Flat"
+	check(incoming, "the buyer points to the running batch when it covers the rest of the order")
+	if not incoming:
+		return
+	maps.route_button.pressed.emit()
+	await process_frame
+	check(maps.selected == "stash_flat" and maps.showing_contract(batch.uid) and ui.state.count("milk") == 2,
+		"opening the batch selects its ticket without spending ingredients")
+	check(ui.back() and maps.selected == "stack_calle_ocho", "Back returns to the buyer while the batch runs")
+
+	ui.now_override = int(batch.due)
+	maps.refresh(ui.now())
+	await process_frame
+	var ready: bool = maps.route_button != null and maps.route_button.text == "Ready at Stash Flat"
+	check(ready, "the buyer indicates when the existing batch is ready to collect")
+	if not ready:
+		return
+	maps.route_button.pressed.emit()
+	await process_frame
+	var collectable: bool = (maps.showing_contract(batch.uid) and maps.action_button != null
+		and maps.action_button.text == "Collect")
+	check(collectable, "ready stock opens the collection ticket")
+	if not collectable:
+		return
+	maps.action_button.pressed.emit()
+	await process_frame
+	check(ui.back() and maps.selected == "stack_calle_ocho" and ui.state.count("milkshake") == 2
+		and maps.route_button == null and maps.action_button != null and maps.action_button.text == "Start sale",
+		"collecting fills the order and leaves the sale available")
+
+
+func _owned_den_card(ui) -> void:
+	const LISTING := "buy_safe_house"
+	const WORK := "recipe~safe_house~milkshake"
+	var started: String = ui.start_job(WORK)
+	check(started.is_empty(), "an equipped property has a running batch to show in Real Estate")
+	if not started.is_empty():
+		return
+	var batch: Dictionary = ui.state.contracts[-1]
+	var stock_before: int = ui.state.count("milkshake")
+	var cash_before: int = ui.state.cash
+	ui.open_app("estate")
+	await process_frame
+	var estate = ui.apps["estate"]
+	var card: Control = estate.cards[LISTING]
+	var equipment := card.find_child("DenEquipment", true, false) as Label
+	var status := card.find_child("DenJob", true, false) as Label
+	var route := card.find_child("DenMap", true, false) as Button
+	check(equipment != null and equipment.text.contains("Drinks station") and equipment.text.contains("2× batches")
+		and card.find_child("ListingPrice", true, false) == null,
+		"the owned den card shows its real equipment and batch size in place of the listing price")
+	check(status != null and status.text.contains("Blend a milkshake") and status.text.contains("ready in"),
+		"the property names its current production job and remaining time")
+	var unopened: Control = estate.cards["buy_warehouse"]
+	check(unopened.find_child("ListingPrice", true, false) is Label, "unowned properties still show the asking price")
+	if not status or not route:
+		return
+	ui.now_override = int(batch.due) - 4
+	estate.tick(ui.now_override)
+	check(status.text.ends_with("4 sec"), "the den countdown updates without reopening Real Estate")
+	route.pressed.emit()
+	await process_frame
+	var maps = ui.apps["maps"]
+	check(maps.selected == "safe_house" and maps.showing_contract(batch.uid)
+		and ui.state.cash == cash_before and ui.state.count("milkshake") == stock_before,
+		"the property opens its exact job ticket without charging or collecting")
+	check(ui.back() and ui.current == "estate" and estate.highlight == LISTING,
+		"Back restores the owned property on the Real Estate page")
+
+	ui.now_override = int(batch.due)
+	estate.refresh(ui.now())
+	await process_frame
+	card = estate.cards[LISTING]
+	status = card.find_child("DenJob", true, false) as Label
+	route = card.find_child("DenMap", true, false) as Button
+	check(status != null and status.text.contains("Ready to collect") and route != null,
+		"the den card shows when the batch is ready")
+	if not route:
+		return
+	route.pressed.emit()
+	await process_frame
+	check(maps.showing_contract(batch.uid) and maps.action_button != null and maps.action_button.text == "Collect",
+		"the ready badge leads to the regular collection action")
+	if not maps.action_button or maps.action_button.text != "Collect":
+		return
+	maps.action_button.pressed.emit()
+	await process_frame
+	check(ui.back() and ui.current == "estate" and ui.state.count("milkshake") == stock_before + 2,
+		"collecting pays the batch and returns to the property")
+	card = estate.cards[LISTING]
+	route = card.find_child("DenMap", true, false) as Button
+	check(route != null and route.text == "Open in Maps" and card.find_child("DenJob", true, false) == null,
+		"an idle den links to the workshop and clears settled work")
 
 
 func _pin_status(pin: PinButton) -> void:

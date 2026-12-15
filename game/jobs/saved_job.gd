@@ -9,6 +9,7 @@ const CARD_KINDS := {
 	ActionContract.Kind.PRODUCTION: "DEN",
 	ActionContract.Kind.ACQUISITION: "BUY",
 	ActionContract.Kind.ROUTE_UPGRADE: "ROUTE",
+	ActionContract.Kind.DEN_CONFIGURATION: "SETUP",
 }
 var _contract: Dictionary
 

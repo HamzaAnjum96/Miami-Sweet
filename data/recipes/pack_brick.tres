@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ProcessJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/process_job.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "pack_brick"
+title = "Pack a sugar brick"
+blurb = "Pack twenty baggies into a single brick for storage and orders."
+verb = "Pack a brick"
+seconds = 20
+rep = 0
+input_item = "baggie"
+input_amount = 20
+output_item = "brick"
+output_amount = 1

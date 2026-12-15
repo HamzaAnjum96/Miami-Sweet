@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ProcessJob" format=3]
+
+[ext_resource type="Script" path="res://game/jobs/process_job.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "milkshake"
+title = "Blend a milkshake"
+blurb = "Use a chilled carton of milk and prepared sugar syrup."
+verb = "Blend milkshakes"
+seconds = 35
+rep = 3
+ingredients = Dictionary[String, int]({"milk": 1, "sugar_syrup": 1})
+products = Dictionary[String, int]({"milkshake": 1})
+station = "drinks"
+legal_ingredients = Array[String](["milk"])

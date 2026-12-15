@@ -25,6 +25,7 @@ static func at(place: String, state: GameState, catalog: Dictionary, now: int, m
 	var upgrade := trades.upgrade_at(place, state)
 	if upgrade:
 		offers.append(upgrade)
+	offers.append_array(ProductionCatalog.shared().offers_at(place, state))
 	for listed in offers:
 		# A job that follows an earlier choice shows the terms that choice set.
 		var job := listed.current(state)

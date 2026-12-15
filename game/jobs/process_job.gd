@@ -7,8 +7,14 @@ extends Job
 @export var input_amount := 1
 @export var output_item := "baggie"
 @export var output_amount := 20
+## Recipes can specify a bundle on either side. Older jobs use the single item fields.
+@export var ingredients: Dictionary[String, int] = {}
+@export var products: Dictionary[String, int] = {}
+@export var station := ""
+@export var legal_ingredients: Array[String] = []
 ## When assigned, work uses this owned property's rooms even if the pin moves.
 @export var den_asset: AssetDef
+var batches := 1
 
 
 func kind() -> String:
@@ -29,8 +35,15 @@ func work_site(state: GameState) -> String:
 
 
 func cost(_state: GameState) -> Dictionary:
-	return {"items": {input_item: input_amount}}
+	return _batch(ingredients if not ingredients.is_empty() else {input_item: input_amount})
 
 
 func reward(_state: GameState) -> Dictionary:
-	return {"items": {output_item: output_amount}}
+	return _batch(products if not products.is_empty() else {output_item: output_amount})
+
+
+func _batch(items: Dictionary) -> Dictionary:
+	var quantities := {}
+	for item: String in items:
+		quantities[item] = int(items[item]) * batches
+	return {"items": quantities}
