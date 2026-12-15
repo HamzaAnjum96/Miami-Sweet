@@ -1106,15 +1106,8 @@ func _event_chip(deal: Dictionary, width: float) -> Control:
 	var chip := PanelContainer.new()
 	chip.name = "EventChip"
 	chip.add_theme_stylebox_override("panel", StreetStyle.box(Color(tint, 0.18), 4, Color(tint, 0.7), 1))
-	var effects := PackedStringArray()
-	if int(deal.reward.get("cash", 0)) > int(deal.usual.cash):
-		effects.append("better price")
-	if int(deal.seconds) < int(deal.usual.seconds):
-		effects.append("shorter wait")
-	var caption := " + ".join(names)
-	if not effects.is_empty():
-		caption += "  ·  " + ", ".join(effects)
-	var line := StreetStyle.wrap(StreetStyle.label(caption, 12, tint), width - 16.0)
+	# The terms already show the usual price and time beside the event rate.
+	var line := StreetStyle.wrap(StreetStyle.label(" + ".join(names), 12, tint), width - 16.0)
 	chip.add_child(StreetStyle.margin(line, 8, 5, 8, 5))
 	return chip
 
