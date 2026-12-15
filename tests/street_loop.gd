@@ -134,7 +134,7 @@ func _run() -> void:
 	check(not ui.wallpaper.is_processing(), "the wallpaper stops while an app covers it")
 	ui.set_setting("reduce_motion", true)
 	check(maps.board.view.reduce_motion and maps.board.view.local_hour == 21, "the map uses local light with motion off")
-	check(ui.current == "maps" and maps.selected.is_empty() and maps.action_button == null
+	check(ui.current == "maps" and maps.selected.is_empty() and maps.action_button == null and not maps.sheet.visible
 		and maps.board.guide_place == "night_window", "the opening starts with the cue on the map")
 	check(not ui._banner.visible, "entering Maps clears the duplicate tutorial popup")
 	check(maps.board.markers["night_window"].visible and maps.board.markers["tide_pier"].visible,
@@ -144,6 +144,7 @@ func _run() -> void:
 	await frames()
 	check(maps.selected == "tide_pier" and maps.board.guide_place == "night_window" and ui.state.contracts.is_empty(),
 		"players can inspect other work with the tutorial cue still on its own stop")
+	await _check_roaming(maps)
 	maps.board.focus("dairy_farm", true)
 	await frames()
 	var night_arrow: EdgeArrow = maps.board.arrows["night_window"]
@@ -237,7 +238,9 @@ func _run() -> void:
 	maps.board.markers["palm_arcade"].pressed.emit()
 	await frames(1)
 	check(maps.selected == "palm_arcade" and maps.action_button == null, "a pin opens its place; the sale waits for stock")
-	check(maps.route_button != null and maps.route_button.text.contains("Tide Pier"), "and offers the way to the pier")
+	maps.actions_button.pressed.emit()
+	await frames(1)
+	check(maps.route_button != null and maps.route_button.text.contains("Tide Pier"), "Actions can show stock help from the pier")
 	maps.route_button.pressed.emit()
 	await frames(1)
 	check(maps.selected == "tide_pier" and ui.state.contracts.size() == 1, "following it opens the pier without starting anything")
@@ -340,6 +343,8 @@ func _run() -> void:
 	ui.state.rep = GameState.LEVELS[4]
 	ui.follow("maps:sunset_motors:buy_car")
 	await frames()
+	maps.actions_button.pressed.emit()
+	await frames()
 	check(maps.route_button != null, "the car offers a route when you need a garage")
 	if maps.route_button:
 		maps.route_button.pressed.emit()
@@ -370,9 +375,9 @@ func _run() -> void:
 			await create_timer(0.6).timeout
 			var sheet: Rect2 = maps.sheet.get_global_rect()
 			var indicator: Rect2 = ui.find_child("HomeIndicator", true, false).get_global_rect()
-			var action: Control = maps.action_button if maps.action_button else maps.route_button
+			var action: Control = maps.action_button if maps.action_button else maps.actions_button
 			check(sheet.end.x <= dimensions.x + 1 and sheet.position.x >= -1, "%s sheet fits the width at %s" % [place, dimensions])
-			check(action != null and action.get_global_rect().end.y <= indicator.position.y + 1,
+			check(action != null and action.visible and action.get_global_rect().end.y <= indicator.position.y + 1,
 				"%s action stays above the home bar at %s" % [place, dimensions])
 			check(indicator.end.y <= dimensions.y + 1, "home bar on screen at %s" % [dimensions])
 			check(sheet.size.y <= maps.board.size.y * 0.5 + 2, "%s sheet covers at most half the map at %s" % [place, dimensions])
@@ -399,7 +404,7 @@ func _run() -> void:
 	var open_height: float = maps.sheet.size.y
 	maps.fold(true)
 	await frames(2)
-	check(maps.collapsed and not maps.sheet_scroll.visible and maps.sheet.size.y < open_height and maps.action_button != null,
+	check(maps.collapsed and not maps.sheet_content.visible and maps.sheet.size.y < open_height and maps.action_button != null,
 		"the sheet folds down to its button, giving the map more room")
 	check(maps.board.is_visible_on_map("tide_pier"), "and the pin stays in view")
 	maps.board.markers["palm_arcade"].pressed.emit()
@@ -495,6 +500,8 @@ func _run() -> void:
 	# A post-tutorial sweet routes to its own pickup and appears in Stash.
 	ui.state.contracts.clear()
 	ui.follow("maps:halo_lobby:halo_taffy")
+	await frames()
+	maps.actions_button.pressed.emit()
 	await frames()
 	check(maps.route_button != null and maps.route_button.text == "Get taffy packs at Tide Pier",
 		"the taffy sale points to the missing stock")
@@ -627,6 +634,47 @@ func overflow(node: Node, width: float) -> Array[String]:
 	return out
 
 
+func _check_roaming(maps) -> void:
+	var point := Vector2(80, 150)
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.position = point
+	press.pressed = true
+	var before: Vector2 = maps.board.camera.center
+	maps.board._gui_input(press)
+	var motion := InputEventMouseMotion.new()
+	motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+	motion.relative = Vector2(-22, 0)
+	motion.position = point + motion.relative
+	maps.board._gui_input(motion)
+	var release := press.duplicate() as InputEventMouseButton
+	release.position = motion.position
+	release.pressed = false
+	maps.board._gui_input(release)
+	check(maps.selected == "tide_pier" and maps.sheet.visible and maps.board.camera.center != before,
+		"a mouse drag pans without dismissing the panel")
+	var finger := InputEventScreenTouch.new()
+	finger.position = point
+	finger.pressed = true
+	maps.board._gui_input(finger)
+	var second := finger.duplicate() as InputEventScreenTouch
+	second.index = 1
+	maps.board._gui_input(second)
+	finger.pressed = false
+	second.pressed = false
+	maps.board._gui_input(finger)
+	maps.board._gui_input(second)
+	check(maps.selected == "tide_pier" and maps.sheet.visible, "a two-finger gesture keeps the selection")
+	before = maps.board.camera.center
+	finger.pressed = true
+	maps.board._gui_input(finger)
+	finger.pressed = false
+	maps.board._gui_input(finger)
+	await frames()
+	check(maps.selected.is_empty() and not maps.sheet.visible and maps.board.inset_bottom == 0.0
+		and maps.board.camera.center == before, "one ground tap clears the entire panel and leaves the camera in place")
+
+
 func _check_ticket(ui: Control, now: int) -> void:
 	root.size = Vector2i(320, 568)
 	ui.size = Vector2(320, 568)
@@ -637,17 +685,13 @@ func _check_ticket(ui: Control, now: int) -> void:
 	await frames(3)
 	var maps = ui.apps["maps"]
 	var quote := maps.sheet_content.get_node_or_null("JobQuote") as Button
-	check(quote != null and maps.sheet_scroll.get_global_rect().encloses(quote.get_global_rect()),
+	check(quote != null and maps.sheet.get_global_rect().encloses(quote.get_global_rect()),
 		"the short sale quote is fully visible with Large text on a compact phone")
 	if quote:
 		quote.pressed.emit()
 		await frames(3)
 		check(maps.sheet_content.get_node_or_null("JobQuote") is PanelContainer and ui.state.contracts.is_empty(),
 			"opening the detailed quote reveals the full terms without starting the sale")
-		var summary := maps.sheet_content.get_node_or_null("OfferSummary") as Button
-		if summary:
-			summary.pressed.emit()
-			await frames(3)
 	var expanded_height: float = maps.sheet.size.y
 	check(maps.action_button != null and maps.action_button.text == "Start sale", "the compact offer has a visible sale action")
 	if maps.action_button == null:
@@ -660,7 +704,7 @@ func _check_ticket(ui: Control, now: int) -> void:
 	ui.now_override = int(deal.due)
 	await frames(3)
 	var details: Button = maps.find_child("TicketDetails", true, false)
-	check(details != null and details.is_visible_in_tree() and not maps.sheet_scroll.visible and maps.sheet.size.y < expanded_height,
+	check(details != null and details.is_visible_in_tree() and not maps.sheet_content.visible and maps.sheet.size.y < expanded_height,
 		"the ready sale automatically opens the smaller ticket with Large text")
 	var payout := maps.find_child("TicketPayout", true, false) as Label
 	check(maps.action_button != null and maps.action_button.text == "Collect" and payout != null and payout.text == "$20",
@@ -670,7 +714,8 @@ func _check_ticket(ui: Control, now: int) -> void:
 	if details:
 		details.pressed.emit()
 		await frames(3)
-		check(maps.sheet_scroll.visible and maps.sheet_content.get_node_or_null("JobQuote") != null,
+		var expanded: Control = maps.sheet_content.get_node_or_null("JobQuote")
+		check(expanded != null and maps.sheet_content.visible and maps.sheet.get_global_rect().encloses(expanded.get_global_rect()),
 			"the ticket opens the full saved terms")
 		maps.fold(true)
 		await frames(2)
@@ -693,6 +738,7 @@ func _check_ticket(ui: Control, now: int) -> void:
 			"the expanded quote keeps the large payout together")
 		maps.fold(true)
 		await frames(2)
+		collect_button = maps.action_button
 	if collect_button and details:
 		var before: int = ui.state.cash
 		collect_button.pressed.emit()
@@ -744,8 +790,8 @@ func _check_active_jobs(ui: Control, now: int) -> void:
 	jobs.pressed.emit()
 	await frames(3)
 	var rows: VBoxContainer = maps.sheet_content
-	check(rows.get_child_count() == 4 and rows.get_child(1).name == "ActiveJob_" + str(sale.uid)
-		and rows.get_child(2).name == "ActiveJob_" + str(earlier.uid) and overflow(ui, 320.0).is_empty(),
+	check(rows.get_child_count() == 3 and rows.get_child(0).name == "ActiveJob_" + str(sale.uid)
+		and rows.get_child(1).name == "ActiveJob_" + str(earlier.uid) and overflow(ui, 320.0).is_empty(),
 		"the jobs drawer fits compact Large Text and lists ready and soonest jobs first")
 	var countdown: Label = maps.clock_labels.get(later.uid)
 	check(countdown != null, "the second den job has its own countdown")
@@ -769,7 +815,7 @@ func _check_active_jobs(ui: Control, now: int) -> void:
 		check(maps.selected == "stash_flat" and maps.showing_contract(str(later.uid)) and maps.action_button == null
 			and running_status != null and running_status.is_visible_in_tree() and ui.state.contracts.size() == 3,
 			"the later row opens its running status without starting or collecting a job")
-		check(ui.back() and ui.current == "maps" and maps.sheet_content.has_node("ActiveJobsTitle"),
+		check(ui.back() and ui.current == "maps" and maps._panel_title.text == "ACTIVE JOBS",
 			"Back from an active job returns to the jobs drawer")
 	ui.follow("maps:%s:%s:%s" % [earlier.place, earlier.job, earlier.uid])
 	await frames(3)

@@ -537,6 +537,8 @@ func _phone(folder: String) -> void:
 	ui.follow("maps:tide_pier:pier_pickup")
 	await process_frame
 	var maps = ui.apps["maps"]
+	maps.actions_button.pressed.emit()
+	await process_frame
 	check(maps.route_button != null and maps.route_button.text.begins_with("Earn cash"),
 		"a player with no money gets a route to paid work")
 	if maps.route_button:
@@ -572,7 +574,7 @@ func _phone(folder: String) -> void:
 	var quote: Control = maps.sheet_content.get_node_or_null("JobQuote")
 	check(maps.selected == moved.place and maps.focus_job == moved.id and quote != null,
 		"an old text resolves the moved offer and its terms")
-	check(quote != null and quote.get_global_rect().end.y <= maps.sheet_scroll.get_global_rect().end.y + 1.0,
+	check(quote != null and quote.get_global_rect().end.y <= maps.sheet.get_global_rect().end.y + 1.0,
 		"the terms fit before the description on a compact phone")
 	check(ui.state.contracts.is_empty() and ui.state.cash == 0, "browsing and viewing targets spends nothing")
 	ui.queue_free()
@@ -598,61 +600,77 @@ func _hotel_phone(folder: String) -> void:
 	await process_frame
 	await process_frame
 	var maps = ui.apps["maps"]
+
 	var picked: Control = maps.sheet_content.get_node_or_null("JobQuote")
-	var desk: Control = maps.sheet_content.get_node_or_null("Option_welcome_desk")
-	check(maps.selected == "hotel_mirage" and picked != null and desk != null and picked.get_meta("option") == "pool_cart",
-		"Nico's link opens both offers with the pool cart, the one in reach, selected")
-	if picked == null or desk == null:
+	check(maps.selected == "hotel_mirage" and picked != null and picked.get_meta("option") == "pool_cart",
+		"Nico's link selects the offer the player can dispatch")
+	if picked == null:
 		ui.queue_free()
 		await process_frame
 		return
-	var mark: Label = picked.find_child("Mark", true, false)
-	var desk_mark: Label = desk.find_child("Mark", true, false)
-	check(desk_mark != null and desk_mark.text == "NEEDS 2 TAFFY PACKS" and mark != null and mark.text == "SELECTED",
-		"text marks the selected offer and what the other one is missing")
-	var shown := _card_text(desk) + " " + _card_text(picked)
-	check(shown.contains("4 baggies, 2 taffy packs") and shown.contains("$146") and shown.contains("2 min 15 sec by car")
-		and shown.contains("You have 6 baggies, 0 taffy packs") and shown.contains("Refill: 3 baggies, 2 taffy packs for $115")
-		and shown.contains("$112") and shown.contains("1 min 15 sec by car") and shown.contains("Refill: 4 baggies for $76"),
-		"each card shows the goods held and needed, the cash, the car time and the regular order")
+	var shown := _card_text(picked)
+	check(shown.contains("$112") and shown.contains("1 min 15 sec by car") and not shown.contains("Refill:"),
+		"the base quote shows goods, pay and transport time")
 	check(maps.action_button != null and maps.action_button.text == "Deliver · Pool cart", "the action names the selected spot")
-	await process_frame
 	var screen := Rect2(Vector2.ZERO, Vector2(320, 568))
-	check(desk.get_global_rect().position.x >= 0.0 and desk.get_global_rect().end.x <= 320.0
-		and picked.get_global_rect().end.x <= 320.0, "the cards fit the compact phone's width")
-	check(maps.action_button != null and screen.encloses(maps.action_button.get_global_rect()), "the action stays in reach at 320 × 568")
-	check(maps.board.is_visible_on_map("hotel_mirage"), "the hotel pin stays in view above the offers")
-	var view: Rect2 = maps.sheet_scroll.get_global_rect()
-	check(view.encloses(desk.get_global_rect()) and view.encloses(picked.get_global_rect()),
-		"both offers show at once without scrolling at 320 × 568")
+	check(screen.encloses(picked.get_global_rect()) and screen.encloses(maps.action_button.get_global_rect())
+		and maps.sheet.find_children("*", "ScrollContainer", true, false).is_empty(), "the quote and action fit without scrolling")
+	check(maps.board.is_visible_on_map("hotel_mirage"), "the hotel pin stays in view above the offer")
 	maps.select("hotel_mirage")
 	await process_frame
-	picked = maps.sheet_content.get_node_or_null("JobQuote")
-	check(picked != null and picked.get_meta("option") == "pool_cart" and maps.sheet_content.get_node_or_null("Option_welcome_desk") != null,
-		"the hotel pin opens the same two offers")
+	check(maps.sheet_content.get_node("JobQuote").get_meta("option") == "pool_cart",
+		"the hotel pin opens the same actionable quote")
 
-	# Pick the welcome desk, follow its supplier link, and come back.
-	desk = maps.sheet_content.get_node_or_null("Option_welcome_desk")
-	desk.get_node("Pick").pressed.emit()
+	maps.actions_button.pressed.emit()
+	await process_frame
+	var desk := maps.sheet_content.get_node_or_null("Option_welcome_desk") as Button
+	var pool := maps.sheet_content.get_node_or_null("Option_pool_cart") as Button
+	check(desk != null and pool != null and desk.accessibility_name.contains("Needs 2 taffy packs")
+		and maps.sheet.get_global_rect().encloses(desk.get_global_rect()) and maps.sheet.get_global_rect().encloses(pool.get_global_rect()),
+		"the menu fits both options and explains what the welcome desk needs")
+	if not desk or not pool:
+		ui.queue_free()
+		await process_frame
+		return
+	desk.pressed.emit()
 	await process_frame
 	picked = maps.sheet_content.get_node_or_null("JobQuote")
 	var missing: Label = picked.find_child("Missing", true, false) if picked else null
+	shown = _card_text(picked) if picked else ""
 	check(picked != null and picked.get_meta("option") == "welcome_desk" and missing != null and missing.text == "Needs 2 taffy packs"
-		and maps.action_button == null and maps.route_button != null and maps.route_button.text.begins_with("Get taffy packs"),
-		"picking the welcome desk says what's missing and offers the way to taffy instead of a dispatch")
+		and maps.action_button == null and maps.route_button == null, "the selected quote shows the blocker in place")
+	var base_height: float = maps.sheet.size.y
+	maps.fold(false)
+	await process_frame
+	await process_frame
+	picked = maps.sheet_content.get_node_or_null("JobQuote")
+	shown = _card_text(picked) if picked else ""
+	check(shown.contains("4 baggies") and shown.contains("2 taffy packs") and shown.contains("$146")
+		and shown.contains("2 min 15 sec by car") and shown.contains("You have 6 baggies, 0 taffy packs")
+		and shown.contains("Refill: 3 baggies, 2 taffy packs for $115"), "the full mixed quote shows every term and the player's stock")
+	maps.fold(true)
+	await process_frame
+	await process_frame
+	check(maps.sheet_content.visible and is_equal_approx(maps.sheet.size.y, base_height),
+		"folding returns to the base quote")
+	maps.actions_button.pressed.emit()
+	await process_frame
+	check(maps.route_button != null and maps.route_button.text.begins_with("Get taffy packs"),
+		"optional stock help is available in Actions")
 	if maps.route_button:
 		maps.route_button.pressed.emit()
 		await process_frame
-		check(maps.selected != "hotel_mirage", "the supplier link opens a taffy seller")
-		check(ui.back() and ui.current == "maps" and maps.selected == "hotel_mirage", "Back returns to the hotel offers")
+		check(maps.selected != "hotel_mirage", "the supplier help opens a taffy seller")
+		check(ui.back() and ui.current == "maps" and maps.selected == "hotel_mirage", "Back returns to the hotel")
 		await process_frame
 		picked = maps.sheet_content.get_node_or_null("JobQuote")
-		check(picked != null and picked.get_meta("option") == "welcome_desk", "with the welcome desk still selected")
+		check(picked != null and picked.get_meta("option") == "welcome_desk", "the welcome desk stays selected")
 	check(state.contracts.is_empty() and state.count("baggie") == 6 and not state.free_vehicle("car").is_empty() and state.cash == 300,
-		"comparing and following links spends nothing and leaves the car free")
+		"comparing offers and using stock help spends nothing and leaves the car free")
 
-	# Dispatch the pool cart with a double tap.
-	maps.sheet_content.get_node("Option_pool_cart/Pick").pressed.emit()
+	maps.actions_button.pressed.emit()
+	await process_frame
+	maps.sheet_content.get_node("Option_pool_cart").pressed.emit()
 	await process_frame
 	var action: Button = maps.action_button
 	check(action != null and action.text == "Deliver · Pool cart", "picking the pool cart brings back its dispatch")
@@ -689,11 +707,13 @@ func _hotel_phone_animated(folder: String) -> void:
 	for k in 40:
 		await process_frame
 	var maps = ui.apps["maps"]
-	var view: Rect2 = maps.sheet_scroll.get_global_rect()
-	var desk: Control = maps.sheet_content.get_node_or_null("Option_welcome_desk")
-	var picked: Control = maps.sheet_content.get_node_or_null("JobQuote")
-	check(desk != null and picked != null and view.encloses(desk.get_global_rect()) and view.encloses(picked.get_global_rect())
-		and maps.board.is_visible_on_map("hotel_mirage"), "after an animated deep link both offers and the pin are in view")
+	var quote: Control = maps.sheet_content.get_node_or_null("JobQuote")
+	check(quote != null and maps.sheet.get_global_rect().encloses(quote.get_global_rect())
+		and maps.board.is_visible_on_map("hotel_mirage"), "after an animated deep link the full quote and pin are in view")
+	maps.actions_button.pressed.emit()
+	await process_frame
+	check(maps.sheet_content.has_node("Option_welcome_desk") and maps.sheet_content.has_node("Option_pool_cart"),
+		"the animated Maps drawer has the complete place menu")
 	ui.queue_free()
 	await process_frame
 

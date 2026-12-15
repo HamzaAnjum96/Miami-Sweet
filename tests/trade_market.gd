@@ -233,7 +233,7 @@ func _phone(folder: String) -> void:
 		check(clock != null and maps.action_button != null and maps.action_button.text == "Start sale",
 			"the Maps offer shows its acceptance countdown and action")
 		var quote: Control = maps.sheet_content.get_node_or_null("JobQuote")
-		check(quote != null and maps.sheet_scroll.get_global_rect().encloses(quote.get_global_rect()),
+		check(quote != null and maps.sheet.get_global_rect().encloses(quote.get_global_rect()),
 			"the complete rotating quote fits a compact phone with Large Text")
 		var cutoff: int = int(offer.market_window.ends)
 		ui.now_override = cutoff
@@ -254,6 +254,7 @@ func _phone(folder: String) -> void:
 	await _nested_supplier_links(ui)
 	await _incoming_stock_link(ui)
 	await _owned_den_card(ui)
+	await _place_actions_pages(ui)
 	_pin_status(ui.apps["maps"].board.markers["palm_arcade"])
 	ui.queue_free()
 	await process_frame
@@ -265,20 +266,25 @@ func _phone_upgrade(ui) -> void:
 	await process_frame
 	var maps = ui.apps["maps"]
 	var upgrade: RouteUpgradeJob = ui.runner.market.upgrade_at("marco_wharf", ui.state)
-	var row: Button = maps.sheet_content.get_node_or_null("PlaceRail/TradeSwitch")
-	check(row != null and maps.sheet_scroll.get_global_rect().encloses(row.get_global_rect()),
-		"the upgrade is visible beside an available lot on a compact phone")
+	await _open_actions(maps)
+	var row: Button = maps.sheet_content.get_node_or_null("Row_" + upgrade.id)
+	check(row != null and maps.sheet.get_global_rect().encloses(row.get_global_rect()),
+		"the current business offers its upgrade in the Actions menu")
 	if not row:
 		return
 	row.pressed.emit()
 	await process_frame
 	var quote: Control = maps.sheet_content.get_node_or_null("JobQuote")
-	check(quote != null and maps.sheet_scroll.get_global_rect().encloses(quote.get_global_rect())
+	check(quote != null and maps.sheet.get_global_rect().encloses(quote.get_global_rect())
 		and maps.action_button != null and maps.action_button.text == "Upgrade route",
 		"the route quote and action fit at 320 × 568 with Large Text")
-	var lot: Button = maps.sheet_content.get_node_or_null("PlaceRail/TradeSwitch")
-	check(lot != null and maps.sheet_scroll.get_global_rect().encloses(lot.get_global_rect()),
-		"the current lot is one tap away while looking at an upgrade")
+	var offer: Job = ui.runner.market.offer_at("marco_wharf", ui.state, ui.now())
+	await _open_actions(maps)
+	var lot: Button = maps.sheet_content.get_node_or_null("Row_" + offer.id)
+	check(lot != null and maps.sheet.get_global_rect().encloses(lot.get_global_rect()),
+		"the lot is accessible from the same place menu")
+	maps.actions_button.pressed.emit()
+	await process_frame
 	if not maps.action_button:
 		return
 	maps.action_button.pressed.emit()
@@ -311,6 +317,8 @@ func _supplier_link(ui) -> void:
 	ui.follow("maps:tide_pier:" + sale.id)
 	await process_frame
 	var maps = ui.apps["maps"]
+	check(maps.route_button == null and maps.actions_button.visible, "a blocked offer keeps its optional help in Actions")
+	await _open_actions(maps)
 	check(maps.route_button != null and maps.route_button.text.begins_with("Get milk cartons"),
 		"a blocked milk order links to a rotating legal supplier")
 	if not maps.route_button:
@@ -359,6 +367,7 @@ func _production_entry(ui) -> void:
 	var pay := maps.sheet_content.find_child("PayValue", true, false) as Label
 	check(pay != null and pay.get_parent().get_parent() is HBoxContainer
 		and pay.text.contains("milkshake"), "the compact quote gives a long product name a full row")
+	await _open_actions(maps)
 	check(maps.route_button != null and maps.route_button.text == "Find a den",
 		"a finished-product order can point a player without property to a den")
 	if not maps.route_button:
@@ -376,6 +385,7 @@ func _production_entry(ui) -> void:
 	ui.state.den_at("safe_house")["batches"] = 2
 	maps.refresh(ui.now())
 	await process_frame
+	await _open_actions(maps)
 	if not maps.route_button:
 		check(false, "the buyer can show a station switch if all dens are equipped")
 		return
@@ -390,6 +400,7 @@ func _production_entry(ui) -> void:
 	ui.state.add_asset((ui.catalog["buy_stash_flat"] as AcquireJob).asset, "stash_flat")
 	maps.refresh(ui.now())
 	await process_frame
+	await _open_actions(maps)
 	if not maps.route_button:
 		check(false, "the buyer can open station setup at the newly available flat")
 		return
@@ -411,6 +422,7 @@ func _production_entry(ui) -> void:
 		return
 	ui.follow("maps:stack_calle_ocho")
 	await process_frame
+	await _open_actions(maps)
 	check(maps.route_button != null and maps.route_button.text == "View station installation",
 		"the buyer leads back to an installation already underway")
 	if not maps.route_button:
@@ -435,16 +447,18 @@ func _nested_supplier_links(ui) -> void:
 	ui.follow("maps:stack_calle_ocho")
 	await process_frame
 	var maps = ui.apps["maps"]
+	await _open_actions(maps)
 	check(maps.route_button != null and maps.route_button.text.begins_with("Get milkshakes"),
 		"an order with missing products can open the equipped den")
 	if not maps.route_button:
 		return
 	maps.route_button.pressed.emit()
 	await process_frame
-	check(maps.focus_job == "recipe~stash_flat~milkshake" and maps.route_button != null
-		and maps.route_button.text.begins_with("Get milk cartons"), "the recipe can link onward to its own ingredient")
 	var result: Label = maps.sheet_content.find_child("GetValue", true, false)
 	check(result != null and result.get_line_count() == 1, "the compact Large Text quote keeps the recipe result on one line")
+	await _open_actions(maps)
+	check(maps.focus_job == "recipe~stash_flat~milkshake" and maps.route_button != null
+		and maps.route_button.text.begins_with("Get milk cartons"), "the recipe can link onward to its own ingredient")
 	if not maps.route_button:
 		return
 	maps.route_button.pressed.emit()
@@ -468,6 +482,7 @@ func _incoming_stock_link(ui) -> void:
 	ui.follow("maps:stack_calle_ocho")
 	await process_frame
 	var maps = ui.apps["maps"]
+	await _open_actions(maps)
 	check(maps.route_button != null and maps.route_button.text == "Get milkshakes at Safe House",
 		"the buyer can still point to another producer if the incoming batch falls short")
 
@@ -487,6 +502,7 @@ func _incoming_stock_link(ui) -> void:
 	ui.now_override = int(batch.due)
 	maps.refresh(ui.now())
 	await process_frame
+	await _open_actions(maps)
 	var ready: bool = maps.route_button != null and maps.route_button.text == "Ready at Stash Flat"
 	check(ready, "the buyer indicates when the existing batch is ready to collect")
 	if not ready:
@@ -567,6 +583,39 @@ func _owned_den_card(ui) -> void:
 	route = card.find_child("DenMap", true, false) as Button
 	check(route != null and route.text == "Open in Maps" and card.find_child("DenJob", true, false) == null,
 		"an idle den links to the workshop and clears settled work")
+
+
+func _open_actions(maps) -> void:
+	if maps.actions_button.visible and not maps._menu_open:
+		maps.actions_button.pressed.emit()
+		await process_frame
+
+
+func _place_actions_pages(ui) -> void:
+	ui.state.rep = GameState.LEVELS[9]
+	ui.follow("maps:tide_pier:pier_pickup")
+	await process_frame
+	var maps = ui.apps["maps"]
+	await _open_actions(maps)
+	var next := maps.sheet_content.find_child("NextPage", true, false) as Button
+	check(next != null and not next.disabled and maps.sheet.find_children("*", "ScrollContainer", true, false).is_empty(),
+		"a busy location pages its Actions menu without a scroll view")
+	if next == null or next.disabled:
+		return
+	next.pressed.emit()
+	await process_frame
+	var previous := maps.sheet_content.find_child("PreviousPage", true, false) as Button
+	var options: Array[Node] = maps.sheet_content.find_children("Row_*", "Button", false, false)
+	var later := options[-1] as Button if not options.is_empty() else null
+	check(previous != null and not previous.disabled and later != null
+		and maps.sheet.get_global_rect().encloses(later.get_global_rect()),
+		"the next page keeps later options in reach")
+	if later:
+		var job_id := str(later.name).trim_prefix("Row_")
+		later.pressed.emit()
+		await process_frame
+		check(maps.selected == "tide_pier" and maps.focus_job == job_id and not maps._menu_open,
+			"an action on the next page opens that offer in place")
 
 
 func _pin_status(pin: PinButton) -> void:
