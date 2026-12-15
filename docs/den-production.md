@@ -8,6 +8,8 @@ A buyer's shortcut opens a producer, the station setup, or a den listing. It can
 
 When stock already on the way covers a shortfall, the shortcut opens the earliest matching job. The buyer stays a tap away through Back after collection.
 
+An owned den’s Real Estate card shows its installed station, batch size and current work. Open Maps from an idle den or view the exact job ticket while it is running or ready. Back returns to the property card.
+
 ## Resources and saves
 
 - `data/recipes/` holds `ProcessJob` templates. Each template can declare ingredient and product bundles, a station, and legal ingredients to discover. `ProductionCatalog` offers the applicable templates at each owned den. The older single-input job resources continue to load.

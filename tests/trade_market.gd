@@ -253,6 +253,7 @@ func _phone(folder: String) -> void:
 	await _production_entry(ui)
 	await _nested_supplier_links(ui)
 	await _incoming_stock_link(ui)
+	await _owned_den_card(ui)
 	_pin_status(ui.apps["maps"].board.markers["palm_arcade"])
 	ui.queue_free()
 	await process_frame
@@ -502,6 +503,70 @@ func _incoming_stock_link(ui) -> void:
 	check(ui.back() and maps.selected == "stack_calle_ocho" and ui.state.count("milkshake") == 2
 		and maps.route_button == null and maps.action_button != null and maps.action_button.text == "Start sale",
 		"collecting fills the order and leaves the sale available")
+
+
+func _owned_den_card(ui) -> void:
+	const LISTING := "buy_safe_house"
+	const WORK := "recipe~safe_house~milkshake"
+	var started: String = ui.start_job(WORK)
+	check(started.is_empty(), "an equipped property has a running batch to show in Real Estate")
+	if not started.is_empty():
+		return
+	var batch: Dictionary = ui.state.contracts[-1]
+	var stock_before: int = ui.state.count("milkshake")
+	var cash_before: int = ui.state.cash
+	ui.open_app("estate")
+	await process_frame
+	var estate = ui.apps["estate"]
+	var card: Control = estate.cards[LISTING]
+	var equipment := card.find_child("DenEquipment", true, false) as Label
+	var status := card.find_child("DenJob", true, false) as Label
+	var route := card.find_child("DenMap", true, false) as Button
+	check(equipment != null and equipment.text.contains("Drinks station") and equipment.text.contains("2× batches")
+		and card.find_child("ListingPrice", true, false) == null,
+		"the owned den card shows its real equipment and batch size in place of the listing price")
+	check(status != null and status.text.contains("Blend a milkshake") and status.text.contains("ready in"),
+		"the property names its current production job and remaining time")
+	var unopened: Control = estate.cards["buy_warehouse"]
+	check(unopened.find_child("ListingPrice", true, false) is Label, "unowned properties still show the asking price")
+	if not status or not route:
+		return
+	ui.now_override = int(batch.due) - 4
+	estate.tick(ui.now_override)
+	check(status.text.ends_with("4 sec"), "the den countdown updates without reopening Real Estate")
+	route.pressed.emit()
+	await process_frame
+	var maps = ui.apps["maps"]
+	check(maps.selected == "safe_house" and maps.showing_contract(batch.uid)
+		and ui.state.cash == cash_before and ui.state.count("milkshake") == stock_before,
+		"the property opens its exact job ticket without charging or collecting")
+	check(ui.back() and ui.current == "estate" and estate.highlight == LISTING,
+		"Back restores the owned property on the Real Estate page")
+
+	ui.now_override = int(batch.due)
+	estate.refresh(ui.now())
+	await process_frame
+	card = estate.cards[LISTING]
+	status = card.find_child("DenJob", true, false) as Label
+	route = card.find_child("DenMap", true, false) as Button
+	check(status != null and status.text.contains("Ready to collect") and route != null,
+		"the den card shows when the batch is ready")
+	if not route:
+		return
+	route.pressed.emit()
+	await process_frame
+	check(maps.showing_contract(batch.uid) and maps.action_button != null and maps.action_button.text == "Collect",
+		"the ready badge leads to the regular collection action")
+	if not maps.action_button or maps.action_button.text != "Collect":
+		return
+	maps.action_button.pressed.emit()
+	await process_frame
+	check(ui.back() and ui.current == "estate" and ui.state.count("milkshake") == stock_before + 2,
+		"collecting pays the batch and returns to the property")
+	card = estate.cards[LISTING]
+	route = card.find_child("DenMap", true, false) as Button
+	check(route != null and route.text == "Open in Maps" and card.find_child("DenJob", true, false) == null,
+		"an idle den links to the workshop and clears settled work")
 
 
 func _pin_status(pin: PinButton) -> void:
