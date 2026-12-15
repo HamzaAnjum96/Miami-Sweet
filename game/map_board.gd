@@ -6,6 +6,7 @@ extends Control
 ## into another neighbourhood, its name fades in at the top.
 
 signal place_pressed(id: String)
+signal ground_pressed
 
 const StreetStyle = preload("res://game/skin.gd")
 const CITY: CityData = preload("res://data/city/miami.tres")
@@ -78,6 +79,7 @@ func _ready() -> void:
 		add_child(arrow)
 		arrows[p.id] = arrow
 	_build_callout()
+	camera.ground_tapped.connect(func() -> void: ground_pressed.emit())
 	camera.moved.connect(_place_pins)
 	resized.connect(_fit)
 	camera.center = camera.projection * START
@@ -127,7 +129,8 @@ func is_visible_on_map(id: String) -> bool:
 		return false
 	var anchor := camera.to_screen(IsoCityView.anchor(pin.place, camera.zoom_level)).round()
 	var rect := Rect2(anchor - PinButton.ANCHOR, pin.size)
-	return Rect2(Vector2.ZERO, size - Vector2(0, inset_bottom)).encloses(rect)
+	var visible_area := (size - Vector2(0, inset_bottom)).max(Vector2.ZERO)
+	return Rect2(Vector2.ZERO, visible_area).encloses(rect)
 
 
 func _fit() -> void:

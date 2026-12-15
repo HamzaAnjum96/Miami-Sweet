@@ -384,6 +384,16 @@ def main():
     screenshot().save(SCREEN_DIR / "02-maps.png")
     # Follow the map cue to Lio, then run her sale with nothing of your own.
     follow_tutorial()
+    wait_for(lambda: locate_control("button"), 45)
+    opened = screenshot()
+    press_at((int(opened.width * .34), int(opened.height * .17)))
+
+    def map_drawer_closed():
+        return locate_control("button") is None
+
+    wait_for(map_drawer_closed, 12)
+    screenshot().save(SCREEN_DIR / "02A-map-roaming.png")
+    follow_tutorial()
     act_until("done:tut_meet", lambda: state().get("flags", {}).get("done:tut_meet"))
     act_until("Lio's sale", lambda: next((deal for deal in state().get("contracts") or [] if deal["job"] == "lio_catch_up"), None))
     begun = state()

@@ -8,6 +8,7 @@ extends Node2D
 ## transform, even during an inertial drag.
 
 signal moved
+signal ground_tapped
 
 ## How much one notch of the mouse wheel zooms.
 const NOTCH := 1.3
@@ -67,6 +68,10 @@ var reduce_motion := false:
 var _unproject := projection.affine_inverse()
 var _velocity := Vector2.ZERO
 var _touches: Dictionary = {}
+const MOUSE_TAP := -2
+const TAP_DISTANCE_SQUARED := 64.0
+var _tap_pointer := -1
+var _tap_origin := Vector2.ZERO
 var _glide: Tween
 var _destination: Vector2
 ## A wheel notch being eased in: the tween, the zoom it ends at and the point it keeps still.
@@ -113,10 +118,16 @@ func handle(event: InputEvent) -> bool:
 		if event.pressed:
 			_touches[event.index] = true
 			_stop()
+			_tap_pointer = event.index if _touches.size() == 1 else -1
+			_tap_origin = event.position
 		else:
 			_touches.erase(event.index)
+			if event.canceled:
+				_tap_pointer = -1
+			return _end_tap(event.index, event.position)
 		return false
 	if event is InputEventScreenDrag:
+		_cancel_drag_tap(event.position)
 		if _touches.size() > 1:
 			return true
 		pan(event.relative)
@@ -125,21 +136,46 @@ func handle(event: InputEvent) -> bool:
 		return true
 	if event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION \
 			and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		_cancel_drag_tap(event.position)
 		_stop()
 		pan(event.relative)
 		return true
 	if event is InputEventMagnifyGesture:
+		_tap_pointer = -1
 		pinch(event.factor, event.position)
 		return true
 	if event is InputEventPanGesture:
+		_tap_pointer = -1
 		_stop()
 		pan(-event.delta * 8.0)
 		return true
-	if event is InputEventMouseButton and event.pressed:
-		if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT and event.device != InputEvent.DEVICE_ID_EMULATION:
+			if not event.pressed:
+				return _end_tap(MOUSE_TAP, event.position)
+			_stop()
+			_tap_pointer = MOUSE_TAP
+			_tap_origin = event.position
+		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			_tap_pointer = -1
 			step(1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1, event.position)
 			return true
 	return false
+
+
+func _cancel_drag_tap(point: Vector2) -> void:
+	if _tap_origin.distance_squared_to(point) > TAP_DISTANCE_SQUARED:
+		_tap_pointer = -1
+
+
+func _end_tap(pointer: int, point: Vector2) -> bool:
+	if pointer != _tap_pointer:
+		return false
+	_tap_pointer = -1
+	if _tap_origin.distance_squared_to(point) > TAP_DISTANCE_SQUARED:
+		return false
+	ground_tapped.emit()
+	return true
 
 
 func pan(screen_delta: Vector2) -> void:
